@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShoppingBag, FileText, CheckCircle2, ShieldCheck, Sparkles, Clock, Phone } from 'lucide-react';
+import { ShoppingBag, FileText, CheckCircle2, ShieldCheck, Sparkles, Clock, Phone, AlertCircle } from 'lucide-react';
 import { CELEBRE_CONFIG } from '../data/defaultMeals';
 
 interface HeroProps {
@@ -38,6 +38,10 @@ export const Hero: React.FC<HeroProps> = ({ onOpenBooking, onOpenPdfMenu }) => {
 
             {/* Features check pills */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-slate-700 text-sm font-semibold">
+              <div className="flex items-center gap-2 bg-white/80 p-3 rounded-xl border border-[#E8DCC0] shadow-2xs sm:col-span-2">
+                <AlertCircle className="w-5 h-5 text-[#7A0C2E] flex-shrink-0" />
+                <span>لا إرجاع للطلبات بعد الإستلام</span>
+              </div>
               <div className="flex items-center gap-2 bg-white/80 p-3 rounded-xl border border-[#E8DCC0] shadow-2xs">
                 <CheckCircle2 className="w-5 h-5 text-[#C59B27] flex-shrink-0" />
                 <span>العلبة البيضاء الرسمية المعتمدة لكل وجبة</span>
