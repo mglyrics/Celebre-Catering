@@ -233,7 +233,13 @@ export const TrackingModal: React.FC<TrackingModalProps> = ({
         <div className="flex-1 overflow-y-auto p-6 space-y-6 print:overflow-visible print:p-0 print:space-y-2">
           {booking ? (
             <div className="printable-booking-ticket space-y-4 print:space-y-2">
-              
+
+              {/* Top Policy Notice - Visible on screen and print across ALL stages */}
+              <div className="p-3 print:py-1.5 print:px-3 bg-amber-50 border-2 border-amber-400 rounded-xl print:rounded-lg flex items-center justify-center gap-2 text-amber-950 font-black text-xs sm:text-sm print:text-xs text-center shadow-2xs">
+                <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+                <span>تنبيه هام: لا إرجاع للطلبات بعد الإستلام</span>
+              </div>
+
               {/* Official Print Header: only visible during print */}
               <div className="hidden print:flex items-center justify-between border-b-2 border-[#7A0C2E] pb-2 mb-2">
                 <div className="flex items-center gap-2">

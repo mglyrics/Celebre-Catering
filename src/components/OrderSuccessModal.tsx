@@ -11,6 +11,7 @@ import {
   Phone,
   ShieldCheck,
   Send,
+  AlertCircle,
 } from 'lucide-react';
 
 interface OrderSuccessModalProps {
@@ -35,6 +36,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
   const handleCopySummary = () => {
     const text =
       `طلب حجز سيليبري كاترينج\n` +
+      `⚠️ تنبيه هام: لا إرجاع للطلبات بعد الإستلام\n` +
       `رقم الحجز: ${booking.bookingCode}\n` +
       `رمز التحقق السري: ${booking.securityCode}\n` +
       `العميل: ${booking.customerName}\n` +
@@ -54,7 +56,13 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
       <div className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border-2 border-[#C59B27]/40 overflow-hidden text-center p-6 sm:p-8 space-y-5">
-        
+
+        {/* Top No-Return Policy Banner */}
+        <div className="p-3 bg-amber-50 border-2 border-amber-400 rounded-xl flex items-center justify-center gap-2 text-amber-950 font-black text-xs sm:text-sm text-center shadow-2xs">
+          <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+          <span>تنبيه هام: لا إرجاع للطلبات بعد الإستلام</span>
+        </div>
+
         {/* Success Icon */}
         <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-inner">
           <CheckCircle2 className="w-10 h-10" />

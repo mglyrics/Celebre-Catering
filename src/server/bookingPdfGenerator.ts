@@ -14,10 +14,31 @@
 import { Booking } from '../types';
 import { CELEBRE_CONFIG } from '../data/defaultMeals';
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+const BOOKING_STAGE_LABELS: Record<string, string> = {
+  INITIAL: 'حجز مبدئي',
+  PENDING_CONFIRMATION: 'قيد المراجعة',
+  CONFIRMED: 'مؤكد ومسدد العربون',
+  IN_PRODUCTION: 'قيد التجهيز بالمصنع',
+  READY_FOR_DELIVERY: 'جاهز للشحن والتسليم',
+  DELIVERED: 'تم التسليم بنجاح',
+  COMPLETED: 'مكتمل',
+  CANCELLED: 'ملغي',
+};
+
 export function generateBookingPdfHtml(booking: Booking, autoPrint: boolean = false): string {
   const verifiedPaid = booking.paidAmount || 0;
   const total = booking.totalDistributorPrice || 0;
   const remaining = Math.max(0, total - verifiedPaid);
+  const stageLabel = BOOKING_STAGE_LABELS[booking.status] || booking.status;
 
   const itemsRows = (booking.items || []).map((it, idx) => {
     // Drink label
@@ -44,8 +65,8 @@ export function generateBookingPdfHtml(booking: Booking, autoPrint: boolean = fa
       <tr>
         <td style="text-align: center; font-weight: bold; color: #7A0C2E;">${idx + 1}</td>
         <td>
-          <div style="font-weight: 800; color: #1e293b; font-size: 11.5px;">${it.mealName}</div>
-          <div style="font-size: 9.5px; color: #64748b; line-height: 1.3; margin-top: 2px;">${it.ingredients}</div>
+          <div style="font-weight: 800; color: #1e293b; font-size: 11.5px;">${escapeHtml(it.mealName)}</div>
+          <div style="font-size: 9.5px; color: #64748b; line-height: 1.3; margin-top: 2px;">${escapeHtml(it.ingredients)}</div>
         </td>
         <td style="text-align: center;">
           <span style="display: inline-block; padding: 2px 8px; background: #FAF8F5; border: 1px solid #E2D5BA; border-radius: 6px; font-weight: 800; font-size: 11px; color: #7A0C2E;">
@@ -101,13 +122,28 @@ export function generateBookingPdfHtml(booking: Booking, autoPrint: boolean = fa
       background: #ffffff;
       border: 2px solid var(--gold);
       border-radius: 12px;
-      padding: 10mm 12mm;
+      padding: 8.5mm 11mm;
       box-shadow: 0 10px 25px rgba(0,0,0,0.06);
       position: relative;
       overflow: hidden;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+    }
+    .policy-banner {
+      background: #fffbeb;
+      border: 1.5px solid #d97706;
+      color: #78350f;
+      border-radius: 7px;
+      padding: 4px 10px;
+      margin-bottom: 6px;
+      text-align: center;
+      font-size: 10.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
     }
     .no-print {
       max-width: 210mm;
@@ -335,7 +371,7 @@ export function generateBookingPdfHtml(booking: Booking, autoPrint: boolean = fa
         height: 100% !important;
         max-height: 285mm !important;
         border-radius: 0 !important;
-        padding: 8mm 10mm !important;
+        padding: 7mm 10mm !important;
         page-break-after: avoid !important;
         page-break-inside: avoid !important;
       }
@@ -354,17 +390,23 @@ export function generateBookingPdfHtml(booking: Booking, autoPrint: boolean = fa
       <button onclick="window.print()" class="btn btn-gold">
         🖨️ طباعة أو حفظ كملف PDF
       </button>
-      <a href="https://wa.me/2${booking.customerPhone}?text=${encodeURIComponent(`أهلاً بحضرتك أستاذ ${booking.customerName}، مرفق إشعار حجزك المعتمد برقم ${booking.bookingCode} مع سيليبري كاترينج.`)}" target="_blank" class="btn btn-outline">
+      <a href="https://wa.me/2${encodeURIComponent(String(booking.customerPhone || '').replace(/\D/g, ''))}?text=${encodeURIComponent(`⚠️ تنبيه هام: لا إرجاع للطلبات بعد الإستلام.\nأهلاً بحضرتك أستاذ ${booking.customerName}، مرفق إشعار حجزك المعتمد برقم ${booking.bookingCode} (${stageLabel}) مع سيليبري كاترينج.`)}" target="_blank" class="btn btn-outline">
         💬 مشاركة بالواتساب
       </a>
     </div>
   </div>
 
   <div class="page-a4">
+    <!-- Top Policy Notice -->
+    <div class="policy-banner">
+      <span>⚠️ تنبيه هام للعميل:</span>
+      <strong>لا إرجاع للطلبات بعد الإستلام</strong>
+    </div>
+
     <!-- Header -->
     <div class="header">
       <div style="display: flex; align-items: center; gap: 10px;">
-        <img src="${CELEBRE_CONFIG.logoUrl}" alt="Celebre Catering Logo" style="height: 48px; width: auto; object-fit: contain;" />
+        <img src="${CELEBRE_CONFIG.logoUrl}" alt="Celebre Catering Logo" style="height: 46px; width: auto; object-fit: contain;" />
         <div>
           <div class="brand-title">CÉLÈBRE CATERING</div>
           <div class="brand-sub">كل مناسبة.. أحلى مع سيليبري | كاترينج المناسبات والأفراح</div>
@@ -372,8 +414,8 @@ export function generateBookingPdfHtml(booking: Booking, autoPrint: boolean = fa
       </div>
       <div style="text-align: left;">
         <div class="badge-confirmed">
-          ✓ إشعار حجز معتمد ومسدد العربون
-          <span class="booking-number">${booking.bookingCode}</span>
+          ✓ إشعار حجز معتمد • ${escapeHtml(stageLabel)}
+          <span class="booking-number">${escapeHtml(booking.bookingCode)}</span>
         </div>
         <div style="font-size: 9px; color: #64748b; margin-top: 2px;">
           إصدار v${booking.version || 1} • ${new Date().toLocaleDateString('ar-EG')}
@@ -385,23 +427,23 @@ export function generateBookingPdfHtml(booking: Booking, autoPrint: boolean = fa
     <div class="info-card">
       <div class="info-row">
         <span class="info-label">اسم العميل:</span>
-        <span class="info-value">${booking.customerName}</span>
+        <span class="info-value">${escapeHtml(booking.customerName)}</span>
       </div>
       <div class="info-row">
         <span class="info-label">المناسبة:</span>
-        <span class="info-value">${booking.eventName}</span>
+        <span class="info-value">${escapeHtml(booking.eventName)}</span>
       </div>
       <div class="info-row">
         <span class="info-label">رقم الموبايل:</span>
-        <span class="info-value phone-highlight">${booking.customerPhone}</span>
+        <span class="info-value phone-highlight">${escapeHtml(booking.customerPhone)}</span>
       </div>
       <div class="info-row">
         <span class="info-label">تاريخ وموعد التسليم:</span>
-        <span class="info-value">${booking.eventDate} الساعة ${booking.deliveryTime}</span>
+        <span class="info-value">${escapeHtml(booking.eventDate)} الساعة ${escapeHtml(booking.deliveryTime)}</span>
       </div>
       <div class="info-row" style="grid-column: span 2;">
         <span class="info-label">مكان وعنوان التسليم:</span>
-        <span class="info-value">${booking.deliveryGovernorate} – ${booking.deliveryAddress}</span>
+        <span class="info-value">${escapeHtml(booking.deliveryGovernorate)} – ${escapeHtml(booking.deliveryAddress)}</span>
       </div>
     </div>
 
@@ -444,7 +486,7 @@ export function generateBookingPdfHtml(booking: Booking, autoPrint: boolean = fa
     <!-- Customer Notes -->
     <div class="notes-box">
       <strong>ملاحظات وتعليمات العميل:</strong>
-      <span>${booking.notes && booking.notes.trim() ? booking.notes.trim() : 'لا توجد ملاحظات إضافية. التعبئة في علبة سيليبري البيضاء الرسمية مع شوكة ومنديل معطر.'}</span>
+      <span>${booking.notes && booking.notes.trim() ? escapeHtml(booking.notes.trim()) : 'لا توجد ملاحظات إضافية. التعبئة في علبة سيليبري البيضاء الرسمية مع شوكة ومنديل معطر.'}</span>
     </div>
 
     <!-- Footer -->

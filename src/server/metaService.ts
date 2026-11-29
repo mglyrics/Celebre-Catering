@@ -160,6 +160,7 @@ export function buildBookingWhatsAppMessage(booking: Booking): { messageText: st
 
   const rawText =
     `*طلب حجز جديد - CÉLÈBRE CATERING*\n` +
+    `⚠️ *تنبيه هام: لا إرجاع للطلبات بعد الإستلام*\n` +
     `-----------------------------------------\n` +
     `*رقم الحجز المعتمد:* ${booking.bookingCode}\n` +
     `*رمز التحقق السري:* ${booking.securityCode}\n` +
@@ -227,7 +228,7 @@ export async function notifyBookingViaMeta(booking: Booking): Promise<{
           phone_number: booking.customerWhatsapp || booking.customerPhone,
         },
         message: {
-          text: `تم استلام حجزك لدى سيليبري كاترينج برقم: ${booking.bookingCode}. رمز التحقق للمتابعة: ${booking.securityCode}. الإجمالي: ${booking.totalDistributorPrice} ج. للتواصل: 01284484868.`,
+          text: `⚠️ تنبيه هام: لا إرجاع للطلبات بعد الإستلام.\nتم استلام حجزك لدى سيليبري كاترينج برقم: ${booking.bookingCode}. رمز التحقق للمتابعة: ${booking.securityCode}. الإجمالي: ${booking.totalDistributorPrice} ج. للتواصل: 01284484868.`,
         },
       }),
     });

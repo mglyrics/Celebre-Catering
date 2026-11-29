@@ -350,6 +350,12 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
           </button>
         </div>
 
+        {/* Top Policy Notice - Always visible at top of booking form */}
+        <div className="bg-amber-50 px-6 py-2.5 border-b border-amber-300 flex items-center justify-center gap-2 text-xs sm:text-sm font-black text-amber-950 text-center">
+          <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+          <span>تنبيه هام: لا إرجاع للطلبات بعد الإستلام</span>
+        </div>
+
         {/* Stepper Progress Bar */}
         <div className="bg-[#FAF8F5] px-6 py-3 border-b border-[#E8DCC0] flex items-center justify-between text-xs sm:text-sm font-bold">
           <div className={`flex items-center gap-2 ${step >= 1 ? 'text-[#7A0C2E]' : 'text-slate-400'}`}>
