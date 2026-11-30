@@ -7,6 +7,7 @@ interface NavbarProps {
   onOpenTracking: () => void;
   onOpenPdfMenu: () => void;
   onOpenAdmin: () => void;
+  onNavigate?: (path: string) => void;
   cartCount: number;
 }
 
@@ -15,6 +16,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenTracking,
   onOpenPdfMenu,
   onOpenAdmin,
+  onNavigate,
   cartCount,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -33,11 +35,23 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center justify-between h-20">
           
           {/* Logo & Brand Identity */}
-          <a href="#" className="flex items-center gap-3 group">
+          <a
+            href="/"
+            onClick={(e) => {
+              if (onNavigate) {
+                e.preventDefault();
+                onNavigate('/');
+              }
+            }}
+            className="flex items-center gap-3 group"
+          >
             <div className="relative w-14 h-14 sm:w-16 sm:h-16 flex-shrink-0">
               <img
                 src={CELEBRE_CONFIG.logoUrl}
-                alt="Celebre Catering Logo"
+                alt="شعار سيليبري كاترينج"
+                width={64}
+                height={64}
+                decoding="async"
                 className="w-full h-full object-contain filter drop-shadow-sm transition-transform duration-300 group-hover:scale-105"
               />
             </div>
@@ -53,16 +67,52 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Desktop Navigation Links */}
           <nav className="hidden lg:flex items-center gap-7 text-sm font-semibold text-slate-700">
-            <a href="#hero" className="hover:text-[#7A0C2E] transition-colors py-1">
+            <a
+              href="/"
+              onClick={(e) => {
+                if (onNavigate) {
+                  e.preventDefault();
+                  onNavigate('/');
+                }
+              }}
+              className="hover:text-[#7A0C2E] transition-colors py-1"
+            >
               الرئيسية
             </a>
-            <a href="#menu" className="hover:text-[#7A0C2E] transition-colors py-1">
+            <a
+              href="/menu/"
+              onClick={(e) => {
+                if (onNavigate) {
+                  e.preventDefault();
+                  onNavigate('/menu/');
+                }
+              }}
+              className="hover:text-[#7A0C2E] transition-colors py-1"
+            >
               قائمة الوجبات (18 وجبة)
             </a>
-            <a href="#packaging" className="hover:text-[#7A0C2E] transition-colors py-1">
+            <a
+              href="/#packaging"
+              onClick={(e) => {
+                if (onNavigate) {
+                  e.preventDefault();
+                  onNavigate('/#packaging');
+                }
+              }}
+              className="hover:text-[#7A0C2E] transition-colors py-1"
+            >
               العلبة الرسمية
             </a>
-            <a href="#about" className="hover:text-[#7A0C2E] transition-colors py-1">
+            <a
+              href="/about/"
+              onClick={(e) => {
+                if (onNavigate) {
+                  e.preventDefault();
+                  onNavigate('/about/');
+                }
+              }}
+              className="hover:text-[#7A0C2E] transition-colors py-1"
+            >
               من نحن
             </a>
             <button
@@ -136,29 +186,53 @@ export const Navbar: React.FC<NavbarProps> = ({
       {mobileMenuOpen && (
         <div className="lg:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-3 shadow-xl">
           <a
-            href="#hero"
-            onClick={() => setMobileMenuOpen(false)}
+            href="/"
+            onClick={(e) => {
+              setMobileMenuOpen(false);
+              if (onNavigate) {
+                e.preventDefault();
+                onNavigate('/');
+              }
+            }}
             className="block py-2 text-base font-semibold text-slate-800 hover:text-[#7A0C2E]"
           >
             الرئيسية
           </a>
           <a
-            href="#menu"
-            onClick={() => setMobileMenuOpen(false)}
+            href="/menu/"
+            onClick={(e) => {
+              setMobileMenuOpen(false);
+              if (onNavigate) {
+                e.preventDefault();
+                onNavigate('/menu/');
+              }
+            }}
             className="block py-2 text-base font-semibold text-slate-800 hover:text-[#7A0C2E]"
           >
             قائمة الوجبات والأسعار (18 وجبة)
           </a>
           <a
-            href="#packaging"
-            onClick={() => setMobileMenuOpen(false)}
+            href="/#packaging"
+            onClick={(e) => {
+              setMobileMenuOpen(false);
+              if (onNavigate) {
+                e.preventDefault();
+                onNavigate('/#packaging');
+              }
+            }}
             className="block py-2 text-base font-semibold text-slate-800 hover:text-[#7A0C2E]"
           >
             العلبة الرسمية والتعبئة
           </a>
           <a
-            href="#about"
-            onClick={() => setMobileMenuOpen(false)}
+            href="/about/"
+            onClick={(e) => {
+              setMobileMenuOpen(false);
+              if (onNavigate) {
+                e.preventDefault();
+                onNavigate('/about/');
+              }
+            }}
             className="block py-2 text-base font-semibold text-slate-800 hover:text-[#7A0C2E]"
           >
             من نحن وتواصل معنا

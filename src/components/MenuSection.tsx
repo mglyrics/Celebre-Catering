@@ -1,18 +1,20 @@
 import React, { useState, useMemo } from 'react';
 import { Meal, DrinkModification } from '../types';
-import { CELEBRE_CONFIG } from '../data/defaultMeals';
-import { Plus, Check, Info, Sparkles, Coffee, Search, ShoppingBag } from 'lucide-react';
+import { getMealUrlPath } from '../data/seoCatalog';
+import { Plus, Check, Sparkles, Coffee, Search, ShoppingBag } from 'lucide-react';
 
 interface MenuSectionProps {
   meals: Meal[];
   onAddMealToOrder: (meal: Meal, quantity: number, drinkOption: DrinkModification) => void;
   onOpenBooking: () => void;
+  onNavigate?: (path: string) => void;
 }
 
 export const MenuSection: React.FC<MenuSectionProps> = ({
   meals,
   onAddMealToOrder,
   onOpenBooking,
+  onNavigate,
 }) => {
   const [activeTab, setActiveTab] = useState<'all' | 'mix_box' | 'sandwich_box'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -155,7 +157,18 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
                   {/* Body Content */}
                   <div className="p-5 space-y-3">
                     <h3 className="font-bold text-base sm:text-lg text-[#560820] group-hover:text-[#7A0C2E] transition-colors leading-snug">
-                      {meal.name}
+                      <a
+                        href={getMealUrlPath(meal.code)}
+                        onClick={(e) => {
+                          if (onNavigate) {
+                            e.preventDefault();
+                            onNavigate(getMealUrlPath(meal.code));
+                          }
+                        }}
+                        className="hover:underline"
+                      >
+                        {meal.name}
+                      </a>
                     </h3>
 
                     {/* Verbatim Ingredients */}
@@ -198,6 +211,18 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2">
+                    <a
+                      href={getMealUrlPath(meal.code)}
+                      onClick={(e) => {
+                        if (onNavigate) {
+                          e.preventDefault();
+                          onNavigate(getMealUrlPath(meal.code));
+                        }
+                      }}
+                      className="px-2.5 py-2 text-xs font-bold text-[#7A0C2E] hover:underline"
+                    >
+                      التفاصيل
+                    </a>
                     <button
                       onClick={() => handleQuickAdd(meal)}
                       className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl transition-all shadow-xs ${

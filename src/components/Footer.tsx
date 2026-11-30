@@ -6,11 +6,13 @@ interface FooterProps {
   onOpenPdfMenu: () => void;
   onOpenTracking: () => void;
   onOpenAdmin?: () => void;
+  onNavigate?: (path: string) => void;
 }
 
 export const Footer: React.FC<FooterProps> = ({
   onOpenPdfMenu,
   onOpenTracking,
+  onNavigate,
 }) => {
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -28,7 +30,11 @@ export const Footer: React.FC<FooterProps> = ({
               <div className="w-12 h-12 bg-white rounded-xl p-1 shadow-xs">
                 <img
                   src={CELEBRE_CONFIG.logoUrl}
-                  alt="Celebre Catering Logo"
+                  alt="شعار سيليبري كاترينج"
+                  width={48}
+                  height={48}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-contain"
                 />
               </div>
@@ -84,13 +90,74 @@ export const Footer: React.FC<FooterProps> = ({
             </h4>
             <ul className="space-y-2 text-xs sm:text-sm text-slate-300">
               <li>
-                <a href="#hero" className="hover:text-white transition-colors">الرئيسية</a>
+                <a
+                  href="/"
+                  onClick={(e) => {
+                    if (onNavigate) {
+                      e.preventDefault();
+                      onNavigate('/');
+                    }
+                  }}
+                  className="hover:text-white transition-colors"
+                >
+                  الرئيسية
+                </a>
               </li>
               <li>
-                <a href="#menu" className="hover:text-white transition-colors">قائمة الوجبات (18 وجبة)</a>
+                <a
+                  href="/menu/"
+                  onClick={(e) => {
+                    if (onNavigate) {
+                      e.preventDefault();
+                      onNavigate('/menu/');
+                    }
+                  }}
+                  className="hover:text-white transition-colors"
+                >
+                  قائمة الوجبات (18 وجبة)
+                </a>
               </li>
               <li>
-                <a href="#packaging" className="hover:text-white transition-colors">العلبة الرسمية والتعبئة</a>
+                <a
+                  href="/about/"
+                  onClick={(e) => {
+                    if (onNavigate) {
+                      e.preventDefault();
+                      onNavigate('/about/');
+                    }
+                  }}
+                  className="hover:text-white transition-colors"
+                >
+                  عن سيليبري والعلبة الرسمية
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/policies/"
+                  onClick={(e) => {
+                    if (onNavigate) {
+                      e.preventDefault();
+                      onNavigate('/policies/');
+                    }
+                  }}
+                  className="hover:text-white transition-colors"
+                >
+                  سياسات الحجز والاستلام
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/contact/"
+                  onClick={(e) => {
+                    if (onNavigate) {
+                      e.preventDefault();
+                      onNavigate('/contact/');
+                    }
+                  }}
+                  className="hover:text-white transition-colors"
+                >
+                  تواصل وحجز وجبات
+                </a>
               </li>
               <li>
                 <button onClick={onOpenPdfMenu} className="hover:text-white transition-colors text-right">

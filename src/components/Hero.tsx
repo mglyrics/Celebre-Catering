@@ -111,7 +111,11 @@ export const Hero: React.FC<HeroProps> = ({ onOpenBooking, onOpenPdfMenu }) => {
                 <div className="relative rounded-2xl overflow-hidden aspect-4/3 bg-slate-100 mb-4 group">
                   <img
                     src={CELEBRE_CONFIG.boxImage}
-                    alt="Celebre Official Packaging Stacks"
+                    alt="العلبة البيضاء الرسمية المعتمدة من سيليبري كاترينج لوجبات المناسبات والأفراح"
+                    width={900}
+                    height={1200}
+                    fetchPriority="high"
+                    decoding="async"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent flex flex-col justify-end p-4 text-white">
@@ -129,7 +133,11 @@ export const Hero: React.FC<HeroProps> = ({ onOpenBooking, onOpenPdfMenu }) => {
                   <div className="w-16 h-16 rounded-lg overflow-hidden flex-shrink-0 bg-white border border-[#DFC066]">
                     <img
                       src="/assets/aistudio/________________7b046020.jpg"
-                      alt="Inside Celebre Meal Box"
+                      alt="محتويات بوكس وجبات سيليبري كاترينج من الداخل"
+                      width={900}
+                      height={1200}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover"
                     />
                   </div>

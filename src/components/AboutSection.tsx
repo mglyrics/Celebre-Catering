@@ -114,14 +114,22 @@ export const AboutSection: React.FC = () => {
               <div className="rounded-2xl overflow-hidden shadow-md aspect-3/4 bg-slate-100">
                 <img
                   src={CELEBRE_CONFIG.boxImage}
-                  alt="Celebre Wedding Hall Stacks"
+                  alt="تجهيز رصات علب سيليبري كاترينج لحفلات الزفاف والقاعات في مصر"
+                  width={900}
+                  height={1200}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
                 />
               </div>
               <div className="rounded-2xl overflow-hidden shadow-md aspect-3/4 bg-slate-100">
                 <img
                   src="/assets/aistudio/________________47cab4f5.jpg"
-                  alt="Inside Celebre Official Box"
+                  alt="العلبة البيضاء الرسمية لسيليبري كاترينج من الداخل مع الجاتوه والسندوتشات"
+                  width={900}
+                  height={1200}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
                 />
               </div>
