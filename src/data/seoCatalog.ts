@@ -1,7 +1,7 @@
 import { INITIAL_MEALS, CELEBRE_CONFIG } from './defaultMeals';
 import { Meal } from '../types';
 
-export const SITE_URL = 'https://celebre-eg.com';
+export const SITE_URL = 'https://www.celebre-eg.com';
 export const SEO_LASTMOD = '2026-11-30';
 export const DEFAULT_OG_IMAGE = `${SITE_URL}${CELEBRE_CONFIG.boxImage}`;
 export const DEFAULT_LOGO_URL = `${SITE_URL}${CELEBRE_CONFIG.logoUrl}`;

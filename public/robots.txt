@@ -4,4 +4,4 @@ Disallow: /admin
 Disallow: /api/
 Disallow: /track
 
-Sitemap: https://celebre-eg.com/sitemap.xml
+Sitemap: https://www.celebre-eg.com/sitemap.xml
