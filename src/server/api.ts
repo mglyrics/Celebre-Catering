@@ -8,7 +8,13 @@ const app = express();
 
 app.use(cors({ origin: true, credentials: true }));
 app.use(cookieParser());
-app.use(express.json());
+app.use(
+  express.json({
+    verify: (req: any, _res, buf) => {
+      req.rawBody = buf;
+    },
+  })
+);
 
 // Path normalizer to handle all Vercel rewrite permutations seamlessly
 app.use((req: Request, res: Response, next: NextFunction) => {

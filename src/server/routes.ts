@@ -15,6 +15,7 @@ import {
   sendAdminRecoveryOtpViaMeta,
   META_CONFIG,
 } from './metaService';
+import { messengerWebhookRouter } from './messengerWebhook';
 import { generateMenuPdfHtml } from './menuPdfGenerator';
 import { generateBookingPdfHtml } from './bookingPdfGenerator';
 import { logServerError } from './safeLogger';
@@ -240,6 +241,9 @@ apiRouter.get('/webhooks/meta', (req, res) => {
 apiRouter.post('/webhooks/meta', (req, res) => {
   handleMetaWebhookEvent(req, res);
 });
+
+// Independent Facebook Messenger Webhook (Phase 1: GET Verification + Signed POST Receipt Only)
+apiRouter.use('/messenger/webhook', messengerWebhookRouter);
 
 // Transparent Meta Integration Diagnostic Status
 apiRouter.get('/meta/status', (req, res) => {

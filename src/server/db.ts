@@ -7,21 +7,18 @@ import { INITIAL_MEALS, CELEBRE_CONFIG, ORIENTAL_SWEET_CONFIG } from '../data/de
 
 /**
  * Independent Factory Accounting Configuration for Drink Modifications:
- * 1. Juice Removal (no_juice): Deduct 5 EGP from factory base price.
+ * 1. Juice Removal (no_juice): Deduct 5 EGP + 1 EGP package = -6 EGP from factory base price.
  * 2. Juice Replacement with Pepsi (pepsi):
- *    - Deduct 5 EGP (juice cost) from factory base price.
- *    - Add 10 EGP (pepsi can cost) to factory base price.
- *    Net factory formula: Factory Base Price - 5 + 10 = Factory Base Price + 5 EGP net.
- * Strictly applies ONLY to Factory Orders / WhatsApp tickets when meal originally has juice.
- * Customer and distributor prices remain strictly untouched.
+ *    - Deduct 5 EGP (juice) + 1 EGP (package) + add 10 EGP (can) = +4 EGP net.
+ * Customer and distributor prices use CELEBRE_CONFIG adjustments (-5 / +10).
  */
 export const FACTORY_PEPSI_ACCOUNTING = {
   juiceCostDeduction: 5,
-  packageCostDeduction: 1, // 1 EGP package cost deduction
-  totalJuiceDeduction: 6, // 5 + 1 = 6 EGP deduction
+  packageCostDeduction: 1,
+  totalJuiceDeduction: 6,
   pepsiCostAddition: 10,
-  netAdjustment: 4, // -5 (juice) - 1 (package) + 10 (can) = +4 EGP net
-};
+  netAdjustment: 4,
+} as const;
 
 const VALID_FACTORY_PAYMENT_TYPES: FactoryPaymentType[] = ['DEPOSIT', 'INSTALLMENT', 'FINAL_SETTLEMENT', 'GENERAL'];
 const VALID_FACTORY_PAYMENT_METHODS = ['instapay', 'bank_transfer', 'cash', 'vodafone_cash', 'other'] as const;
@@ -540,86 +537,88 @@ export const db = {
     }[];
   }): Promise<Booking> {
     memoryDB = loadLocalDB();
+    const availableMeals = await this.getMeals(true);
+    const mealPool = availableMeals.length > 0 ? availableMeals : memoryDB.meals;
 
-    // Calculate server-authoritative prices
     let totalMealsCount = 0;
     let totalDistributorPrice = 0;
     let totalFactoryPrice = 0;
 
     const validatedItems = data.items.map(item => {
-      const meal = memoryDB.meals.find(m => m.code === item.mealCode);
+      const meal = mealPool.find(m => m.code === item.mealCode) || memoryDB.meals.find(m => m.code === item.mealCode);
       if (!meal) {
         throw new Error(`الوجبة ${item.mealCode} غير موجودة في المنيو الرسمي`);
       }
 
-      const quantity = Math.max(1, Math.floor(item.quantity));
-      totalMealsCount += quantity;
+      const quantity = Math.max(1, Math.floor(Number(item.quantity) || 0));
+      const sweetOpt: OrientalSweetOption =
+        item.orientalSweetOption === 'add_with_juice' || item.orientalSweetOption === 'replace_juice'
+          ? item.orientalSweetOption
+          : 'none';
+      const effectiveDrink: DrinkModification =
+        sweetOpt === 'replace_juice'
+          ? 'standard'
+          : item.drinkOption === 'no_juice' || item.drinkOption === 'pepsi'
+          ? item.drinkOption
+          : 'standard';
 
-      // Base prices
-      const baseDistributorPrice = meal.distributorPrice;
-      const baseFactoryPrice = meal.factoryPrice || 0;
-
-      // Oriental Sweet Addition / Replacement
-      const sweetOpt: OrientalSweetOption = item.orientalSweetOption || 'none';
       let orientalSweetDistributorDelta = 0;
       let orientalSweetFactoryDelta = 0;
-      let sweetLabel = 'بدون قطعة شرقي';
+      let sweetLabel: string | undefined = undefined;
 
       if (sweetOpt === 'add_with_juice') {
-        orientalSweetDistributorDelta = 20;
-        orientalSweetFactoryDelta = 10;
+        orientalSweetDistributorDelta = CELEBRE_CONFIG.orientalSweetAdjustments.addWithJuiceCustomer;
+        orientalSweetFactoryDelta = CELEBRE_CONFIG.orientalSweetAdjustments.addWithJuiceFactory;
         sweetLabel = 'إضافة قطعة شرقي مع العصير (+20 ج)';
       } else if (sweetOpt === 'replace_juice') {
-        orientalSweetDistributorDelta = 15;
-        orientalSweetFactoryDelta = 5;
+        orientalSweetDistributorDelta = CELEBRE_CONFIG.orientalSweetAdjustments.replaceJuiceCustomer;
+        orientalSweetFactoryDelta = CELEBRE_CONFIG.orientalSweetAdjustments.replaceJuiceFactory;
         sweetLabel = 'استبدال العصير بقطعة شرقي (+15 ج)';
       }
 
-      // Customer / Distributor drink adjustment
       let distributorDrinkDelta = 0;
-      // Independent Factory drink adjustment
       let factoryDrinkDelta = 0;
-
-      // If juice is replaced by oriental sweet, juice is excluded, so no extra drink modifications apply!
       if (sweetOpt !== 'replace_juice' && meal.hasJuice) {
-        if (item.drinkOption === 'no_juice') {
-          distributorDrinkDelta = -CELEBRE_CONFIG.drinkAdjustments.noJuiceDiscount; // -5 for customer
-          factoryDrinkDelta = -FACTORY_PEPSI_ACCOUNTING.totalJuiceDeduction; // -5 juice - 1 package = -6 EGP for factory
-        } else if (item.drinkOption === 'pepsi') {
-          distributorDrinkDelta = CELEBRE_CONFIG.drinkAdjustments.pepsiExtra; // +10 for customer
-          // Approved Factory Pepsi Formula: -5 (juice) - 1 (package) + 10 (can) = +4 EGP net
-          factoryDrinkDelta = FACTORY_PEPSI_ACCOUNTING.netAdjustment; // +4 EGP
+        if (effectiveDrink === 'no_juice') {
+          distributorDrinkDelta = -CELEBRE_CONFIG.drinkAdjustments.noJuiceDiscount;
+          factoryDrinkDelta = -FACTORY_PEPSI_ACCOUNTING.totalJuiceDeduction;
+        } else if (effectiveDrink === 'pepsi') {
+          distributorDrinkDelta = CELEBRE_CONFIG.drinkAdjustments.pepsiExtra;
+          factoryDrinkDelta = FACTORY_PEPSI_ACCOUNTING.netAdjustment;
         }
       }
 
+      const baseDistributorPrice = meal.distributorPrice;
       const unitDistributorPrice = Math.max(0, baseDistributorPrice + distributorDrinkDelta + orientalSweetDistributorDelta);
+      const itemTotalDistributorPrice = unitDistributorPrice * quantity;
+
+      const baseFactoryPrice = meal.factoryPrice || 0;
       const unitFactoryPrice = Math.max(0, baseFactoryPrice + factoryDrinkDelta + orientalSweetFactoryDelta);
+      const itemTotalFactoryPrice = unitFactoryPrice * quantity;
 
-      const itemTotalDistributor = unitDistributorPrice * quantity;
-      const itemTotalFactory = unitFactoryPrice * quantity;
-
-      totalDistributorPrice += itemTotalDistributor;
-      totalFactoryPrice += itemTotalFactory;
+      totalMealsCount += quantity;
+      totalDistributorPrice += itemTotalDistributorPrice;
+      totalFactoryPrice += itemTotalFactoryPrice;
 
       return {
-        mealId: meal.id,
+        mealId: meal.id || meal.code,
         mealCode: meal.code,
         mealName: meal.name,
         ingredients: meal.ingredients,
         category: meal.category,
         quantity,
-        drinkOption: item.drinkOption,
+        drinkOption: effectiveDrink,
         orientalSweetOption: sweetOpt,
         orientalSweetLabel: sweetLabel,
         orientalSweetDistributorAdjustment: orientalSweetDistributorDelta,
         baseDistributorPrice,
         unitDistributorPrice,
-        totalDistributorPrice: itemTotalDistributor,
+        totalDistributorPrice: itemTotalDistributorPrice,
         baseFactoryPrice,
         factoryDrinkAdjustment: factoryDrinkDelta,
         factoryOrientalSweetAdjustment: orientalSweetFactoryDelta,
         unitFactoryPrice,
-        totalFactoryPrice: itemTotalFactory,
+        totalFactoryPrice: itemTotalFactoryPrice,
       };
     });
 
@@ -729,7 +728,6 @@ export const db = {
       } catch (err: any) {
         const sanitized = logServerError(err, 'db.createBooking.prisma');
         if (process.env.STRICT_DB === 'true') {
-          // In strict DB testing mode, throw sanitized error for verification
           const strictError: any = new Error(sanitized.errorMessage);
           strictError.code = sanitized.errorCode;
           throw strictError;
@@ -1259,7 +1257,7 @@ export const db = {
             take: 10,
           });
 
-          const matched = dbBookings.find(b => isBookingCodeMatch(b.bookingCode, cleanCode));
+          const matched = dbBookings.find((b: any) => isBookingCodeMatch(b.bookingCode, cleanCode));
           if (matched && isVerificationMatch(matched.securityCode, matched.customerPhone, cleanVerify)) {
             const hasVerify = Boolean(cleanVerify);
             return {
@@ -1607,6 +1605,17 @@ export const db = {
 
             // H. Update Booking balances in the same transaction
             let updatedBookingRow: any = null;
+            const paymentUpdateInclude = {
+              items: true,
+              payments: { orderBy: { createdAt: 'desc' as const } },
+              factoryOrders: {
+                include: {
+                  payments: { orderBy: { createdAt: 'desc' as const } },
+                },
+                orderBy: { createdAt: 'desc' as const },
+              },
+              auditLogs: true,
+            };
             try {
               updatedBookingRow = await tx.booking.update({
                 where: { id: authoritativeBookingId },
@@ -1616,17 +1625,7 @@ export const db = {
                   version: { increment: 1 },
                   updatedAt: new Date(),
                 },
-                include: {
-                  items: true,
-                  payments: { orderBy: { createdAt: 'desc' } },
-                  factoryOrders: {
-                    include: {
-                      payments: { orderBy: { createdAt: 'desc' } },
-                    },
-                    orderBy: { createdAt: 'desc' },
-                  },
-                  auditLogs: true,
-                },
+                include: paymentUpdateInclude,
               });
             } catch (updateErr: any) {
               if (String(updateErr?.message || '').includes('booking_items.')) {
@@ -1639,7 +1638,7 @@ export const db = {
                     updatedAt: new Date(),
                   },
                   include: {
-                    payments: { orderBy: { createdAt: 'desc' } },
+                    payments: { orderBy: { createdAt: 'desc' as const } },
                     factoryOrders: true,
                     auditLogs: true,
                   },
@@ -1923,6 +1922,7 @@ export const db = {
                 version: { increment: 1 },
                 updatedAt: new Date(),
               },
+              select: { id: true },
             });
 
             await tx.auditLog.create({
@@ -2073,6 +2073,7 @@ export const db = {
               version: newVersion,
               updatedAt: new Date(),
             },
+            select: { id: true },
           });
 
           // Sync factory order status if cancelled
@@ -2316,6 +2317,7 @@ export const db = {
                 statusNotes: `تم تحويل الحجز للمصنع وإصدار أمر التشغيل ${orderNumber} (الإصدار v${version})`,
                 updatedAt: new Date(),
               },
+              select: { id: true },
             });
           }
         }
@@ -3762,6 +3764,7 @@ export const db = {
               version: updatedBooking.version,
               updatedAt: new Date(),
             },
+            select: { id: true },
           });
         }
       } catch (err: any) {
@@ -3817,7 +3820,7 @@ export const db = {
             await tx.factoryPayment.deleteMany({ where: { factoryOrder: { bookingId: targetId } } });
             await tx.factoryOrder.deleteMany({ where: { bookingId: targetId } });
             await tx.auditLog.deleteMany({ where: { bookingId: targetId } });
-            await tx.booking.delete({ where: { id: targetId } });
+            await tx.booking.delete({ where: { id: targetId }, select: { id: true } });
           });
         }
       } catch (err: any) {
@@ -3909,7 +3912,7 @@ export const db = {
             await tx.factoryPayment.deleteMany({ where: { factoryOrder: { bookingId: targetId } } });
             await tx.factoryOrder.deleteMany({ where: { bookingId: targetId } });
             await tx.auditLog.deleteMany({ where: { bookingId: targetId } });
-            await tx.booking.delete({ where: { id: targetId } });
+            await tx.booking.delete({ where: { id: targetId }, select: { id: true } });
           });
         }
       } catch (err: any) {
@@ -4385,6 +4388,7 @@ export const db = {
               version: updatedBooking.version,
               updatedAt: new Date(),
             },
+            select: { id: true },
           });
 
           if (updates.items && Array.isArray(updates.items)) {
@@ -4477,6 +4481,7 @@ export const db = {
               version: newVersion,
               updatedAt: new Date(),
             },
+            select: { id: true },
           });
         }
       } catch (err: any) {

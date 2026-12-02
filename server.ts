@@ -27,7 +27,13 @@ async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
   app.use(cors());
-  app.use(express.json());
+  app.use(
+    express.json({
+      verify: (req: any, _res, buf) => {
+        req.rawBody = buf;
+      },
+    })
+  );
 
   // Mount API endpoints
   app.use('/api', apiRouter);
