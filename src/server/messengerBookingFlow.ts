@@ -1,0 +1,1200 @@
+import { CELEBRE_CONFIG, ORIENTAL_SWEET_CONFIG } from '../data/defaultMeals';
+import { Booking, DrinkModification, Meal, OrientalSweetOption } from '../types';
+import { db } from './db';
+import {
+  MessengerQuickReply,
+  OutboundMessengerMessage,
+  sendMessengerMessage,
+} from './messengerClient';
+import {
+  MessengerCartItem,
+  MessengerSession,
+  messengerSessionStore,
+} from './messengerSessionStore';
+
+export interface MessengerIncomingEvent {
+  psid: string;
+  eventKey: string;
+  text?: string;
+  payload?: string;
+  timestamp?: number;
+}
+
+export interface PricedMessengerCartItem extends MessengerCartItem {
+  mealName: string;
+  unitDistributorPrice: number;
+  lineTotalDistributorPrice: number;
+  drinkLabel: string;
+  orientalSweetLabel?: string;
+}
+
+export interface MessengerCartSummary {
+  items: PricedMessengerCartItem[];
+  totalMealsCount: number;
+  totalDistributorPrice: number;
+  meetsMinimumOrder: boolean;
+  missingMealsCount: number;
+}
+
+export interface MessengerFlowResult {
+  handled: boolean;
+  psid: string;
+  step: MessengerSession['step'];
+  action:
+    | 'GREETING'
+    | 'MENU_SHOWN'
+    | 'MEAL_SELECTED'
+    | 'ITEM_ADDED'
+    | 'MINIMUM_NOT_MET'
+    | 'DATA_COLLECTED'
+    | 'VALIDATION_ERROR'
+    | 'SUMMARY_SHOWN'
+    | 'CONFIRMATION_REJECTED'
+    | 'BOOKING_CREATED'
+    | 'DUPLICATE_PREVENTED'
+    | 'DB_ERROR'
+    | 'CANCELLED'
+    | 'IGNORED';
+  bookingId?: string;
+  bookingCode?: string;
+  source?: Booking['source'];
+  totalDistributorPrice?: number;
+  replySent: OutboundMessengerMessage | null;
+}
+
+const MINIMUM_ORDER_MEALS = 50;
+
+export function calculateMessengerCartPricing(
+  cartItems: MessengerCartItem[],
+  mealsPool: Meal[]
+): MessengerCartSummary {
+  const pricedItems: PricedMessengerCartItem[] = [];
+  let totalMealsCount = 0;
+  let totalDistributorPrice = 0;
+
+  for (const item of cartItems) {
+    const meal = mealsPool.find(
+      (m) => m.code.toLowerCase() === item.mealCode.toLowerCase() && m.isActive
+    );
+    if (!meal) {
+      throw new Error(`الوجبة ${item.mealCode} غير متوفرة حالياً في المنيو الرسمي`);
+    }
+
+    const quantity = Math.max(1, Math.floor(Number(item.quantity) || 0));
+    const sweetOpt: OrientalSweetOption =
+      item.orientalSweetOption === 'add_with_juice' ||
+      item.orientalSweetOption === 'replace_juice'
+        ? item.orientalSweetOption
+        : 'none';
+    const effectiveDrink: DrinkModification =
+      sweetOpt === 'replace_juice'
+        ? 'standard'
+        : item.drinkOption === 'no_juice' || item.drinkOption === 'pepsi'
+        ? item.drinkOption
+        : 'standard';
+
+    let sweetDelta = 0;
+    let sweetLabel: string | undefined = undefined;
+    if (sweetOpt === 'add_with_juice') {
+      sweetDelta = CELEBRE_CONFIG.orientalSweetAdjustments.addWithJuiceCustomer;
+      sweetLabel = ORIENTAL_SWEET_CONFIG.add_with_juice.customerLabel;
+    } else if (sweetOpt === 'replace_juice') {
+      sweetDelta = CELEBRE_CONFIG.orientalSweetAdjustments.replaceJuiceCustomer;
+      sweetLabel = ORIENTAL_SWEET_CONFIG.replace_juice.customerLabel;
+    }
+
+    let drinkDelta = 0;
+    let drinkLabel = 'عصير بخيرة';
+    if (sweetOpt === 'replace_juice') {
+      drinkLabel = 'العصير مستبدل بقطعة شرقي (+15 ج)';
+    } else if (meal.hasJuice) {
+      if (effectiveDrink === 'no_juice') {
+        drinkDelta = -CELEBRE_CONFIG.drinkAdjustments.noJuiceDiscount;
+        drinkLabel = 'بدون عصير (-5 ج)';
+      } else if (effectiveDrink === 'pepsi') {
+        drinkDelta = CELEBRE_CONFIG.drinkAdjustments.pepsiExtra;
+        drinkLabel = 'استبدال ببيبسي (+10 ج)';
+      }
+    }
+
+    const unitDistributorPrice = Math.max(0, meal.distributorPrice + drinkDelta + sweetDelta);
+    const lineTotalDistributorPrice = unitDistributorPrice * quantity;
+
+    totalMealsCount += quantity;
+    totalDistributorPrice += lineTotalDistributorPrice;
+
+    pricedItems.push({
+      mealCode: meal.code,
+      mealName: meal.name,
+      quantity,
+      drinkOption: effectiveDrink,
+      orientalSweetOption: sweetOpt,
+      unitDistributorPrice,
+      lineTotalDistributorPrice,
+      drinkLabel,
+      orientalSweetLabel: sweetLabel,
+    });
+  }
+
+  return {
+    items: pricedItems,
+    totalMealsCount,
+    totalDistributorPrice,
+    meetsMinimumOrder: totalMealsCount >= MINIMUM_ORDER_MEALS,
+    missingMealsCount: Math.max(0, MINIMUM_ORDER_MEALS - totalMealsCount),
+  };
+}
+
+function normalizeArabicDigits(input: string): string {
+  const map: Record<string, string> = {
+    '٠': '0',
+    '١': '1',
+    '٢': '2',
+    '٣': '3',
+    '٤': '4',
+    '٥': '5',
+    '٦': '6',
+    '٧': '7',
+    '٨': '8',
+    '٩': '9',
+  };
+  return input.replace(/[٠-٩]/g, (ch) => map[ch] || ch);
+}
+
+function parseExplicitDate(raw: string): string | null {
+  const cleaned = normalizeArabicDigits(raw).trim();
+  // YYYY-MM-DD
+  const iso = cleaned.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (iso) {
+    const year = Number(iso[1]);
+    const month = Number(iso[2]);
+    const day = Number(iso[3]);
+    if (isValidCalendarDate(year, month, day)) {
+      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+    return null;
+  }
+  // DD/MM/YYYY or DD-MM-YYYY
+  const dmy = cleaned.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (dmy) {
+    const day = Number(dmy[1]);
+    const month = Number(dmy[2]);
+    const year = Number(dmy[3]);
+    if (isValidCalendarDate(year, month, day)) {
+      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+  }
+  return null;
+}
+
+function isValidCalendarDate(year: number, month: number, day: number): boolean {
+  if (year < 2026 || year > 2035 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return (
+    dt.getUTCFullYear() === year &&
+    dt.getUTCMonth() === month - 1 &&
+    dt.getUTCDate() === day
+  );
+}
+
+function parseExplicitTime(raw: string): string | null {
+  const cleaned = normalizeArabicDigits(raw).trim().toLowerCase();
+  const hhmm = cleaned.match(/^(\d{1,2}):(\d{2})(?:\s*(am|pm|ص|م|صباحا|صباحاً|مساء|مساءً|ظهرا|ظهراً|عصرا|عصراً))?$/i);
+  if (hhmm) {
+    let hours = Number(hhmm[1]);
+    const minutes = Number(hhmm[2]);
+    const period = (hhmm[3] || '').toLowerCase();
+    if (minutes < 0 || minutes > 59) return null;
+    if (['pm', 'م', 'مساء', 'مساءً', 'ظهرا', 'ظهراً', 'عصرا', 'عصراً'].includes(period)) {
+      if (hours >= 1 && hours <= 11) hours += 12;
+    } else if (['am', 'ص', 'صباحا', 'صباحاً'].includes(period)) {
+      if (hours === 12) hours = 0;
+    }
+    if (hours < 0 || hours > 23) return null;
+    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+  }
+
+  const hourOnly = cleaned.match(/^(\d{1,2})\s*(am|pm|ص|م|صباحا|صباحاً|مساء|مساءً|ظهرا|ظهراً|عصرا|عصراً)$/i);
+  if (hourOnly) {
+    let hours = Number(hourOnly[1]);
+    const period = hourOnly[2].toLowerCase();
+    if (['pm', 'م', 'مساء', 'مساءً', 'ظهرا', 'ظهراً', 'عصرا', 'عصراً'].includes(period)) {
+      if (hours >= 1 && hours <= 11) hours += 12;
+    } else if (['am', 'ص', 'صباحا', 'صباحاً'].includes(period)) {
+      if (hours === 12) hours = 0;
+    }
+    if (hours < 0 || hours > 23) return null;
+    return `${String(hours).padStart(2, '0')}:00`;
+  }
+  return null;
+}
+
+function parseEgyptianPhone(raw: string): string | null {
+  const digits = normalizeArabicDigits(raw).replace(/\D/g, '');
+  const withoutCountry = digits.startsWith('20') && digits.length === 12 ? digits.slice(2) : digits;
+  if (/^01[0125]\d{8}$/.test(withoutCountry)) {
+    return withoutCountry;
+  }
+  return null;
+}
+
+function parseMealSelectionText(
+  text: string,
+  meals: Meal[]
+): {
+  mealCode: string;
+  quantity?: number;
+  drinkOption?: DrinkModification;
+  orientalSweetOption?: OrientalSweetOption;
+} | null {
+  const normalized = normalizeArabicDigits(text).trim();
+  const codeMatch = normalized.match(/Sale[-\s]?(\d{1,2})/i);
+  let targetMeal: Meal | undefined;
+
+  if (codeMatch) {
+    const padded = String(Number(codeMatch[1])).padStart(2, '0');
+    const code = `Sale-${padded}`;
+    targetMeal = meals.find((m) => m.code.toLowerCase() === code.toLowerCase() && m.isActive);
+  } else if (/^\d{1,2}$/.test(normalized)) {
+    const num = Number(normalized);
+    if (num >= 1 && num <= 18) {
+      const code = `Sale-${String(num).padStart(2, '0')}`;
+      targetMeal = meals.find((m) => m.code.toLowerCase() === code.toLowerCase() && m.isActive);
+    }
+  }
+
+  if (!targetMeal) return null;
+
+  const rest = normalized.replace(/Sale[-\s]?\d{1,2}/i, '').trim();
+  const qtyMatch = rest.match(/(\d+)/);
+  const quantity = qtyMatch ? Number(qtyMatch[1]) : undefined;
+
+  let drinkOption: DrinkModification | undefined;
+  if (/بيبسي|pepsi/i.test(normalized)) drinkOption = 'pepsi';
+  else if (/بدون\s*عصير|no[_\s]?juice/i.test(normalized)) drinkOption = 'no_juice';
+  else if (/عصير|standard/i.test(normalized)) drinkOption = 'standard';
+
+  let orientalSweetOption: OrientalSweetOption | undefined;
+  if (/استبدال.*شرقي|replace[_\s]?juice/i.test(normalized)) orientalSweetOption = 'replace_juice';
+  else if (/اضافة.*شرقي|إضافة.*شرقي|شرقي|add[_\s]?with[_\s]?juice/i.test(normalized)) {
+    orientalSweetOption = 'add_with_juice';
+  }
+
+  return {
+    mealCode: targetMeal.code,
+    quantity: quantity && quantity > 0 ? quantity : undefined,
+    drinkOption,
+    orientalSweetOption,
+  };
+}
+
+function formatCategoryMenuMessage(meals: Meal[], category: 'mix_box' | 'sandwich_box'): string {
+  const filtered = meals
+    .filter((m) => m.isActive && m.category === category)
+    .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+
+  const title =
+    category === 'mix_box'
+      ? '🍱 *ميكس بوكس (Sale-01 إلى Sale-12)*'
+      : '🥪 *سندوتش بوكس (Sale-13 إلى Sale-18)*';
+
+  const lines = filtered.map(
+    (m) => `• *${m.code}* — ${m.name}\n  السعر: *${m.distributorPrice} ج*`
+  );
+
+  return (
+    `${title}\n\n` +
+    `${lines.join('\n')}\n\n` +
+    `📌 *تنبيه المشروبات والشرقي:*\n` +
+    `• بدون عصير: يخصم ${CELEBRE_CONFIG.drinkAdjustments.noJuiceDiscount} ج\n` +
+    `• استبدال العصير ببيبسي: يضاف ${CELEBRE_CONFIG.drinkAdjustments.pepsiExtra} ج\n` +
+    `• إضافة حلوى شرقي: +${CELEBRE_CONFIG.orientalSweetAdjustments.addWithJuiceCustomer} ج | استبدال العصير بشرقي: +${CELEBRE_CONFIG.orientalSweetAdjustments.replaceJuiceCustomer} ج\n\n` +
+    `اكتب كود الوجبة (مثال: Sale-11 أو Sale-11 × 50) للاختيار:`
+  );
+}
+
+function formatCartText(summary: MessengerCartSummary): string {
+  const lines = summary.items.map((it, idx) => {
+    const modText = it.orientalSweetLabel ? it.orientalSweetLabel : it.drinkLabel;
+    return `${idx + 1}) ${it.mealCode} (${it.quantity} وجبة) — ${modText}\n   سعر الوحدة: ${it.unitDistributorPrice} ج | الإجمالي: *${it.lineTotalDistributorPrice} ج*`;
+  });
+
+  const minNote = summary.meetsMinimumOrder
+    ? `✅ الطلب مستوفي الحد الأدنى (${summary.totalMealsCount} وجبة).`
+    : `⚠️ الحد الأدنى للطلب ${MINIMUM_ORDER_MEALS} وجبة. المتاح حاليًا ${summary.totalMealsCount} وجبة (متبقي ${summary.missingMealsCount} وجبة).`;
+
+  return (
+    `🛒 *تفاصيل طلبك الحالي:*\n` +
+    `${lines.join('\n')}\n` +
+    `-----------------------\n` +
+    `إجمالي الوجبات: *${summary.totalMealsCount} وجبة*\n` +
+    `الإجمالي التقديري: *${summary.totalDistributorPrice} جنيه مصري*\n` +
+    `${minNote}`
+  );
+}
+
+function formatFinalSummaryMessage(session: MessengerSession, summary: MessengerCartSummary): string {
+  const lines = summary.items.map((it, idx) => {
+    const modText = it.orientalSweetLabel ? it.orientalSweetLabel : it.drinkLabel;
+    return `${idx + 1}. ${it.mealCode} — ${it.mealName}\n   الكمية: ${it.quantity} | ${modText} | الإجمالي: ${it.lineTotalDistributorPrice} ج`;
+  });
+
+  return (
+    `📋 *ملخص الحجز النهائي — CÉLÈBRE CATERING*\n` +
+    `⚠️ تنبيه هام: لا إرجاع للطلبات بعد الاستلام.\n` +
+    `-------------------------------------\n` +
+    `👤 *الاسم:* ${session.customerName}\n` +
+    `📱 *الموبايل:* ${session.customerPhone}\n` +
+    `🎉 *المناسبة:* ${session.eventName}\n` +
+    `📅 *التاريخ:* ${session.eventDate}\n` +
+    `⏰ *موعد التسليم:* ${session.deliveryTime}\n` +
+    `📍 *العنوان:* ${session.deliveryGovernorate} - ${session.deliveryAddress}\n` +
+    `📝 *ملاحظات:* ${session.notes || 'لا يوجد'}\n` +
+    `-------------------------------------\n` +
+    `🍽️ *الوجبات المختارة:*\n${lines.join('\n')}\n` +
+    `-------------------------------------\n` +
+    `📦 *إجمالي البوكسات:* ${summary.totalMealsCount} وجبة\n` +
+    `💰 *الإجمالي النهائي:* ${summary.totalDistributorPrice} جنيه مصري\n\n` +
+    `هل توافق على تأكيد وتسجيل هذا الحجز؟\n` +
+    `أرسل *تأكيد الحجز* للتسجيل النهائي أو *تعديل* للرجوع.`
+  );
+}
+
+function hasRequiredDeliveryDetails(session: MessengerSession): boolean {
+  return Boolean(
+    session.customerName &&
+      session.customerPhone &&
+      session.eventName &&
+      session.eventDate &&
+      session.deliveryTime &&
+      session.deliveryGovernorate &&
+      session.deliveryAddress
+  );
+}
+
+function promptNextMissingDetail(session: MessengerSession): {
+  step: MessengerSession['step'];
+  text: string;
+  quickReplies?: MessengerQuickReply[];
+} {
+  if (!session.customerName) {
+    return {
+      step: 'COLLECT_NAME',
+      text: 'من فضلك أرسل *الاسم الكامل* لصاحب الحجز:',
+    };
+  }
+  if (!session.customerPhone) {
+    return {
+      step: 'COLLECT_PHONE',
+      text: 'من فضلك أرسل *رقم الموبايل المصري* (11 رقم يبدأ بـ 01):',
+    };
+  }
+  if (!session.eventName) {
+    return {
+      step: 'COLLECT_EVENT_NAME',
+      text: 'ما هو *نوع المناسبة*؟ (مثال: حفل زفاف، مؤتمر، عيد ميلاد، عزومة)',
+    };
+  }
+  if (!session.eventDate) {
+    return {
+      step: 'COLLECT_EVENT_DATE',
+      text: 'من فضلك حدد *تاريخ المناسبة* بوضوح بصيغة YYYY-MM-DD أو DD/MM/YYYY (مثال: 2026-12-25):',
+    };
+  }
+  if (!session.deliveryTime) {
+    return {
+      step: 'COLLECT_DELIVERY_TIME',
+      text: 'من فضلك حدد *ساعة التسليم* المطلوبة بوضوح (مثال: 14:00 أو 2 ظهراً):',
+    };
+  }
+  if (!session.deliveryGovernorate) {
+    return {
+      step: 'COLLECT_GOVERNORATE',
+      text: 'في أي *محافظة* سيتم التسليم؟',
+      quickReplies: [
+        { content_type: 'text', title: 'القاهرة', payload: 'GOV:القاهرة' },
+        { content_type: 'text', title: 'الجيزة', payload: 'GOV:الجيزة' },
+        { content_type: 'text', title: 'القليوبية', payload: 'GOV:القليوبية' },
+        { content_type: 'text', title: 'الإسكندرية', payload: 'GOV:الإسكندرية' },
+      ],
+    };
+  }
+  if (!session.deliveryAddress) {
+    return {
+      step: 'COLLECT_ADDRESS',
+      text: 'من فضلك اكتب *عنوان التسليم التفصيلي*:',
+    };
+  }
+  return {
+    step: 'COLLECT_NOTES',
+    text: 'هل توجد أي *ملاحظات إضافية* للحجز؟ (أو اختر تخطي)',
+    quickReplies: [{ content_type: 'text', title: 'لا يوجد / تخطي', payload: 'SKIP_NOTES' }],
+  };
+}
+
+export async function processMessengerEvent(
+  event: MessengerIncomingEvent,
+  deps?: {
+    createBooking?: typeof db.createBooking;
+    getMeals?: typeof db.getMeals;
+    findBookingByIdempotencyKey?: typeof db.findBookingByIdempotencyKey;
+  }
+): Promise<MessengerFlowResult> {
+  const psid = (event.psid || '').trim();
+  const eventKey = (event.eventKey || '').trim();
+  const createBookingFn = deps?.createBooking || ((input: any) => db.createBooking(input));
+  const getMealsFn = deps?.getMeals || ((includeInactive?: boolean) => db.getMeals(includeInactive));
+  const findByIdempotencyFn =
+    deps?.findBookingByIdempotencyKey || ((key: string) => db.findBookingByIdempotencyKey(key));
+
+  if (!psid) {
+    return {
+      handled: false,
+      psid: '',
+      step: 'IDLE',
+      action: 'IGNORED',
+      replySent: null,
+    };
+  }
+
+  // 1. Idempotency check on incoming Messenger event key
+  const alreadyProcessed = eventKey ? messengerSessionStore.getProcessedEvent(eventKey) : null;
+  if (alreadyProcessed) {
+    const existingSession = messengerSessionStore.getSession(psid);
+    if (alreadyProcessed.bookingCode) {
+      const msg: OutboundMessengerMessage = {
+        psid,
+        text: `✅ تم تسجيل حجزك مسبقًا برقم *${alreadyProcessed.bookingCode}* (إجمالي ${alreadyProcessed.totalDistributorPrice || 0} جنيه). للمتابعة: ${CELEBRE_CONFIG.hotline}`,
+      };
+      await sendMessengerMessage(msg);
+      return {
+        handled: true,
+        psid,
+        step: existingSession.step,
+        action: 'DUPLICATE_PREVENTED',
+        bookingId: alreadyProcessed.bookingId,
+        bookingCode: alreadyProcessed.bookingCode,
+        source: 'Facebook Messenger',
+        totalDistributorPrice: alreadyProcessed.totalDistributorPrice,
+        replySent: msg,
+      };
+    }
+    return {
+      handled: true,
+      psid,
+      step: existingSession.step,
+      action: 'DUPLICATE_PREVENTED',
+      replySent: null,
+    };
+  }
+
+  const lockKey = eventKey || `psid:${psid}`;
+  if (!messengerSessionStore.acquireLock(lockKey)) {
+    const existingSession = messengerSessionStore.getSession(psid);
+    return {
+      handled: true,
+      psid,
+      step: existingSession.step,
+      action: 'DUPLICATE_PREVENTED',
+      replySent: null,
+    };
+  }
+
+  try {
+    let session = messengerSessionStore.getSession(psid);
+    const rawText = (event.text || '').trim();
+    const rawPayload = (event.payload || '').trim();
+    const command = rawPayload || rawText;
+    const lowerCmd = command.toLowerCase();
+
+    const meals = await getMealsFn(false);
+
+    const dispatchReply = async (
+      text: string,
+      quickReplies?: MessengerQuickReply[],
+      markProcessed = true
+    ): Promise<OutboundMessengerMessage> => {
+      const msg: OutboundMessengerMessage = { psid, text, quickReplies };
+      await sendMessengerMessage(msg);
+      if (markProcessed && eventKey) {
+        messengerSessionStore.markEventProcessed({
+          eventKey,
+          psid,
+          bookingId: session.confirmedBookingId,
+          bookingCode: session.confirmedBookingCode,
+          securityCode: session.confirmedSecurityCode,
+          totalDistributorPrice: session.confirmedTotalDistributorPrice,
+          processedAt: new Date().toISOString(),
+        });
+      }
+      return msg;
+    };
+
+    // Explicit Cancel / Reset command
+    if (
+      command === 'CANCEL_BOOKING' ||
+      /^(إلغاء الحجز|الغاء الحجز|إلغاء|الغاء|بدء من جديد|reset)$/i.test(command)
+    ) {
+      session = messengerSessionStore.resetSession(psid);
+      if (eventKey) {
+        messengerSessionStore.markEventProcessed({
+          eventKey,
+          psid,
+          processedAt: new Date().toISOString(),
+        });
+      }
+      const replySent = await dispatchReply(
+        'تم إعادة تعيين الطلب الحالي. يمكنك بدء حجز جديد في أي وقت أو تصفح منيو CÉLÈBRE.',
+        [
+          { content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+          { content_type: 'text', title: 'ميكس بوكس', payload: 'CATEGORY:mix_box' },
+          { content_type: 'text', title: 'سندوتش بوكس', payload: 'CATEGORY:sandwich_box' },
+        ]
+      );
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        action: 'CANCELLED',
+        replySent,
+      };
+    }
+
+    // Explicit Confirmation Command — ONLY valid when session is AWAITING_CONFIRMATION and complete
+    const isConfirmCommand =
+      command === 'CONFIRM_BOOKING' ||
+      /^(تأكيد الحجز|تاكيد الحجز|تأكيد|تاكيد|موافق|نعم|نعم أؤكد|أؤكد|اؤكد)$/i.test(command);
+
+    if (isConfirmCommand) {
+      // Idempotency if already confirmed on this session draft
+      if (session.step === 'CONFIRMED' && session.confirmedBookingCode) {
+        const replySent = await dispatchReply(
+          `✅ تم تسجيل حجزك بالفعل برقم *${session.confirmedBookingCode}*.\nرمز المتابعة: *${session.confirmedSecurityCode || ''}*`
+        );
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          action: 'DUPLICATE_PREVENTED',
+          bookingId: session.confirmedBookingId,
+          bookingCode: session.confirmedBookingCode,
+          source: 'Facebook Messenger',
+          totalDistributorPrice: session.confirmedTotalDistributorPrice,
+          replySent,
+        };
+      }
+
+      if (session.step !== 'AWAITING_CONFIRMATION') {
+        const replySent = await dispatchReply(
+          '⚠️ لا يمكن تأكيد الحجز قبل اختيار الوجبات (بحد أدنى 50 وجبة) واستكمال جميع بيانات التسليم ومراجعة الملخص النهائي أولاً.'
+        );
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          action: 'CONFIRMATION_REJECTED',
+          replySent,
+        };
+      }
+
+      const summary = calculateMessengerCartPricing(session.items, meals);
+      if (!summary.meetsMinimumOrder || !hasRequiredDeliveryDetails(session)) {
+        const replySent = await dispatchReply(
+          '⚠️ بيانات الحجز غير مكتملة أو أقل من الحد الأدنى (50 وجبة). يرجى استكمال البيانات المطلوبة أولاً.'
+        );
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          action: 'CONFIRMATION_REJECTED',
+          replySent,
+        };
+      }
+
+      // Check persistent DB idempotency before calling createBooking
+      const existingInDb = await findByIdempotencyFn(session.draftId);
+      if (existingInDb) {
+        session.step = 'CONFIRMED';
+        session.confirmedBookingId = existingInDb.id;
+        session.confirmedBookingCode = existingInDb.bookingCode;
+        session.confirmedSecurityCode = existingInDb.securityCode;
+        session.confirmedTotalDistributorPrice = existingInDb.totalDistributorPrice;
+        messengerSessionStore.saveSession(session);
+        if (eventKey) {
+          messengerSessionStore.markEventProcessed({
+            eventKey,
+            psid,
+            bookingId: existingInDb.id,
+            bookingCode: existingInDb.bookingCode,
+            securityCode: existingInDb.securityCode,
+            totalDistributorPrice: existingInDb.totalDistributorPrice,
+            processedAt: new Date().toISOString(),
+          });
+        }
+        const replySent = await dispatchReply(
+          `✅ تم تأكيد وتسجيل حجزك بالفعل برقم *${existingInDb.bookingCode}*.`
+        );
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          action: 'DUPLICATE_PREVENTED',
+          bookingId: existingInDb.id,
+          bookingCode: existingInDb.bookingCode,
+          source: existingInDb.source || 'Facebook Messenger',
+          totalDistributorPrice: existingInDb.totalDistributorPrice,
+          replySent,
+        };
+      }
+
+      // Call the ACTUAL production booking service (db.createBooking)
+      try {
+        const createdBooking = await createBookingFn({
+          customerName: session.customerName!,
+          customerPhone: session.customerPhone!,
+          customerWhatsapp: session.customerPhone!,
+          preferredContact: 'whatsapp',
+          eventName: session.eventName!,
+          eventDate: session.eventDate!,
+          deliveryTime: session.deliveryTime!,
+          deliveryGovernorate: session.deliveryGovernorate!,
+          deliveryAddress: session.deliveryAddress!,
+          notes: session.notes || `حجز عبر Facebook Messenger (${psid})`,
+          source: 'Facebook Messenger',
+          idempotencyKey: session.draftId,
+          strictPersistence: true,
+          items: session.items.map((it) => ({
+            mealCode: it.mealCode,
+            quantity: it.quantity,
+            drinkOption: it.drinkOption,
+            orientalSweetOption: it.orientalSweetOption,
+          })),
+        });
+
+        if (!createdBooking?.id || !createdBooking?.bookingCode) {
+          throw new Error('BOOKING_CREATION_RETURNED_EMPTY');
+        }
+
+        session.step = 'CONFIRMED';
+        session.confirmedBookingId = createdBooking.id;
+        session.confirmedBookingCode = createdBooking.bookingCode;
+        session.confirmedSecurityCode = createdBooking.securityCode;
+        session.confirmedTotalDistributorPrice = createdBooking.totalDistributorPrice;
+        messengerSessionStore.saveSession(session);
+
+        if (eventKey) {
+          messengerSessionStore.markEventProcessed({
+            eventKey,
+            psid,
+            bookingId: createdBooking.id,
+            bookingCode: createdBooking.bookingCode,
+            securityCode: createdBooking.securityCode,
+            totalDistributorPrice: createdBooking.totalDistributorPrice,
+            processedAt: new Date().toISOString(),
+          });
+        }
+
+        const trackUrl = `https://www.celebre-eg.com/track?code=${createdBooking.bookingCode}&verify=${createdBooking.securityCode}`;
+        const replySent = await dispatchReply(
+          `🎉 *تم تسجيل حجزك بنجاح لدى CÉLÈBRE CATERING!*\n` +
+            `📌 *رقم الحجز الفعلي:* ${createdBooking.bookingCode}\n` +
+            `🔐 *رمز التحقق:* ${createdBooking.securityCode}\n` +
+            `🍽️ *عدد الوجبات:* ${createdBooking.totalMealsCount} وجبة\n` +
+            `💰 *الإجمالي:* ${createdBooking.totalDistributorPrice} جنيه مصري\n` +
+            `🔗 *متابعة الحجز:* ${trackUrl}\n` +
+            `📞 *الخط الساخن:* ${CELEBRE_CONFIG.hotline}\n\n` +
+            `«كل مناسبة.. أحلى مع سيليبري»`
+        );
+
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          action: 'BOOKING_CREATED',
+          bookingId: createdBooking.id,
+          bookingCode: createdBooking.bookingCode,
+          source: createdBooking.source || 'Facebook Messenger',
+          totalDistributorPrice: createdBooking.totalDistributorPrice,
+          replySent,
+        };
+      } catch (err: any) {
+        console.warn('[Messenger Booking] DB creation failed; refusing fake confirmation:', err?.message || err);
+        const replySent = await dispatchReply(
+          `⚠️ عذرًا، تعذر حفظ الحجز في قاعدة البيانات حاليًا ولم يتم تسجيل أي حجز.\nيرجى إعادة إرسال "تأكيد الحجز" بعد قليل أو التواصل معنا مباشرة على ${CELEBRE_CONFIG.hotline}.`,
+          undefined,
+          false
+        );
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          action: 'DB_ERROR',
+          replySent,
+        };
+      }
+    }
+
+    // Greeting / Start Booking
+    if (
+      command === 'GET_STARTED' ||
+      command === 'START_BOOKING' ||
+      (session.step === 'IDLE' &&
+        /^(مرحبا|اهلا|أهلا|السلام عليكم|هاي|hi|hello|ابدأ|ابدا|بدء|حجز|احجز|بدء حجز جديد)$/i.test(
+          command
+        )) ||
+      (session.step === 'CONFIRMED' && /^(بدء حجز جديد|حجز جديد|START_BOOKING)$/i.test(command))
+    ) {
+      if (session.step === 'CONFIRMED') {
+        session = messengerSessionStore.resetSession(psid);
+      }
+      session.step = 'BROWSING_CATEGORY';
+      messengerSessionStore.saveSession(session);
+      if (eventKey) {
+        messengerSessionStore.markEventProcessed({
+          eventKey,
+          psid,
+          processedAt: new Date().toISOString(),
+        });
+      }
+      const replySent = await dispatchReply(
+        `أهلاً بك في *CÉLÈBRE CATERING* 🍽️\n` +
+          `«كل مناسبة.. أحلى مع سيليبري»\n\n` +
+          `يمكنك إتمام حجز وجبات المناسبات بالكامل هنا (الحد الأدنى للطلب *50 وجبة*).\n` +
+          `اختر القسم الذي تود استعراضه:`,
+        [
+          { content_type: 'text', title: 'ميكس بوكس', payload: 'CATEGORY:mix_box' },
+          { content_type: 'text', title: 'سندوتش بوكس', payload: 'CATEGORY:sandwich_box' },
+        ]
+      );
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        action: 'GREETING',
+        replySent,
+      };
+    }
+
+    // Category selection
+    if (
+      command === 'CATEGORY:mix_box' ||
+      command === 'MIX_BOX' ||
+      /^(ميكس بوكس|ميكس|mix\s*box)$/i.test(command)
+    ) {
+      session.selectedCategory = 'mix_box';
+      session.step = 'SELECTING_MEAL';
+      messengerSessionStore.saveSession(session);
+      const replySent = await dispatchReply(formatCategoryMenuMessage(meals, 'mix_box'), [
+        { content_type: 'text', title: 'Sale-01', payload: 'SELECT_MEAL:Sale-01' },
+        { content_type: 'text', title: 'Sale-02', payload: 'SELECT_MEAL:Sale-02' },
+        { content_type: 'text', title: 'Sale-11', payload: 'SELECT_MEAL:Sale-11' },
+        { content_type: 'text', title: 'سندوتش بوكس', payload: 'CATEGORY:sandwich_box' },
+      ]);
+      return { handled: true, psid, step: session.step, action: 'MENU_SHOWN', replySent };
+    }
+
+    if (
+      command === 'CATEGORY:sandwich_box' ||
+      command === 'SANDWICH_BOX' ||
+      /^(سندوتش بوكس|سندوتش|sandwich\s*box)$/i.test(command)
+    ) {
+      session.selectedCategory = 'sandwich_box';
+      session.step = 'SELECTING_MEAL';
+      messengerSessionStore.saveSession(session);
+      const replySent = await dispatchReply(formatCategoryMenuMessage(meals, 'sandwich_box'), [
+        { content_type: 'text', title: 'Sale-13', payload: 'SELECT_MEAL:Sale-13' },
+        { content_type: 'text', title: 'Sale-16', payload: 'SELECT_MEAL:Sale-16' },
+        { content_type: 'text', title: 'Sale-18', payload: 'SELECT_MEAL:Sale-18' },
+        { content_type: 'text', title: 'ميكس بوكس', payload: 'CATEGORY:mix_box' },
+      ]);
+      return { handled: true, psid, step: session.step, action: 'MENU_SHOWN', replySent };
+    }
+
+    // Edit summary -> return to cart review or details
+    if (session.step === 'AWAITING_CONFIRMATION' && /^(تعديل|رجوع|EDIT)$/i.test(command)) {
+      session.step = 'CART_REVIEW';
+      messengerSessionStore.saveSession(session);
+      const summary = calculateMessengerCartPricing(session.items, meals);
+      const replySent = await dispatchReply(
+        `${formatCartText(summary)}\n\nيمكنك إضافة وجبة أخرى أو الضغط على إتمام الطلب لإدخال البيانات.`,
+        [
+          { content_type: 'text', title: 'إضافة وجبة أخرى', payload: 'ADD_MORE_MEALS' },
+          { content_type: 'text', title: 'إتمام الطلب', payload: 'PROCEED_CHECKOUT' },
+        ]
+      );
+      return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
+    }
+
+    if (command === 'ADD_MORE_MEALS' || /^(اضافة وجبة|إضافة وجبة|إضافة وجبة أخرى)$/i.test(command)) {
+      session.step = 'BROWSING_CATEGORY';
+      messengerSessionStore.saveSession(session);
+      const replySent = await dispatchReply('اختر القسم لإضافة وجبة أخرى:', [
+        { content_type: 'text', title: 'ميكس بوكس', payload: 'CATEGORY:mix_box' },
+        { content_type: 'text', title: 'سندوتش بوكس', payload: 'CATEGORY:sandwich_box' },
+      ]);
+      return { handled: true, psid, step: session.step, action: 'MENU_SHOWN', replySent };
+    }
+
+    // Proceed to customer & delivery details (enforces 50 meals minimum!)
+    if (
+      command === 'PROCEED_CHECKOUT' ||
+      /^(إتمام الطلب|اتمام الطلب|التالي|متابعة|checkout)$/i.test(command)
+    ) {
+      if (session.items.length === 0) {
+        const replySent = await dispatchReply(
+          'سلة الطلب فارغة حاليًا. يرجى اختيار وجبة واحدة على الأقل (الحد الأدنى 50 وجبة).'
+        );
+        return { handled: true, psid, step: session.step, action: 'MINIMUM_NOT_MET', replySent };
+      }
+
+      const summary = calculateMessengerCartPricing(session.items, meals);
+      if (!summary.meetsMinimumOrder) {
+        session.step = 'CART_REVIEW';
+        messengerSessionStore.saveSession(session);
+        const replySent = await dispatchReply(
+          `⚠️ عذرًا، الحد الأدنى للحجز هو *50 وجبة*.\n` +
+            `إجمالي طلبك الحالي *${summary.totalMealsCount} وجبة*، يرجى إضافة *${summary.missingMealsCount} وجبة* على الأقل للمتابعة.`,
+          [
+            { content_type: 'text', title: 'ميكس بوكس', payload: 'CATEGORY:mix_box' },
+            { content_type: 'text', title: 'سندوتش بوكس', payload: 'CATEGORY:sandwich_box' },
+          ]
+        );
+        return { handled: true, psid, step: session.step, action: 'MINIMUM_NOT_MET', replySent };
+      }
+
+      const nextPrompt = promptNextMissingDetail(session);
+      session.step = nextPrompt.step;
+      messengerSessionStore.saveSession(session);
+      const replySent = await dispatchReply(nextPrompt.text, nextPrompt.quickReplies);
+      return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
+    }
+
+    // Handle meal code selection (either explicit SELECT_MEAL:Sale-XX or text like "Sale-11" or "Sale-11 x 50")
+    const mealPayloadCode = command.startsWith('SELECT_MEAL:')
+      ? command.slice('SELECT_MEAL:'.length).trim()
+      : null;
+
+    if (
+      mealPayloadCode ||
+      (['IDLE', 'BROWSING_CATEGORY', 'SELECTING_MEAL', 'CART_REVIEW'].includes(session.step) &&
+        /sale[-\s]?\d{1,2}/i.test(command))
+    ) {
+      const parsed = mealPayloadCode
+        ? parseMealSelectionText(mealPayloadCode, meals)
+        : parseMealSelectionText(command, meals);
+
+      if (!parsed) {
+        const replySent = await dispatchReply(
+          'لم أتعرف على كود الوجبة. يرجى كتابة الكود من Sale-01 إلى Sale-18.'
+        );
+        return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
+      }
+
+      const meal = meals.find((m) => m.code === parsed.mealCode)!;
+
+      // If quantity and modifiers were provided inline (e.g., "Sale-11 x 50"), add directly or ask drink
+      if (parsed.quantity) {
+        session.items.push({
+          mealCode: meal.code,
+          quantity: parsed.quantity,
+          drinkOption: parsed.drinkOption || 'standard',
+          orientalSweetOption: parsed.orientalSweetOption || 'none',
+        });
+        session.pendingMealCode = undefined;
+        session.pendingQuantity = undefined;
+        session.pendingDrinkOption = undefined;
+        session.step = 'CART_REVIEW';
+        messengerSessionStore.saveSession(session);
+
+        const summary = calculateMessengerCartPricing(session.items, meals);
+        const quickReplies: MessengerQuickReply[] = [
+          { content_type: 'text', title: 'إضافة وجبة أخرى', payload: 'ADD_MORE_MEALS' },
+          ...(summary.meetsMinimumOrder
+            ? [{ content_type: 'text' as const, title: 'إتمام الطلب', payload: 'PROCEED_CHECKOUT' }]
+            : []),
+        ];
+        const replySent = await dispatchReply(formatCartText(summary), quickReplies);
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          action: 'ITEM_ADDED',
+          totalDistributorPrice: summary.totalDistributorPrice,
+          replySent,
+        };
+      }
+
+      session.pendingMealCode = meal.code;
+      session.step = 'SELECTING_QTY';
+      messengerSessionStore.saveSession(session);
+      const replySent = await dispatchReply(
+        `✅ اخترت: *${meal.code}* — ${meal.name}\n` +
+          `المكونات: ${meal.ingredients}\n` +
+          `السعر الأساسي: *${meal.distributorPrice} جنيه*\n\n` +
+          `كم عدد الوجبات المطلوب من هذا الصنف؟ (مثال: 50)`
+      );
+      return { handled: true, psid, step: session.step, action: 'MEAL_SELECTED', replySent };
+    }
+
+    // Handle quantity entry when pendingMealCode is active
+    if (session.step === 'SELECTING_QTY' && session.pendingMealCode) {
+      const qtyNum = Number(normalizeArabicDigits(command).replace(/[^\d]/g, ''));
+      if (!Number.isFinite(qtyNum) || qtyNum <= 0 || qtyNum > 5000) {
+        const replySent = await dispatchReply('يرجى إدخال عدد صحيح للوجبات (مثال: 50 أو 25).');
+        return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
+      }
+
+      session.pendingQuantity = Math.floor(qtyNum);
+      session.step = 'SELECTING_DRINK';
+      messengerSessionStore.saveSession(session);
+
+      const replySent = await dispatchReply(
+        `تم تحديد *${session.pendingQuantity}* وجبة من *${session.pendingMealCode}*.\nاختر تفضيل المشروب:`,
+        [
+          { content_type: 'text', title: 'عصير بخيرة (مجاني)', payload: 'DRINK:standard' },
+          { content_type: 'text', title: 'بدون عصير (-5 ج)', payload: 'DRINK:no_juice' },
+          { content_type: 'text', title: 'بيبسي (+10 ج)', payload: 'DRINK:pepsi' },
+        ]
+      );
+      return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
+    }
+
+    // Handle drink option
+    if (session.step === 'SELECTING_DRINK' && session.pendingMealCode && session.pendingQuantity) {
+      let drink: DrinkModification | null = null;
+      if (command === 'DRINK:standard' || /عصير\s*بخيرة|مجاني|standard/i.test(lowerCmd)) {
+        drink = 'standard';
+      } else if (command === 'DRINK:no_juice' || /بدون\s*عصير|no_juice/i.test(lowerCmd)) {
+        drink = 'no_juice';
+      } else if (command === 'DRINK:pepsi' || /بيبسي|pepsi/i.test(lowerCmd)) {
+        drink = 'pepsi';
+      }
+
+      if (!drink) {
+        const replySent = await dispatchReply('اختر أحد خيارات المشروب التالية:', [
+          { content_type: 'text', title: 'عصير بخيرة (مجاني)', payload: 'DRINK:standard' },
+          { content_type: 'text', title: 'بدون عصير (-5 ج)', payload: 'DRINK:no_juice' },
+          { content_type: 'text', title: 'بيبسي (+10 ج)', payload: 'DRINK:pepsi' },
+        ]);
+        return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
+      }
+
+      session.pendingDrinkOption = drink;
+      session.step = 'SELECTING_SWEET';
+      messengerSessionStore.saveSession(session);
+      const replySent = await dispatchReply(
+        'هل ترغب في إضافة حلوى شرقي للعلبة؟',
+        [
+          { content_type: 'text', title: 'بدون حلوى شرقي', payload: 'SWEET:none' },
+          { content_type: 'text', title: 'إضافة شرقي (+20 ج)', payload: 'SWEET:add_with_juice' },
+          { content_type: 'text', title: 'استبدال العصير (+15 ج)', payload: 'SWEET:replace_juice' },
+        ]
+      );
+      return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
+    }
+
+    // Handle oriental sweet option -> add item to cart
+    if (session.step === 'SELECTING_SWEET' && session.pendingMealCode && session.pendingQuantity) {
+      let sweet: OrientalSweetOption | null = null;
+      if (command === 'SWEET:none' || /بدون\s*حلو|لا|none/i.test(lowerCmd)) {
+        sweet = 'none';
+      } else if (command === 'SWEET:add_with_juice' || /اضافة|إضافة|20|add_with_juice/i.test(lowerCmd)) {
+        sweet = 'add_with_juice';
+      } else if (command === 'SWEET:replace_juice' || /استبدال|15|replace_juice/i.test(lowerCmd)) {
+        sweet = 'replace_juice';
+      }
+
+      if (!sweet) {
+        const replySent = await dispatchReply('اختر أحد خيارات الحلوى الشرقي:', [
+          { content_type: 'text', title: 'بدون حلوى شرقي', payload: 'SWEET:none' },
+          { content_type: 'text', title: 'إضافة شرقي (+20 ج)', payload: 'SWEET:add_with_juice' },
+          { content_type: 'text', title: 'استبدال العصير (+15 ج)', payload: 'SWEET:replace_juice' },
+        ]);
+        return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
+      }
+
+      session.items.push({
+        mealCode: session.pendingMealCode,
+        quantity: session.pendingQuantity,
+        drinkOption: session.pendingDrinkOption || 'standard',
+        orientalSweetOption: sweet,
+      });
+      session.pendingMealCode = undefined;
+      session.pendingQuantity = undefined;
+      session.pendingDrinkOption = undefined;
+      session.step = 'CART_REVIEW';
+      messengerSessionStore.saveSession(session);
+
+      const summary = calculateMessengerCartPricing(session.items, meals);
+      const replySent = await dispatchReply(formatCartText(summary), [
+        { content_type: 'text', title: 'إضافة وجبة أخرى', payload: 'ADD_MORE_MEALS' },
+        ...(summary.meetsMinimumOrder
+          ? [{ content_type: 'text' as const, title: 'إتمام الطلب', payload: 'PROCEED_CHECKOUT' }]
+          : []),
+      ]);
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        action: 'ITEM_ADDED',
+        totalDistributorPrice: summary.totalDistributorPrice,
+        replySent,
+      };
+    }
+
+    // Gradual Customer & Delivery Data Collection (strictly no assumed defaults!)
+    if (session.step === 'COLLECT_NAME') {
+      if (rawText.length < 2) {
+        const replySent = await dispatchReply('يرجى إدخال اسم العميل بشكل صحيح (حرفان على الأقل).');
+        return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
+      }
+      session.customerName = rawText;
+      const next = promptNextMissingDetail(session);
+      session.step = next.step;
+      messengerSessionStore.saveSession(session);
+      const replySent = await dispatchReply(next.text, next.quickReplies);
+      return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
+    }
+
+    if (session.step === 'COLLECT_PHONE') {
+      const phone = parseEgyptianPhone(rawText);
+      if (!phone) {
+        const replySent = await dispatchReply(
+          'رقم الهاتف غير صحيح. يرجى إدخال رقم موبايل مصري صحيح مكون من 11 رقم (مثال: 01000000001).'
+        );
+        return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
+      }
+      session.customerPhone = phone;
+      const next = promptNextMissingDetail(session);
+      session.step = next.step;
+      messengerSessionStore.saveSession(session);
+      const replySent = await dispatchReply(next.text, next.quickReplies);
+      return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
+    }
+
+    if (session.step === 'COLLECT_EVENT_NAME') {
+      if (rawText.length < 2) {
+        const replySent = await dispatchReply('يرجى توضيح نوع المناسبة (مثال: مؤتمر، حفل، اجتماع).');
+        return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
+      }
+      session.eventName = rawText;
+      const next = promptNextMissingDetail(session);
+      session.step = next.step;
+      messengerSessionStore.saveSession(session);
+      const replySent = await dispatchReply(next.text, next.quickReplies);
+      return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
+    }
+
+    if (session.step === 'COLLECT_EVENT_DATE') {
+      const parsedDate = parseExplicitDate(rawText);
+      if (!parsedDate) {
+        const replySent = await dispatchReply(
+          'تاريخ غير صالح. يرجى كتابة التاريخ صراحةً بصيغة YYYY-MM-DD أو DD/MM/YYYY (مثال: 2026-12-25).'
+        );
+        return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
+      }
+      session.eventDate = parsedDate;
+      const next = promptNextMissingDetail(session);
+      session.step = next.step;
+      messengerSessionStore.saveSession(session);
+      const replySent = await dispatchReply(next.text, next.quickReplies);
+      return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
+    }
+
+    if (session.step === 'COLLECT_DELIVERY_TIME') {
+      const parsedTime = parseExplicitTime(rawText);
+      if (!parsedTime) {
+        const replySent = await dispatchReply(
+          'يرجى تحديد ساعة التسليم بوضوح (مثال: 14:00 أو 2 ظهراً).'
+        );
+        return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
+      }
+      session.deliveryTime = parsedTime;
+      const next = promptNextMissingDetail(session);
+      session.step = next.step;
+      messengerSessionStore.saveSession(session);
+      const replySent = await dispatchReply(next.text, next.quickReplies);
+      return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
+    }
+
+    if (session.step === 'COLLECT_GOVERNORATE') {
+      const gov = command.startsWith('GOV:') ? command.slice(4).trim() : rawText;
+      if (gov.length < 2) {
+        const replySent = await dispatchReply('يرجى إدخال اسم المحافظة بشكل صحيح.');
+        return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
+      }
+      session.deliveryGovernorate = gov;
+      const next = promptNextMissingDetail(session);
+      session.step = next.step;
+      messengerSessionStore.saveSession(session);
+      const replySent = await dispatchReply(next.text, next.quickReplies);
+      return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
+    }
+
+    if (session.step === 'COLLECT_ADDRESS') {
+      if (rawText.length < 5) {
+        const replySent = await dispatchReply('يرجى إدخال عنوان التسليم التفصيلي (5 أحرف على الأقل).');
+        return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
+      }
+      session.deliveryAddress = rawText;
+      const next = promptNextMissingDetail(session);
+      session.step = next.step;
+      messengerSessionStore.saveSession(session);
+      const replySent = await dispatchReply(next.text, next.quickReplies);
+      return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
+    }
+
+    if (session.step === 'COLLECT_NOTES') {
+      session.notes =
+        command === 'SKIP_NOTES' || /^(لا يوجد|تخطي|لا|skip|none)$/i.test(command)
+          ? ''
+          : rawText;
+
+      const summary = calculateMessengerCartPricing(session.items, meals);
+      if (!summary.meetsMinimumOrder || !hasRequiredDeliveryDetails(session)) {
+        const next = promptNextMissingDetail(session);
+        session.step = next.step;
+        messengerSessionStore.saveSession(session);
+        const replySent = await dispatchReply(next.text, next.quickReplies);
+        return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
+      }
+
+      session.step = 'AWAITING_CONFIRMATION';
+      messengerSessionStore.saveSession(session);
+      const replySent = await dispatchReply(formatFinalSummaryMessage(session, summary), [
+        { content_type: 'text', title: 'تأكيد الحجز', payload: 'CONFIRM_BOOKING' },
+        { content_type: 'text', title: 'تعديل', payload: 'EDIT' },
+        { content_type: 'text', title: 'إلغاء الحجز', payload: 'CANCEL_BOOKING' },
+      ]);
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        action: 'SUMMARY_SHOWN',
+        totalDistributorPrice: summary.totalDistributorPrice,
+        replySent,
+      };
+    }
+
+    // Fallback help prompt
+    const replySent = await dispatchReply(
+      'أهلاً بك في *CÉLÈBRE CATERING*! لبدء حجز جديد اضغط على "بدء حجز جديد" أو اختر القسم:',
+      [
+        { content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+        { content_type: 'text', title: 'ميكس بوكس', payload: 'CATEGORY:mix_box' },
+        { content_type: 'text', title: 'سندوتش بوكس', payload: 'CATEGORY:sandwich_box' },
+      ]
+    );
+    return {
+      handled: true,
+      psid,
+      step: session.step,
+      action: 'GREETING',
+      replySent,
+    };
+  } finally {
+    messengerSessionStore.releaseLock(lockKey);
+  }
+}

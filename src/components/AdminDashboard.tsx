@@ -2868,6 +2868,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                 </div>
 
                                 <div className="flex flex-wrap items-center gap-1.5 justify-end">
+                                  {b.source && (
+                                    <span
+                                      className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
+                                        b.source === 'Facebook Messenger'
+                                          ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                          : b.source === 'الموقع الإلكتروني'
+                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                          : 'bg-slate-100 text-slate-600 border-slate-200'
+                                      }`}
+                                    >
+                                      {b.source}
+                                    </span>
+                                  )}
                                   {b.isTest && (
                                     <span className="text-[10px] bg-purple-100 text-purple-800 font-bold px-2 py-0.5 rounded-full border border-purple-200">
                                       تجريبي
@@ -3198,6 +3211,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                     </button>
                                   </div>
                                   <span className="text-[10px] text-slate-400 font-mono">v{b.version}</span>
+                                  {b.source && (
+                                    <span
+                                      className={`inline-block mr-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md border ${
+                                        b.source === 'Facebook Messenger'
+                                          ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                          : b.source === 'الموقع الإلكتروني'
+                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                          : 'bg-slate-100 text-slate-600 border-slate-200'
+                                      }`}
+                                    >
+                                      {b.source}
+                                    </span>
+                                  )}
                                   {b.isTest && (
                                     <span className="inline-block mr-1 bg-purple-100 text-purple-800 text-[10px] font-bold px-1.5 py-0.5 rounded border border-purple-200">
                                       حجز تجريبي
@@ -4267,6 +4293,19 @@ APP_URL="https://celebre-eg.com"`}
                     <div className="flex items-center gap-2">
                       <span className="font-mono font-black text-[#7A0C2E] text-xl tracking-tight">{selectedBooking.bookingCode}</span>
                       <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold">v{selectedBooking.version}</span>
+                      {selectedBooking.source && (
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded-md font-bold border ${
+                            selectedBooking.source === 'Facebook Messenger'
+                              ? 'bg-blue-50 text-blue-700 border-blue-200'
+                              : selectedBooking.source === 'الموقع الإلكتروني'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-slate-100 text-slate-600 border-slate-200'
+                          }`}
+                        >
+                          {selectedBooking.source}
+                        </span>
+                      )}
                       {selectedBooking.isTest && (
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold border border-amber-300">
                           حجز تجريبي

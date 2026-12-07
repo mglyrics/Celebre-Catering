@@ -1,13 +1,20 @@
 import crypto from 'crypto';
 import { Request, Response, Router } from 'express';
+import {
+  containsForbiddenRealCustomerData,
+  getIsolatedTestBookingById,
+  insertIsolatedTestBooking,
+  isAllowedSyntheticTestUser,
+} from './isolatedTestStore';
+import { processMessengerEvent } from './messengerBookingFlow';
 
 /**
- * Independent Facebook Messenger Webhook (Phase 1: Connection Only)
+ * Integrated Facebook Messenger Webhook
  *
- * Strictly isolated from bookings, Prisma/PostgreSQL, pricing, and Admin UI.
- * Uses server-side secret environment variables only:
- *   - META_MESSENGER_VERIFY_TOKEN
- *   - META_APP_SECRET
+ * - Validates Meta Webhook Challenge (`GET /api/messenger/webhook`).
+ * - Verifies `X-Hub-Signature-256` against raw request bytes using `META_APP_SECRET` (`POST /api/messenger/webhook`).
+ * - Routes real Messenger conversation events to `processMessengerEvent` (connected directly to `db.createBooking`).
+ * - Keeps explicit `TEST_BOOKING:` / `test_order` sandbox commands isolated from production data.
  */
 
 export const messengerWebhookRouter = Router();
@@ -69,6 +76,29 @@ export function verifyMessengerWebhookSignature(
   return matched ? { valid: true } : { valid: false, reason: 'SIGNATURE_MISMATCH' };
 }
 
+function extractSandboxTestOrderItems(event: any): { mealCode: string; quantity: number }[] | null {
+  if (Array.isArray(event?.test_order?.items) && event.test_order.items.length > 0) {
+    return event.test_order.items.map((it: any) => ({
+      mealCode: String(it?.mealCode || it?.meal_code || ''),
+      quantity: Number(it?.quantity || 0),
+    }));
+  }
+
+  if (typeof event?.message?.text === 'string' && /^TEST_BOOKING\s*:/i.test(event.message.text.trim())) {
+    const text = event.message.text;
+    const matchCodeFirst = text.match(/(Sale-\d{2})\s*(?:x|\*|×|:)\s*(\d+)/i);
+    if (matchCodeFirst) {
+      return [{ mealCode: matchCodeFirst[1], quantity: Number(matchCodeFirst[2]) }];
+    }
+    const matchQtyFirst = text.match(/(\d+)\s*(?:x|\*|×|وجبة|وجبات|بوكس)?\s*(Sale-\d{2})/i);
+    if (matchQtyFirst) {
+      return [{ mealCode: matchQtyFirst[2], quantity: Number(matchQtyFirst[1]) }];
+    }
+  }
+
+  return null;
+}
+
 /**
  * GET /api/messenger/webhook
  * Meta Webhook Verification Challenge Handshake
@@ -112,9 +142,9 @@ messengerWebhookRouter.get('/', (req: Request, res: Response) => {
 /**
  * POST /api/messenger/webhook
  * Receives signed Meta Messenger webhook events with mandatory X-Hub-Signature-256 verification.
- * Phase 1 only: validates signature and acknowledges receipt without touching DB or bookings.
+ * Awaits Messenger booking flow execution before responding 200 EVENT_RECEIVED (Vercel Serverless safe).
  */
-messengerWebhookRouter.post('/', (req: Request, res: Response) => {
+messengerWebhookRouter.post('/', async (req: Request, res: Response) => {
   const rawBody: Buffer | string | undefined = (req as any).rawBody;
   const sigHeaderRaw = req.headers['x-hub-signature-256'];
   const signatureHeader = Array.isArray(sigHeaderRaw) ? sigHeaderRaw[0] : sigHeaderRaw;
@@ -137,6 +167,7 @@ messengerWebhookRouter.post('/', (req: Request, res: Response) => {
     return;
   }
 
+  const rawBodyText = Buffer.isBuffer(rawBody) ? rawBody.toString('utf8') : String(rawBody || '');
   const body = req.body;
   if (!body || body.object !== 'page') {
     res.status(200).type('text/plain').send('EVENT_RECEIVED');
@@ -151,10 +182,113 @@ messengerWebhookRouter.post('/', (req: Request, res: Response) => {
     for (const entry of body.entry) {
       const messagingList = Array.isArray(entry?.messaging) ? entry.messaging : [];
       for (const event of messagingList) {
-        if (event?.message && !event.message.is_echo) {
+        const senderId = typeof event?.sender?.id === 'string' ? event.sender.id.trim() : '';
+        if (isAllowedSyntheticTestUser(senderId) && containsForbiddenRealCustomerData(rawBodyText)) {
+          console.warn('[Messenger Webhook] Blocked test booking containing non-synthetic or real customer data.');
+          res.status(400).json({
+            ok: false,
+            status: 'REJECTED',
+            code: 'REAL_CUSTOMER_DATA_FORBIDDEN',
+            error: 'Isolated test execution strictly rejects real customer data and requires synthetic test data only.',
+          });
+          return;
+        }
+
+        const sandboxOrderItems = extractSandboxTestOrderItems(event);
+
+        // Explicit single-shot Isolated Test Sandbox command (`test_user_*` + `TEST_BOOKING:` or `test_order`)
+        if (sandboxOrderItems && (isAllowedSyntheticTestUser(senderId) || event?.test_order)) {
+          if (!isAllowedSyntheticTestUser(senderId) || containsForbiddenRealCustomerData(rawBodyText)) {
+            console.warn('[Messenger Webhook] Blocked test booking containing non-synthetic or real customer data.');
+            res.status(400).json({
+              ok: false,
+              status: 'REJECTED',
+              code: 'REAL_CUSTOMER_DATA_FORBIDDEN',
+              error: 'Isolated test execution strictly rejects real customer data and requires a synthetic test_user_* sender.',
+            });
+            return;
+          }
+
+          try {
+            const inserted = insertIsolatedTestBooking({
+              testUserId: senderId,
+              items: sandboxOrderItems,
+              rawGuardPayload: rawBodyText,
+            });
+            const verifiedRecord = getIsolatedTestBookingById(inserted.booking_id);
+            if (!verifiedRecord) {
+              res.status(500).json({
+                ok: false,
+                status: 'FAILED',
+                error: 'Isolated test INSERT verification failed',
+              });
+              return;
+            }
+
+            console.log(
+              `[Messenger Webhook] Isolated test booking inserted: booking_id=${verifiedRecord.booking_id}, total_egp=${verifiedRecord.total_amount_egp}`
+            );
+
+            res.status(200).json({
+              ok: true,
+              status: 'SUCCESS',
+              event: 'EVENT_RECEIVED',
+              environment: verifiedRecord.environment,
+              table: verifiedRecord.table,
+              production_untouched: true,
+              booking_id: verifiedRecord.booking_id,
+              test_user_id: verifiedRecord.test_user_id,
+              items: verifiedRecord.items,
+              total_meals: verifiedRecord.total_meals,
+              total_amount_egp: verifiedRecord.total_amount_egp,
+              currency: verifiedRecord.currency,
+              inserted_at: verifiedRecord.inserted_at,
+            });
+            return;
+          } catch (err: any) {
+            const message = String(err?.message || 'INVALID_TEST_BOOKING');
+            const isRealDataBlocked = message.startsWith('REAL_CUSTOMER_DATA_FORBIDDEN');
+            res.status(400).json({
+              ok: false,
+              status: 'REJECTED',
+              code: isRealDataBlocked ? 'REAL_CUSTOMER_DATA_FORBIDDEN' : 'INVALID_TEST_ORDER',
+              error: message,
+            });
+            return;
+          }
+        }
+
+        // Standard Messenger incoming message or postback -> full booking flow
+        if (event?.message && !event.message.is_echo && senderId) {
           messageCount++;
-        } else if (event?.postback) {
+          const eventKey =
+            typeof event.message.mid === 'string' && event.message.mid.trim()
+              ? `mid:${event.message.mid.trim()}`
+              : `msg:${senderId}:${event.timestamp || ''}:${event.message.text || ''}`;
+
+          await processMessengerEvent({
+            psid: senderId,
+            eventKey,
+            text: typeof event.message.text === 'string' ? event.message.text : '',
+            payload:
+              typeof event.message?.quick_reply?.payload === 'string'
+                ? event.message.quick_reply.payload
+                : undefined,
+            timestamp: typeof event.timestamp === 'number' ? event.timestamp : undefined,
+          });
+        } else if (event?.postback && senderId) {
           postbackCount++;
+          const payloadStr =
+            typeof event.postback.payload === 'string' ? event.postback.payload : '';
+          const eventKey = `postback:${senderId}:${event.timestamp || ''}:${payloadStr}`;
+
+          await processMessengerEvent({
+            psid: senderId,
+            eventKey,
+            text: typeof event.postback.title === 'string' ? event.postback.title : payloadStr,
+            payload: payloadStr,
+            timestamp: typeof event.timestamp === 'number' ? event.timestamp : undefined,
+          });
         } else {
           otherCount++;
         }

@@ -179,6 +179,8 @@ export interface Booking {
   
   status: BookingStatus;
   statusNotes?: string;
+  source?: 'الموقع الإلكتروني' | 'Facebook Messenger' | 'غير محدد';
+  idempotencyKey?: string;
   isTest?: boolean; // علامة تمييز الحجز التجريبي
   
   // Versioning

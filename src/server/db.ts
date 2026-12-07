@@ -142,11 +142,23 @@ const IS_SERVERLESS = Boolean(
   process.env.LAMBDA_TASK_ROOT
 );
 
-const DATA_DIR = IS_SERVERLESS 
+const DATA_DIR = process.env.CELEBRE_TEST_DB_DIR
+  ? path.resolve(process.env.CELEBRE_TEST_DB_DIR)
+  : IS_SERVERLESS
   ? path.resolve('/tmp', 'celebre-data')
   : path.resolve(process.cwd(), 'data');
 
 const DB_FILE = path.resolve(DATA_DIR, 'db.json');
+
+export type BookingSourceType = 'الموقع الإلكتروني' | 'Facebook Messenger' | 'غير محدد';
+
+export function resolveBookingSource(
+  booking?: { source?: string | null } | null
+): BookingSourceType {
+  if (booking?.source === 'Facebook Messenger') return 'Facebook Messenger';
+  if (booking?.source === 'الموقع الإلكتروني') return 'الموقع الإلكتروني';
+  return 'غير محدد';
+}
 
 interface DatabaseSchema {
   meals: Meal[];
@@ -162,6 +174,48 @@ interface DatabaseSchema {
 import { prisma, getPrismaClient } from '../lib/prisma';
 import { logServerError, sanitizeError, SanitizedErrorInfo } from './safeLogger';
 import { ensureColumnsReady } from './schemaInit';
+
+function isMissingBookingSourceOrIdempotencyColumnError(err: any): boolean {
+  const code = String(err?.code || '');
+  const msg = String(err?.message || '');
+  const columnMeta = String(err?.meta?.column || '');
+  const hasColumnName =
+    msg.includes('bookings.source') ||
+    msg.includes('bookings.idempotencyKey') ||
+    msg.includes('"source"') ||
+    msg.includes('"idempotencyKey"') ||
+    columnMeta.includes('source') ||
+    columnMeta.includes('idempotencyKey');
+  return (code === 'P2022' && (hasColumnName || columnMeta === '' || msg.includes('column'))) || hasColumnName;
+}
+
+const LEGACY_BOOKING_SELECT = {
+  id: true,
+  bookingCode: true,
+  securityCode: true,
+  customerName: true,
+  customerPhone: true,
+  customerWhatsapp: true,
+  preferredContact: true,
+  eventName: true,
+  eventDate: true,
+  deliveryTime: true,
+  deliveryGovernorate: true,
+  deliveryAddress: true,
+  notes: true,
+  totalMealsCount: true,
+  totalDistributorPrice: true,
+  totalFactoryPrice: true,
+  profitMargin: true,
+  paidAmount: true,
+  remainingAmount: true,
+  status: true,
+  statusNotes: true,
+  isTest: true,
+  version: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
 
 function isSchemaMismatchError(err: any): boolean {
   const msg = String(err?.message || '');
@@ -250,7 +304,7 @@ function loadLocalDB(): DatabaseSchema {
     const seedFile = path.resolve(process.cwd(), 'data', 'db.json');
     if (!fs.existsSync(DB_FILE)) {
       let initial: DatabaseSchema;
-      if (fs.existsSync(seedFile)) {
+      if (!process.env.CELEBRE_TEST_DB_DIR && fs.existsSync(seedFile)) {
         try {
           initial = JSON.parse(fs.readFileSync(seedFile, 'utf8'));
           if (!initial.factoryPayments) initial.factoryPayments = [];
@@ -517,6 +571,65 @@ export const db = {
     return updated;
   },
 
+  async findBookingByIdempotencyKey(idempotencyKey: string): Promise<Booking | null> {
+    const cleanKey = (idempotencyKey || '').trim();
+    if (!cleanKey) return null;
+    const marker = `[idempotency:${cleanKey}]`;
+
+    if (databaseUrl) {
+      try {
+        const client = getPrismaClient();
+        if (client) {
+          try {
+            const byCol = await client.booking.findUnique({
+              where: { idempotencyKey: cleanKey },
+              select: { id: true },
+            });
+            if (byCol?.id) {
+              return await this.getBookingByPrimaryId(byCol.id);
+            }
+          } catch (colErr: any) {
+            if (!isMissingBookingSourceOrIdempotencyColumnError(colErr)) {
+              logServerError(colErr, 'db.findBookingByIdempotencyKey.column.prisma');
+            }
+          }
+
+          const log = await client.auditLog.findFirst({
+            where: { details: { contains: marker } },
+            orderBy: { timestamp: 'desc' },
+          });
+          if (log?.bookingId) {
+            return await this.getBookingByPrimaryId(log.bookingId);
+          }
+          if (log?.bookingCode) {
+            return await this.getBookingById(log.bookingCode);
+          }
+        }
+      } catch (err: any) {
+        logServerError(err, 'db.findBookingByIdempotencyKey.prisma');
+      }
+    }
+
+    memoryDB = loadLocalDB();
+    const memByKey = memoryDB.bookings.find((b) => b.idempotencyKey === cleanKey);
+    if (memByKey) {
+      return await this.getBookingByPrimaryId(memByKey.id);
+    }
+
+    const memLog = memoryDB.auditLogs.find((al) => (al.details || '').includes(marker));
+    if (memLog) {
+      if (memLog.bookingId) {
+        const found = await this.getBookingByPrimaryId(memLog.bookingId);
+        if (found) return found;
+      }
+      if (memLog.bookingCode) {
+        const found = await this.getBookingById(memLog.bookingCode);
+        if (found) return found;
+      }
+    }
+    return null;
+  },
+
   async createBooking(data: {
     customerName: string;
     customerPhone: string;
@@ -529,6 +642,9 @@ export const db = {
     deliveryAddress: string;
     notes?: string;
     isTest?: boolean;
+    source?: BookingSourceType;
+    idempotencyKey?: string;
+    strictPersistence?: boolean;
     items: {
       mealCode: string;
       quantity: number;
@@ -536,6 +652,13 @@ export const db = {
       orientalSweetOption?: OrientalSweetOption;
     }[];
   }): Promise<Booking> {
+    if (data.idempotencyKey) {
+      const existing = await this.findBookingByIdempotencyKey(data.idempotencyKey);
+      if (existing) {
+        return existing;
+      }
+    }
+
     memoryDB = loadLocalDB();
     const availableMeals = await this.getMeals(true);
     const mealPool = availableMeals.length > 0 ? availableMeals : memoryDB.meals;
@@ -643,6 +766,20 @@ export const db = {
       data.eventName.includes('تجريب')
     );
 
+    const bookingSource: BookingSourceType =
+      data.source === 'Facebook Messenger'
+        ? 'Facebook Messenger'
+        : data.source === 'الموقع الإلكتروني'
+        ? 'الموقع الإلكتروني'
+        : 'غير محدد';
+    const initialStatusNotes =
+      bookingSource === 'Facebook Messenger'
+        ? 'حجز مبدئي جديد مسجل عبر Facebook Messenger'
+        : bookingSource === 'الموقع الإلكتروني'
+        ? 'حجز مبدئي جديد مسجل عبر الموقع الإلكتروني'
+        : 'حجز مبدئي جديد مسجل في النظام';
+    const cleanIdempotencyKey = data.idempotencyKey?.trim() || undefined;
+
     const newBooking: Booking = {
       id: `bk-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       bookingCode,
@@ -665,7 +802,9 @@ export const db = {
       paidAmount: 0,
       remainingAmount: totalDistributorPrice,
       status: 'INITIAL',
-      statusNotes: 'حجز مبدئي جديد مسجل عبر الموقع',
+      statusNotes: initialStatusNotes,
+      source: bookingSource,
+      idempotencyKey: cleanIdempotencyKey,
       isTest,
       version: 1,
       createdAt: now,
@@ -679,55 +818,84 @@ export const db = {
       try {
         const client = getPrismaClient();
         if (client) {
-          await client.booking.create({
-            data: {
-              id: newBooking.id,
-              bookingCode: newBooking.bookingCode,
-              securityCode: newBooking.securityCode,
-              customerName: newBooking.customerName,
-              customerPhone: newBooking.customerPhone,
-              customerWhatsapp: newBooking.customerWhatsapp,
-              preferredContact: newBooking.preferredContact,
-              eventName: newBooking.eventName,
-              eventDate: newBooking.eventDate,
-              deliveryTime: newBooking.deliveryTime,
-              deliveryGovernorate: newBooking.deliveryGovernorate,
-              deliveryAddress: newBooking.deliveryAddress,
-              notes: newBooking.notes,
-              totalMealsCount: newBooking.totalMealsCount,
-              totalDistributorPrice: newBooking.totalDistributorPrice,
-              totalFactoryPrice: newBooking.totalFactoryPrice,
-              profitMargin: newBooking.profitMargin,
-              paidAmount: 0,
-              remainingAmount: newBooking.remainingAmount,
-              status: 'INITIAL',
-              statusNotes: newBooking.statusNotes,
-              isTest,
-              version: 1,
-              items: {
-                create: validatedItems.map(it => ({
-                  mealId: it.mealId,
-                  mealCode: it.mealCode,
-                  mealName: it.mealName,
-                  category: it.category,
-                  ingredients: it.ingredients,
-                  quantity: it.quantity,
-                  drinkOption: it.drinkOption,
-                  orientalSweetOption: it.orientalSweetOption || 'none',
-                  baseDistributorPrice: it.baseDistributorPrice,
-                  unitDistributorPrice: it.unitDistributorPrice,
-                  totalDistributorPrice: it.totalDistributorPrice,
-                  baseFactoryPrice: it.baseFactoryPrice,
-                  unitFactoryPrice: it.unitFactoryPrice,
-                  totalFactoryPrice: it.totalFactoryPrice,
-                })),
-              },
+          const baseCreateData = {
+            id: newBooking.id,
+            bookingCode: newBooking.bookingCode,
+            securityCode: newBooking.securityCode,
+            customerName: newBooking.customerName,
+            customerPhone: newBooking.customerPhone,
+            customerWhatsapp: newBooking.customerWhatsapp,
+            preferredContact: newBooking.preferredContact,
+            eventName: newBooking.eventName,
+            eventDate: newBooking.eventDate,
+            deliveryTime: newBooking.deliveryTime,
+            deliveryGovernorate: newBooking.deliveryGovernorate,
+            deliveryAddress: newBooking.deliveryAddress,
+            notes: newBooking.notes,
+            totalMealsCount: newBooking.totalMealsCount,
+            totalDistributorPrice: newBooking.totalDistributorPrice,
+            totalFactoryPrice: newBooking.totalFactoryPrice,
+            profitMargin: newBooking.profitMargin,
+            paidAmount: 0,
+            remainingAmount: newBooking.remainingAmount,
+            status: 'INITIAL',
+            statusNotes: newBooking.statusNotes,
+            isTest,
+            version: 1,
+            items: {
+              create: validatedItems.map(it => ({
+                mealId: it.mealId,
+                mealCode: it.mealCode,
+                mealName: it.mealName,
+                category: it.category,
+                ingredients: it.ingredients,
+                quantity: it.quantity,
+                drinkOption: it.drinkOption,
+                orientalSweetOption: it.orientalSweetOption || 'none',
+                baseDistributorPrice: it.baseDistributorPrice,
+                unitDistributorPrice: it.unitDistributorPrice,
+                totalDistributorPrice: it.totalDistributorPrice,
+                baseFactoryPrice: it.baseFactoryPrice,
+                unitFactoryPrice: it.unitFactoryPrice,
+                totalFactoryPrice: it.totalFactoryPrice,
+              })),
             },
-          });
+          };
+
+          try {
+            await client.booking.create({
+              data: {
+                ...baseCreateData,
+                source: bookingSource,
+                idempotencyKey: cleanIdempotencyKey || null,
+              },
+              select: { id: true },
+            });
+          } catch (createErr: any) {
+            if (createErr?.code === 'P2002' && cleanIdempotencyKey) {
+              const concurrentExisting = await this.findBookingByIdempotencyKey(cleanIdempotencyKey);
+              if (concurrentExisting) {
+                memoryDB.bookings = memoryDB.bookings.filter((b) => b.id !== newBooking.id);
+                saveLocalDB(memoryDB);
+                return concurrentExisting;
+              }
+            }
+            if (isMissingBookingSourceOrIdempotencyColumnError(createErr)) {
+              await client.booking.create({
+                data: baseCreateData,
+                select: { id: true },
+              });
+            } else {
+              throw createErr;
+            }
+          }
         }
       } catch (err: any) {
         const sanitized = logServerError(err, 'db.createBooking.prisma');
-        if (process.env.STRICT_DB === 'true') {
+        if (process.env.STRICT_DB === 'true' || data.strictPersistence) {
+          // Roll back local memory/disk copy so no orphaned record remains on persistence failure
+          memoryDB.bookings = memoryDB.bookings.filter((b) => b.id !== newBooking.id);
+          saveLocalDB(memoryDB);
           const strictError: any = new Error(sanitized.errorMessage);
           strictError.code = sanitized.errorCode;
           throw strictError;
@@ -735,12 +903,20 @@ export const db = {
       }
     }
 
-    this.addAuditLog({
+    const idempotencyMarker = cleanIdempotencyKey ? ` [idempotency:${cleanIdempotencyKey}]` : '';
+    const auditPerformedBy =
+      bookingSource === 'Facebook Messenger'
+        ? 'العميل (Facebook Messenger)'
+        : bookingSource === 'الموقع الإلكتروني'
+        ? 'العميل (الموقع الإلكتروني)'
+        : 'العميل (غير محدد)';
+
+    await this.addAuditLog({
       bookingId: newBooking.id,
       bookingCode: newBooking.bookingCode,
       action: 'إنشاء حجز مبدئي',
-      performedBy: 'العميل (الموقع الإلكتروني)',
-      details: `تم إنشاء الحجز رقم ${bookingCode} بإجمالي ${totalMealsCount} وجبة وقيمة ${totalDistributorPrice} جنيه.`,
+      performedBy: auditPerformedBy,
+      details: `تم إنشاء الحجز رقم ${bookingCode} عبر مصدر: ${bookingSource} بإجمالي ${totalMealsCount} وجبة وقيمة ${totalDistributorPrice} جنيه.${idempotencyMarker}`,
     });
 
     saveLocalDB(memoryDB);
@@ -786,13 +962,37 @@ export const db = {
               orderBy: { createdAt: 'desc' },
             });
           } catch (queryErr: any) {
-            if (isSchemaMismatchError(queryErr)) {
-              await ensureColumnsReady(client).catch(() => {});
+            if (isMissingBookingSourceOrIdempotencyColumnError(queryErr)) {
               dbBookings = await client.booking.findMany({
                 where: whereClause,
-                include: bookingInclude,
+                select: {
+                  ...LEGACY_BOOKING_SELECT,
+                  ...bookingInclude,
+                },
                 orderBy: { createdAt: 'desc' },
               });
+            } else if (isSchemaMismatchError(queryErr)) {
+              await ensureColumnsReady(client).catch(() => {});
+              try {
+                dbBookings = await client.booking.findMany({
+                  where: whereClause,
+                  include: bookingInclude,
+                  orderBy: { createdAt: 'desc' },
+                });
+              } catch (retryErr: any) {
+                if (isMissingBookingSourceOrIdempotencyColumnError(retryErr)) {
+                  dbBookings = await client.booking.findMany({
+                    where: whereClause,
+                    select: {
+                      ...LEGACY_BOOKING_SELECT,
+                      ...bookingInclude,
+                    },
+                    orderBy: { createdAt: 'desc' },
+                  });
+                } else {
+                  throw retryErr;
+                }
+              }
             } else {
               throw queryErr;
             }
@@ -821,6 +1021,8 @@ export const db = {
               remainingAmount: b.remainingAmount,
               status: (b.status || 'INITIAL') as any,
               statusNotes: b.statusNotes || '',
+              source: resolveBookingSource(b),
+              idempotencyKey: b.idempotencyKey || undefined,
               isTest: b.isTest ?? (b.bookingCode === 'CLB-2026-1699' || b.customerName.includes('تجريب')),
               version: b.version,
               createdAt: b.createdAt.toISOString(),
@@ -896,18 +1098,22 @@ export const db = {
       );
     }
 
-    return results.map(b => ({
-      ...b,
-      isTest: b.isTest ?? (b.bookingCode === 'CLB-2026-1699' || b.customerName.includes('تجريب')),
-      payments: memoryDB.payments.filter(p => p.bookingId === b.id),
-      factoryOrders: memoryDB.factoryOrders
-        .filter(fo => fo.bookingId === b.id)
-        .map(fo => hydrateFactoryOrderFinancials(
-          fo,
-          (memoryDB.factoryPayments || []).filter(p => p.factoryOrderId ? p.factoryOrderId === fo.id : p.factoryOrderNumber === fo.orderNumber)
-        )),
-      auditLogs: memoryDB.auditLogs.filter(al => al.bookingId === b.id),
-    }));
+    return results.map(b => {
+      const bookingAuditLogs = memoryDB.auditLogs.filter(al => al.bookingId === b.id);
+      return {
+        ...b,
+        source: resolveBookingSource(b),
+        isTest: b.isTest ?? (b.bookingCode === 'CLB-2026-1699' || b.customerName.includes('تجريب')),
+        payments: memoryDB.payments.filter(p => p.bookingId === b.id),
+        factoryOrders: memoryDB.factoryOrders
+          .filter(fo => fo.bookingId === b.id)
+          .map(fo => hydrateFactoryOrderFinancials(
+            fo,
+            (memoryDB.factoryPayments || []).filter(p => p.factoryOrderId ? p.factoryOrderId === fo.id : p.factoryOrderNumber === fo.orderNumber)
+          )),
+        auditLogs: bookingAuditLogs,
+      };
+    });
   },
 
   async getBookingById(id: string): Promise<Booking | null> {
@@ -938,8 +1144,7 @@ export const db = {
               include: bookingDetailInclude,
             });
           } catch (findErr: any) {
-            if (isSchemaMismatchError(findErr)) {
-              await ensureColumnsReady(client).catch(() => {});
+            if (isMissingBookingSourceOrIdempotencyColumnError(findErr)) {
               b = await client.booking.findFirst({
                 where: {
                   OR: [
@@ -947,8 +1152,41 @@ export const db = {
                     { bookingCode: id },
                   ],
                 },
-                include: bookingDetailInclude,
+                select: {
+                  ...LEGACY_BOOKING_SELECT,
+                  ...bookingDetailInclude,
+                },
               });
+            } else if (isSchemaMismatchError(findErr)) {
+              await ensureColumnsReady(client).catch(() => {});
+              try {
+                b = await client.booking.findFirst({
+                  where: {
+                    OR: [
+                      { id },
+                      { bookingCode: id },
+                    ],
+                  },
+                  include: bookingDetailInclude,
+                });
+              } catch (retryErr: any) {
+                if (isMissingBookingSourceOrIdempotencyColumnError(retryErr)) {
+                  b = await client.booking.findFirst({
+                    where: {
+                      OR: [
+                        { id },
+                        { bookingCode: id },
+                      ],
+                    },
+                    select: {
+                      ...LEGACY_BOOKING_SELECT,
+                      ...bookingDetailInclude,
+                    },
+                  });
+                } else {
+                  throw retryErr;
+                }
+              }
             } else {
               throw findErr;
             }
@@ -976,6 +1214,8 @@ export const db = {
               remainingAmount: b.remainingAmount,
               status: (b.status || 'INITIAL') as any,
               statusNotes: b.statusNotes || '',
+              source: resolveBookingSource(b),
+              idempotencyKey: b.idempotencyKey || undefined,
               isTest: b.isTest ?? (b.bookingCode === 'CLB-2026-1699' || b.customerName.includes('تجريب')),
               version: b.version,
               createdAt: b.createdAt.toISOString(),
@@ -1037,8 +1277,10 @@ export const db = {
     const b = memoryDB.bookings.find(item => item.id === id || item.bookingCode === id);
     if (!b) return null;
 
+    const bookingAuditLogs = memoryDB.auditLogs.filter(al => al.bookingId === b.id);
     return {
       ...b,
+      source: resolveBookingSource(b),
       isTest: b.isTest ?? (b.bookingCode === 'CLB-2026-1699' || b.customerName.includes('تجريب')),
       payments: memoryDB.payments.filter(p => p.bookingId === b.id),
       factoryOrders: memoryDB.factoryOrders
@@ -1047,7 +1289,7 @@ export const db = {
           fo,
           (memoryDB.factoryPayments || []).filter(p => p.factoryOrderId ? p.factoryOrderId === fo.id : p.factoryOrderNumber === fo.orderNumber)
         )),
-      auditLogs: memoryDB.auditLogs.filter(al => al.bookingId === b.id),
+      auditLogs: bookingAuditLogs,
     };
   },
 
@@ -1083,12 +1325,34 @@ export const db = {
               include: primaryInclude,
             });
           } catch (findErr: any) {
-            if (isSchemaMismatchError(findErr)) {
-              await ensureColumnsReady(client).catch(() => {});
+            if (isMissingBookingSourceOrIdempotencyColumnError(findErr)) {
               dbBooking = await client.booking.findUnique({
                 where: { id: cleanId },
-                include: primaryInclude,
+                select: {
+                  ...LEGACY_BOOKING_SELECT,
+                  ...primaryInclude,
+                },
               });
+            } else if (isSchemaMismatchError(findErr)) {
+              await ensureColumnsReady(client).catch(() => {});
+              try {
+                dbBooking = await client.booking.findUnique({
+                  where: { id: cleanId },
+                  include: primaryInclude,
+                });
+              } catch (retryErr: any) {
+                if (isMissingBookingSourceOrIdempotencyColumnError(retryErr)) {
+                  dbBooking = await client.booking.findUnique({
+                    where: { id: cleanId },
+                    select: {
+                      ...LEGACY_BOOKING_SELECT,
+                      ...primaryInclude,
+                    },
+                  });
+                } else {
+                  throw retryErr;
+                }
+              }
             } else {
               throw findErr;
             }
@@ -1116,6 +1380,8 @@ export const db = {
               remainingAmount: dbBooking.remainingAmount,
               status: dbBooking.status as BookingStatus,
               statusNotes: dbBooking.statusNotes || '',
+              source: resolveBookingSource(dbBooking),
+              idempotencyKey: dbBooking.idempotencyKey || undefined,
               isTest: dbBooking.isTest,
               version: dbBooking.version,
               createdAt: dbBooking.createdAt.toISOString(),
@@ -1182,8 +1448,10 @@ export const db = {
     const b = memoryDB.bookings.find(item => item.id === cleanId);
     if (!b) return null;
 
+    const bookingAuditLogs = memoryDB.auditLogs.filter(al => al.bookingId === b.id);
     return {
       ...b,
+      source: resolveBookingSource(b),
       payments: memoryDB.payments.filter(p => p.bookingId === b.id),
       factoryOrders: memoryDB.factoryOrders
         .filter(fo => fo.bookingId === b.id)
@@ -1191,7 +1459,7 @@ export const db = {
           fo,
           (memoryDB.factoryPayments || []).filter(p => p.factoryOrderId ? p.factoryOrderId === fo.id : p.factoryOrderNumber === fo.orderNumber)
         )),
-      auditLogs: memoryDB.auditLogs.filter(al => al.bookingId === b.id),
+      auditLogs: bookingAuditLogs,
     };
   },
 
@@ -1220,6 +1488,7 @@ export const db = {
     if (mem) {
       return {
         ...mem,
+        source: resolveBookingSource(mem),
         payments: memoryDB.payments.filter(p => p.bookingId === mem.id),
         factoryOrders: memoryDB.factoryOrders.filter(fo => fo.bookingId === mem.id),
         auditLogs: memoryDB.auditLogs.filter(al => al.bookingId === mem.id),
@@ -1250,7 +1519,8 @@ export const db = {
                 { id: cleanCode },
               ],
             },
-            include: {
+            select: {
+              ...LEGACY_BOOKING_SELECT,
               items: true,
               payments: true,
             },

@@ -4,8 +4,8 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 
 // src/server/routes.ts
-import { Router } from "express";
-import crypto2 from "crypto";
+import { Router as Router2 } from "express";
+import crypto5 from "crypto";
 import jwt2 from "jsonwebtoken";
 import bcrypt2 from "bcryptjs";
 
@@ -246,6 +246,26 @@ var CELEBRE_CONFIG = {
     addWithJuiceFactory: 10,
     replaceJuiceCustomer: 15,
     replaceJuiceFactory: 5
+  }
+};
+var ORIENTAL_SWEET_CONFIG = {
+  add_with_juice: {
+    distributorAddition: 20,
+    factoryAddition: 10,
+    customerLabel: "\u0625\u0636\u0627\u0641\u0629 \u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A \u0645\u0639 \u0627\u0644\u0639\u0635\u064A\u0631 (+20 \u062C)",
+    factoryLabel: "\u0625\u0636\u0627\u0641\u0629 \u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A \u0645\u0639 \u0627\u0644\u0639\u0635\u064A\u0631 (+10 \u062C \u0644\u0644\u0645\u0635\u0646\u0639)"
+  },
+  replace_juice: {
+    distributorAddition: 15,
+    factoryAddition: 5,
+    customerLabel: "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A (+15 \u062C)",
+    factoryLabel: "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A (+5 \u062C \u0644\u0644\u0645\u0635\u0646\u0639)"
+  },
+  none: {
+    distributorAddition: 0,
+    factoryAddition: 0,
+    customerLabel: "\u0628\u062F\u0648\u0646 \u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A",
+    factoryLabel: "\u0628\u062F\u0648\u0646 \u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A"
   }
 };
 
@@ -854,6 +874,16 @@ async function ensureColumnsReady(client) {
   if (columnsMigrationRun) return { applied: 0, errors: [] };
   let applied = 0;
   const errors = [];
+  for (const tableName of ["factory_orders", "factory_payments"]) {
+    const ddl = TABLE_DDL_QUERIES[tableName];
+    if (ddl) {
+      try {
+        await client.$executeRawUnsafe(ddl);
+      } catch (tblErr) {
+        errors.push(tblErr?.message || `Table ${tableName} check error`);
+      }
+    }
+  }
   for (const alterQuery of SCHEMA_COLUMN_MIGRATIONS) {
     try {
       await client.$executeRawUnsafe(alterQuery);
@@ -862,7 +892,9 @@ async function ensureColumnsReady(client) {
       errors.push(colErr?.message || "Error");
     }
   }
-  columnsMigrationRun = true;
+  if (errors.length === 0) {
+    columnsMigrationRun = true;
+  }
   return { applied, errors };
 }
 var SUPABASE_RLS_QUERIES = [
@@ -981,12 +1013,9 @@ async function getRlsStatusReport(client) {
 var FACTORY_PEPSI_ACCOUNTING = {
   juiceCostDeduction: 5,
   packageCostDeduction: 1,
-  // 1 EGP package cost deduction
   totalJuiceDeduction: 6,
-  // 5 + 1 = 6 EGP deduction
   pepsiCostAddition: 10,
   netAdjustment: 4
-  // -5 (juice) - 1 (package) + 10 (can) = +4 EGP net
 };
 var VALID_FACTORY_PAYMENT_TYPES = ["DEPOSIT", "INSTALLMENT", "FINAL_SETTLEMENT", "GENERAL"];
 var VALID_FACTORY_PAYMENT_METHODS = ["instapay", "bank_transfer", "cash", "vodafone_cash", "other"];
@@ -1096,8 +1125,52 @@ function hydrateFactoryOrderFinancials(fo, rawPayments) {
 var IS_SERVERLESS = Boolean(
   process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.LAMBDA_TASK_ROOT
 );
-var DATA_DIR = IS_SERVERLESS ? path2.resolve("/tmp", "celebre-data") : path2.resolve(process.cwd(), "data");
+var DATA_DIR = process.env.CELEBRE_TEST_DB_DIR ? path2.resolve(process.env.CELEBRE_TEST_DB_DIR) : IS_SERVERLESS ? path2.resolve("/tmp", "celebre-data") : path2.resolve(process.cwd(), "data");
 var DB_FILE = path2.resolve(DATA_DIR, "db.json");
+function resolveBookingSource(booking) {
+  if (booking?.source === "Facebook Messenger") return "Facebook Messenger";
+  if (booking?.source === "\u0627\u0644\u0645\u0648\u0642\u0639 \u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A") return "\u0627\u0644\u0645\u0648\u0642\u0639 \u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A";
+  return "\u063A\u064A\u0631 \u0645\u062D\u062F\u062F";
+}
+function isMissingBookingSourceOrIdempotencyColumnError(err) {
+  const code = String(err?.code || "");
+  const msg = String(err?.message || "");
+  const columnMeta = String(err?.meta?.column || "");
+  const hasColumnName = msg.includes("bookings.source") || msg.includes("bookings.idempotencyKey") || msg.includes('"source"') || msg.includes('"idempotencyKey"') || columnMeta.includes("source") || columnMeta.includes("idempotencyKey");
+  return code === "P2022" && (hasColumnName || columnMeta === "" || msg.includes("column")) || hasColumnName;
+}
+var LEGACY_BOOKING_SELECT = {
+  id: true,
+  bookingCode: true,
+  securityCode: true,
+  customerName: true,
+  customerPhone: true,
+  customerWhatsapp: true,
+  preferredContact: true,
+  eventName: true,
+  eventDate: true,
+  deliveryTime: true,
+  deliveryGovernorate: true,
+  deliveryAddress: true,
+  notes: true,
+  totalMealsCount: true,
+  totalDistributorPrice: true,
+  totalFactoryPrice: true,
+  profitMargin: true,
+  paidAmount: true,
+  remainingAmount: true,
+  status: true,
+  statusNotes: true,
+  isTest: true,
+  version: true,
+  createdAt: true,
+  updatedAt: true
+};
+function isSchemaMismatchError(err) {
+  const msg = String(err?.message || "");
+  const code = String(err?.code || "");
+  return code === "P2021" || code === "P2022" || msg.includes("paymentType") || msg.includes("factory_payments") || msg.includes("factory_orders") || msg.includes("booking_items.") || msg.includes("does not exist");
+}
 var isPrismaConnected = false;
 var databaseUrl = process.env.DATABASE_URL;
 try {
@@ -1150,7 +1223,7 @@ function loadLocalDB() {
     const seedFile = path2.resolve(process.cwd(), "data", "db.json");
     if (!fs2.existsSync(DB_FILE)) {
       let initial;
-      if (fs2.existsSync(seedFile)) {
+      if (!process.env.CELEBRE_TEST_DB_DIR && fs2.existsSync(seedFile)) {
         try {
           initial = JSON.parse(fs2.readFileSync(seedFile, "utf8"));
           if (!initial.factoryPayments) initial.factoryPayments = [];
@@ -1373,69 +1446,132 @@ var db = {
     saveLocalDB(memoryDB);
     return updated;
   },
-  async createBooking(data) {
+  async findBookingByIdempotencyKey(idempotencyKey) {
+    const cleanKey = (idempotencyKey || "").trim();
+    if (!cleanKey) return null;
+    const marker = `[idempotency:${cleanKey}]`;
+    if (databaseUrl) {
+      try {
+        const client = getPrismaClient();
+        if (client) {
+          try {
+            const byCol = await client.booking.findUnique({
+              where: { idempotencyKey: cleanKey },
+              select: { id: true }
+            });
+            if (byCol?.id) {
+              return await this.getBookingByPrimaryId(byCol.id);
+            }
+          } catch (colErr) {
+            if (!isMissingBookingSourceOrIdempotencyColumnError(colErr)) {
+              logServerError(colErr, "db.findBookingByIdempotencyKey.column.prisma");
+            }
+          }
+          const log = await client.auditLog.findFirst({
+            where: { details: { contains: marker } },
+            orderBy: { timestamp: "desc" }
+          });
+          if (log?.bookingId) {
+            return await this.getBookingByPrimaryId(log.bookingId);
+          }
+          if (log?.bookingCode) {
+            return await this.getBookingById(log.bookingCode);
+          }
+        }
+      } catch (err) {
+        logServerError(err, "db.findBookingByIdempotencyKey.prisma");
+      }
+    }
     memoryDB = loadLocalDB();
+    const memByKey = memoryDB.bookings.find((b) => b.idempotencyKey === cleanKey);
+    if (memByKey) {
+      return await this.getBookingByPrimaryId(memByKey.id);
+    }
+    const memLog = memoryDB.auditLogs.find((al) => (al.details || "").includes(marker));
+    if (memLog) {
+      if (memLog.bookingId) {
+        const found = await this.getBookingByPrimaryId(memLog.bookingId);
+        if (found) return found;
+      }
+      if (memLog.bookingCode) {
+        const found = await this.getBookingById(memLog.bookingCode);
+        if (found) return found;
+      }
+    }
+    return null;
+  },
+  async createBooking(data) {
+    if (data.idempotencyKey) {
+      const existing = await this.findBookingByIdempotencyKey(data.idempotencyKey);
+      if (existing) {
+        return existing;
+      }
+    }
+    memoryDB = loadLocalDB();
+    const availableMeals = await this.getMeals(true);
+    const mealPool = availableMeals.length > 0 ? availableMeals : memoryDB.meals;
     let totalMealsCount = 0;
     let totalDistributorPrice = 0;
     let totalFactoryPrice = 0;
     const validatedItems = data.items.map((item) => {
-      const meal = memoryDB.meals.find((m) => m.code === item.mealCode);
+      const meal = mealPool.find((m) => m.code === item.mealCode) || memoryDB.meals.find((m) => m.code === item.mealCode);
       if (!meal) {
         throw new Error(`\u0627\u0644\u0648\u062C\u0628\u0629 ${item.mealCode} \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629 \u0641\u064A \u0627\u0644\u0645\u0646\u064A\u0648 \u0627\u0644\u0631\u0633\u0645\u064A`);
       }
-      const quantity = Math.max(1, Math.floor(item.quantity));
-      totalMealsCount += quantity;
-      const baseDistributorPrice = meal.distributorPrice;
-      const baseFactoryPrice = meal.factoryPrice || 0;
-      const sweetOpt = item.orientalSweetOption || "none";
+      const quantity = Math.max(1, Math.floor(Number(item.quantity) || 0));
+      const sweetOpt = item.orientalSweetOption === "add_with_juice" || item.orientalSweetOption === "replace_juice" ? item.orientalSweetOption : "none";
+      const effectiveDrink = sweetOpt === "replace_juice" ? "standard" : item.drinkOption === "no_juice" || item.drinkOption === "pepsi" ? item.drinkOption : "standard";
       let orientalSweetDistributorDelta = 0;
       let orientalSweetFactoryDelta = 0;
-      let sweetLabel = "\u0628\u062F\u0648\u0646 \u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A";
+      let sweetLabel = void 0;
       if (sweetOpt === "add_with_juice") {
-        orientalSweetDistributorDelta = 20;
-        orientalSweetFactoryDelta = 10;
+        orientalSweetDistributorDelta = CELEBRE_CONFIG.orientalSweetAdjustments.addWithJuiceCustomer;
+        orientalSweetFactoryDelta = CELEBRE_CONFIG.orientalSweetAdjustments.addWithJuiceFactory;
         sweetLabel = "\u0625\u0636\u0627\u0641\u0629 \u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A \u0645\u0639 \u0627\u0644\u0639\u0635\u064A\u0631 (+20 \u062C)";
       } else if (sweetOpt === "replace_juice") {
-        orientalSweetDistributorDelta = 15;
-        orientalSweetFactoryDelta = 5;
+        orientalSweetDistributorDelta = CELEBRE_CONFIG.orientalSweetAdjustments.replaceJuiceCustomer;
+        orientalSweetFactoryDelta = CELEBRE_CONFIG.orientalSweetAdjustments.replaceJuiceFactory;
         sweetLabel = "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A (+15 \u062C)";
       }
       let distributorDrinkDelta = 0;
       let factoryDrinkDelta = 0;
       if (sweetOpt !== "replace_juice" && meal.hasJuice) {
-        if (item.drinkOption === "no_juice") {
+        if (effectiveDrink === "no_juice") {
           distributorDrinkDelta = -CELEBRE_CONFIG.drinkAdjustments.noJuiceDiscount;
           factoryDrinkDelta = -FACTORY_PEPSI_ACCOUNTING.totalJuiceDeduction;
-        } else if (item.drinkOption === "pepsi") {
+        } else if (effectiveDrink === "pepsi") {
           distributorDrinkDelta = CELEBRE_CONFIG.drinkAdjustments.pepsiExtra;
           factoryDrinkDelta = FACTORY_PEPSI_ACCOUNTING.netAdjustment;
         }
       }
+      const baseDistributorPrice = meal.distributorPrice;
       const unitDistributorPrice = Math.max(0, baseDistributorPrice + distributorDrinkDelta + orientalSweetDistributorDelta);
+      const itemTotalDistributorPrice = unitDistributorPrice * quantity;
+      const baseFactoryPrice = meal.factoryPrice || 0;
       const unitFactoryPrice = Math.max(0, baseFactoryPrice + factoryDrinkDelta + orientalSweetFactoryDelta);
-      const itemTotalDistributor = unitDistributorPrice * quantity;
-      const itemTotalFactory = unitFactoryPrice * quantity;
-      totalDistributorPrice += itemTotalDistributor;
-      totalFactoryPrice += itemTotalFactory;
+      const itemTotalFactoryPrice = unitFactoryPrice * quantity;
+      totalMealsCount += quantity;
+      totalDistributorPrice += itemTotalDistributorPrice;
+      totalFactoryPrice += itemTotalFactoryPrice;
       return {
-        mealId: meal.id,
+        mealId: meal.id || meal.code,
         mealCode: meal.code,
         mealName: meal.name,
         ingredients: meal.ingredients,
         category: meal.category,
         quantity,
-        drinkOption: item.drinkOption,
+        drinkOption: effectiveDrink,
         orientalSweetOption: sweetOpt,
         orientalSweetLabel: sweetLabel,
         orientalSweetDistributorAdjustment: orientalSweetDistributorDelta,
         baseDistributorPrice,
         unitDistributorPrice,
-        totalDistributorPrice: itemTotalDistributor,
+        totalDistributorPrice: itemTotalDistributorPrice,
         baseFactoryPrice,
         factoryDrinkAdjustment: factoryDrinkDelta,
         factoryOrientalSweetAdjustment: orientalSweetFactoryDelta,
         unitFactoryPrice,
-        totalFactoryPrice: itemTotalFactory
+        totalFactoryPrice: itemTotalFactoryPrice
       };
     });
     if (totalMealsCount < 50) {
@@ -1452,6 +1588,9 @@ var db = {
     const isTest = data.isTest ?? Boolean(
       data.customerName.includes("\u062A\u062C\u0631\u064A\u0628") || data.notes && data.notes.includes("\u062A\u062C\u0631\u064A\u0628") || data.eventName.includes("\u062A\u062C\u0631\u064A\u0628")
     );
+    const bookingSource = data.source === "Facebook Messenger" ? "Facebook Messenger" : data.source === "\u0627\u0644\u0645\u0648\u0642\u0639 \u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A" ? "\u0627\u0644\u0645\u0648\u0642\u0639 \u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A" : "\u063A\u064A\u0631 \u0645\u062D\u062F\u062F";
+    const initialStatusNotes = bookingSource === "Facebook Messenger" ? "\u062D\u062C\u0632 \u0645\u0628\u062F\u0626\u064A \u062C\u062F\u064A\u062F \u0645\u0633\u062C\u0644 \u0639\u0628\u0631 Facebook Messenger" : bookingSource === "\u0627\u0644\u0645\u0648\u0642\u0639 \u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A" ? "\u062D\u062C\u0632 \u0645\u0628\u062F\u0626\u064A \u062C\u062F\u064A\u062F \u0645\u0633\u062C\u0644 \u0639\u0628\u0631 \u0627\u0644\u0645\u0648\u0642\u0639 \u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A" : "\u062D\u062C\u0632 \u0645\u0628\u062F\u0626\u064A \u062C\u062F\u064A\u062F \u0645\u0633\u062C\u0644 \u0641\u064A \u0627\u0644\u0646\u0638\u0627\u0645";
+    const cleanIdempotencyKey = data.idempotencyKey?.trim() || void 0;
     const newBooking = {
       id: `bk-${Date.now()}-${Math.floor(Math.random() * 1e3)}`,
       bookingCode,
@@ -1474,7 +1613,9 @@ var db = {
       paidAmount: 0,
       remainingAmount: totalDistributorPrice,
       status: "INITIAL",
-      statusNotes: "\u062D\u062C\u0632 \u0645\u0628\u062F\u0626\u064A \u062C\u062F\u064A\u062F \u0645\u0633\u062C\u0644 \u0639\u0628\u0631 \u0627\u0644\u0645\u0648\u0642\u0639",
+      statusNotes: initialStatusNotes,
+      source: bookingSource,
+      idempotencyKey: cleanIdempotencyKey,
       isTest,
       version: 1,
       createdAt: now,
@@ -1486,67 +1627,96 @@ var db = {
       try {
         const client = getPrismaClient();
         if (client) {
-          await client.booking.create({
-            data: {
-              id: newBooking.id,
-              bookingCode: newBooking.bookingCode,
-              securityCode: newBooking.securityCode,
-              customerName: newBooking.customerName,
-              customerPhone: newBooking.customerPhone,
-              customerWhatsapp: newBooking.customerWhatsapp,
-              preferredContact: newBooking.preferredContact,
-              eventName: newBooking.eventName,
-              eventDate: newBooking.eventDate,
-              deliveryTime: newBooking.deliveryTime,
-              deliveryGovernorate: newBooking.deliveryGovernorate,
-              deliveryAddress: newBooking.deliveryAddress,
-              notes: newBooking.notes,
-              totalMealsCount: newBooking.totalMealsCount,
-              totalDistributorPrice: newBooking.totalDistributorPrice,
-              totalFactoryPrice: newBooking.totalFactoryPrice,
-              profitMargin: newBooking.profitMargin,
-              paidAmount: 0,
-              remainingAmount: newBooking.remainingAmount,
-              status: "INITIAL",
-              statusNotes: newBooking.statusNotes,
-              isTest,
-              version: 1,
-              items: {
-                create: validatedItems.map((it) => ({
-                  mealId: it.mealId,
-                  mealCode: it.mealCode,
-                  mealName: it.mealName,
-                  category: it.category,
-                  ingredients: it.ingredients,
-                  quantity: it.quantity,
-                  drinkOption: it.drinkOption,
-                  orientalSweetOption: it.orientalSweetOption || "none",
-                  baseDistributorPrice: it.baseDistributorPrice,
-                  unitDistributorPrice: it.unitDistributorPrice,
-                  totalDistributorPrice: it.totalDistributorPrice,
-                  baseFactoryPrice: it.baseFactoryPrice,
-                  unitFactoryPrice: it.unitFactoryPrice,
-                  totalFactoryPrice: it.totalFactoryPrice
-                }))
+          const baseCreateData = {
+            id: newBooking.id,
+            bookingCode: newBooking.bookingCode,
+            securityCode: newBooking.securityCode,
+            customerName: newBooking.customerName,
+            customerPhone: newBooking.customerPhone,
+            customerWhatsapp: newBooking.customerWhatsapp,
+            preferredContact: newBooking.preferredContact,
+            eventName: newBooking.eventName,
+            eventDate: newBooking.eventDate,
+            deliveryTime: newBooking.deliveryTime,
+            deliveryGovernorate: newBooking.deliveryGovernorate,
+            deliveryAddress: newBooking.deliveryAddress,
+            notes: newBooking.notes,
+            totalMealsCount: newBooking.totalMealsCount,
+            totalDistributorPrice: newBooking.totalDistributorPrice,
+            totalFactoryPrice: newBooking.totalFactoryPrice,
+            profitMargin: newBooking.profitMargin,
+            paidAmount: 0,
+            remainingAmount: newBooking.remainingAmount,
+            status: "INITIAL",
+            statusNotes: newBooking.statusNotes,
+            isTest,
+            version: 1,
+            items: {
+              create: validatedItems.map((it) => ({
+                mealId: it.mealId,
+                mealCode: it.mealCode,
+                mealName: it.mealName,
+                category: it.category,
+                ingredients: it.ingredients,
+                quantity: it.quantity,
+                drinkOption: it.drinkOption,
+                orientalSweetOption: it.orientalSweetOption || "none",
+                baseDistributorPrice: it.baseDistributorPrice,
+                unitDistributorPrice: it.unitDistributorPrice,
+                totalDistributorPrice: it.totalDistributorPrice,
+                baseFactoryPrice: it.baseFactoryPrice,
+                unitFactoryPrice: it.unitFactoryPrice,
+                totalFactoryPrice: it.totalFactoryPrice
+              }))
+            }
+          };
+          try {
+            await client.booking.create({
+              data: {
+                ...baseCreateData,
+                source: bookingSource,
+                idempotencyKey: cleanIdempotencyKey || null
+              },
+              select: { id: true }
+            });
+          } catch (createErr) {
+            if (createErr?.code === "P2002" && cleanIdempotencyKey) {
+              const concurrentExisting = await this.findBookingByIdempotencyKey(cleanIdempotencyKey);
+              if (concurrentExisting) {
+                memoryDB.bookings = memoryDB.bookings.filter((b) => b.id !== newBooking.id);
+                saveLocalDB(memoryDB);
+                return concurrentExisting;
               }
             }
-          });
+            if (isMissingBookingSourceOrIdempotencyColumnError(createErr)) {
+              await client.booking.create({
+                data: baseCreateData,
+                select: { id: true }
+              });
+            } else {
+              throw createErr;
+            }
+          }
         }
       } catch (err) {
         const sanitized = logServerError(err, "db.createBooking.prisma");
-        if (process.env.STRICT_DB === "true") {
+        if (process.env.STRICT_DB === "true" || data.strictPersistence) {
+          memoryDB.bookings = memoryDB.bookings.filter((b) => b.id !== newBooking.id);
+          saveLocalDB(memoryDB);
           const strictError = new Error(sanitized.errorMessage);
           strictError.code = sanitized.errorCode;
           throw strictError;
         }
       }
     }
-    this.addAuditLog({
+    const idempotencyMarker = cleanIdempotencyKey ? ` [idempotency:${cleanIdempotencyKey}]` : "";
+    const auditPerformedBy = bookingSource === "Facebook Messenger" ? "\u0627\u0644\u0639\u0645\u064A\u0644 (Facebook Messenger)" : bookingSource === "\u0627\u0644\u0645\u0648\u0642\u0639 \u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A" ? "\u0627\u0644\u0639\u0645\u064A\u0644 (\u0627\u0644\u0645\u0648\u0642\u0639 \u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A)" : "\u0627\u0644\u0639\u0645\u064A\u0644 (\u063A\u064A\u0631 \u0645\u062D\u062F\u062F)";
+    await this.addAuditLog({
       bookingId: newBooking.id,
       bookingCode: newBooking.bookingCode,
       action: "\u0625\u0646\u0634\u0627\u0621 \u062D\u062C\u0632 \u0645\u0628\u062F\u0626\u064A",
-      performedBy: "\u0627\u0644\u0639\u0645\u064A\u0644 (\u0627\u0644\u0645\u0648\u0642\u0639 \u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A)",
-      details: `\u062A\u0645 \u0625\u0646\u0634\u0627\u0621 \u0627\u0644\u062D\u062C\u0632 \u0631\u0642\u0645 ${bookingCode} \u0628\u0625\u062C\u0645\u0627\u0644\u064A ${totalMealsCount} \u0648\u062C\u0628\u0629 \u0648\u0642\u064A\u0645\u0629 ${totalDistributorPrice} \u062C\u0646\u064A\u0647.`
+      performedBy: auditPerformedBy,
+      details: `\u062A\u0645 \u0625\u0646\u0634\u0627\u0621 \u0627\u0644\u062D\u062C\u0632 \u0631\u0642\u0645 ${bookingCode} \u0639\u0628\u0631 \u0645\u0635\u062F\u0631: ${bookingSource} \u0628\u0625\u062C\u0645\u0627\u0644\u064A ${totalMealsCount} \u0648\u062C\u0628\u0629 \u0648\u0642\u064A\u0645\u0629 ${totalDistributorPrice} \u062C\u0646\u064A\u0647.${idempotencyMarker}`
     });
     saveLocalDB(memoryDB);
     return newBooking;
@@ -1569,21 +1739,61 @@ var db = {
               { eventName: { contains: q, mode: "insensitive" } }
             ];
           }
-          const dbBookings = await client.booking.findMany({
-            where: whereClause,
-            include: {
-              items: true,
-              payments: true,
-              factoryOrders: {
-                include: {
-                  payments: { orderBy: { createdAt: "desc" } }
+          const bookingInclude = {
+            items: true,
+            payments: true,
+            factoryOrders: {
+              include: {
+                payments: { orderBy: { createdAt: "desc" } }
+              },
+              orderBy: { createdAt: "desc" }
+            },
+            auditLogs: true
+          };
+          let dbBookings;
+          try {
+            dbBookings = await client.booking.findMany({
+              where: whereClause,
+              include: bookingInclude,
+              orderBy: { createdAt: "desc" }
+            });
+          } catch (queryErr) {
+            if (isMissingBookingSourceOrIdempotencyColumnError(queryErr)) {
+              dbBookings = await client.booking.findMany({
+                where: whereClause,
+                select: {
+                  ...LEGACY_BOOKING_SELECT,
+                  ...bookingInclude
                 },
                 orderBy: { createdAt: "desc" }
-              },
-              auditLogs: true
-            },
-            orderBy: { createdAt: "desc" }
-          });
+              });
+            } else if (isSchemaMismatchError(queryErr)) {
+              await ensureColumnsReady(client).catch(() => {
+              });
+              try {
+                dbBookings = await client.booking.findMany({
+                  where: whereClause,
+                  include: bookingInclude,
+                  orderBy: { createdAt: "desc" }
+                });
+              } catch (retryErr) {
+                if (isMissingBookingSourceOrIdempotencyColumnError(retryErr)) {
+                  dbBookings = await client.booking.findMany({
+                    where: whereClause,
+                    select: {
+                      ...LEGACY_BOOKING_SELECT,
+                      ...bookingInclude
+                    },
+                    orderBy: { createdAt: "desc" }
+                  });
+                } else {
+                  throw retryErr;
+                }
+              }
+            } else {
+              throw queryErr;
+            }
+          }
           if (dbBookings && dbBookings.length > 0) {
             return dbBookings.map((b) => ({
               id: b.id,
@@ -1607,6 +1817,8 @@ var db = {
               remainingAmount: b.remainingAmount,
               status: b.status || "INITIAL",
               statusNotes: b.statusNotes || "",
+              source: resolveBookingSource(b),
+              idempotencyKey: b.idempotencyKey || void 0,
               isTest: b.isTest ?? (b.bookingCode === "CLB-2026-1699" || b.customerName.includes("\u062A\u062C\u0631\u064A\u0628")),
               version: b.version,
               createdAt: b.createdAt.toISOString(),
@@ -1674,16 +1886,20 @@ var db = {
         (b) => b.bookingCode.toLowerCase().includes(q) || b.customerName.toLowerCase().includes(q) || b.customerPhone.includes(q) || b.eventName.toLowerCase().includes(q)
       );
     }
-    return results.map((b) => ({
-      ...b,
-      isTest: b.isTest ?? (b.bookingCode === "CLB-2026-1699" || b.customerName.includes("\u062A\u062C\u0631\u064A\u0628")),
-      payments: memoryDB.payments.filter((p) => p.bookingId === b.id),
-      factoryOrders: memoryDB.factoryOrders.filter((fo) => fo.bookingId === b.id).map((fo) => hydrateFactoryOrderFinancials(
-        fo,
-        (memoryDB.factoryPayments || []).filter((p) => p.factoryOrderId ? p.factoryOrderId === fo.id : p.factoryOrderNumber === fo.orderNumber)
-      )),
-      auditLogs: memoryDB.auditLogs.filter((al) => al.bookingId === b.id)
-    }));
+    return results.map((b) => {
+      const bookingAuditLogs = memoryDB.auditLogs.filter((al) => al.bookingId === b.id);
+      return {
+        ...b,
+        source: resolveBookingSource(b),
+        isTest: b.isTest ?? (b.bookingCode === "CLB-2026-1699" || b.customerName.includes("\u062A\u062C\u0631\u064A\u0628")),
+        payments: memoryDB.payments.filter((p) => p.bookingId === b.id),
+        factoryOrders: memoryDB.factoryOrders.filter((fo) => fo.bookingId === b.id).map((fo) => hydrateFactoryOrderFinancials(
+          fo,
+          (memoryDB.factoryPayments || []).filter((p) => p.factoryOrderId ? p.factoryOrderId === fo.id : p.factoryOrderNumber === fo.orderNumber)
+        )),
+        auditLogs: bookingAuditLogs
+      };
+    });
   },
   async getBookingById(id) {
     if (databaseUrl) {
@@ -1691,6 +1907,17 @@ var db = {
         const client = getPrismaClient();
         if (client) {
           let b2 = null;
+          const bookingDetailInclude = {
+            items: true,
+            payments: true,
+            factoryOrders: {
+              include: {
+                payments: { orderBy: { createdAt: "desc" } }
+              },
+              orderBy: { createdAt: "desc" }
+            },
+            auditLogs: true
+          };
           try {
             b2 = await client.booking.findFirst({
               where: {
@@ -1699,22 +1926,10 @@ var db = {
                   { bookingCode: id }
                 ]
               },
-              include: {
-                items: true,
-                payments: true,
-                factoryOrders: {
-                  include: {
-                    payments: { orderBy: { createdAt: "desc" } }
-                  },
-                  orderBy: { createdAt: "desc" }
-                },
-                auditLogs: true
-              }
+              include: bookingDetailInclude
             });
           } catch (findErr) {
-            if (String(findErr?.message || "").includes("booking_items.")) {
-              ensureColumnsReady(client).catch(() => {
-              });
+            if (isMissingBookingSourceOrIdempotencyColumnError(findErr)) {
               b2 = await client.booking.findFirst({
                 where: {
                   OR: [
@@ -1722,17 +1937,42 @@ var db = {
                     { bookingCode: id }
                   ]
                 },
-                include: {
-                  payments: true,
-                  factoryOrders: {
-                    include: {
-                      payments: { orderBy: { createdAt: "desc" } }
-                    },
-                    orderBy: { createdAt: "desc" }
-                  },
-                  auditLogs: true
+                select: {
+                  ...LEGACY_BOOKING_SELECT,
+                  ...bookingDetailInclude
                 }
               });
+            } else if (isSchemaMismatchError(findErr)) {
+              await ensureColumnsReady(client).catch(() => {
+              });
+              try {
+                b2 = await client.booking.findFirst({
+                  where: {
+                    OR: [
+                      { id },
+                      { bookingCode: id }
+                    ]
+                  },
+                  include: bookingDetailInclude
+                });
+              } catch (retryErr) {
+                if (isMissingBookingSourceOrIdempotencyColumnError(retryErr)) {
+                  b2 = await client.booking.findFirst({
+                    where: {
+                      OR: [
+                        { id },
+                        { bookingCode: id }
+                      ]
+                    },
+                    select: {
+                      ...LEGACY_BOOKING_SELECT,
+                      ...bookingDetailInclude
+                    }
+                  });
+                } else {
+                  throw retryErr;
+                }
+              }
             } else {
               throw findErr;
             }
@@ -1760,6 +2000,8 @@ var db = {
               remainingAmount: b2.remainingAmount,
               status: b2.status || "INITIAL",
               statusNotes: b2.statusNotes || "",
+              source: resolveBookingSource(b2),
+              idempotencyKey: b2.idempotencyKey || void 0,
               isTest: b2.isTest ?? (b2.bookingCode === "CLB-2026-1699" || b2.customerName.includes("\u062A\u062C\u0631\u064A\u0628")),
               version: b2.version,
               createdAt: b2.createdAt.toISOString(),
@@ -1819,15 +2061,17 @@ var db = {
     memoryDB = loadLocalDB();
     const b = memoryDB.bookings.find((item) => item.id === id || item.bookingCode === id);
     if (!b) return null;
+    const bookingAuditLogs = memoryDB.auditLogs.filter((al) => al.bookingId === b.id);
     return {
       ...b,
+      source: resolveBookingSource(b),
       isTest: b.isTest ?? (b.bookingCode === "CLB-2026-1699" || b.customerName.includes("\u062A\u062C\u0631\u064A\u0628")),
       payments: memoryDB.payments.filter((p) => p.bookingId === b.id),
       factoryOrders: memoryDB.factoryOrders.filter((fo) => fo.bookingId === b.id).map((fo) => hydrateFactoryOrderFinancials(
         fo,
         (memoryDB.factoryPayments || []).filter((p) => p.factoryOrderId ? p.factoryOrderId === fo.id : p.factoryOrderNumber === fo.orderNumber)
       )),
-      auditLogs: memoryDB.auditLogs.filter((al) => al.bookingId === b.id)
+      auditLogs: bookingAuditLogs
     };
   },
   /**
@@ -1844,38 +2088,52 @@ var db = {
         const client = getPrismaClient();
         if (client) {
           let dbBooking = null;
+          const primaryInclude = {
+            items: true,
+            payments: { orderBy: { createdAt: "desc" } },
+            factoryOrders: {
+              include: {
+                payments: { orderBy: { createdAt: "desc" } }
+              },
+              orderBy: { createdAt: "desc" }
+            },
+            auditLogs: { orderBy: { timestamp: "desc" } }
+          };
           try {
             dbBooking = await client.booking.findUnique({
               where: { id: cleanId },
-              include: {
-                items: true,
-                payments: { orderBy: { createdAt: "desc" } },
-                factoryOrders: {
-                  include: {
-                    payments: { orderBy: { createdAt: "desc" } }
-                  },
-                  orderBy: { createdAt: "desc" }
-                },
-                auditLogs: { orderBy: { timestamp: "desc" } }
-              }
+              include: primaryInclude
             });
           } catch (findErr) {
-            if (String(findErr?.message || "").includes("booking_items.")) {
-              ensureColumnsReady(client).catch(() => {
-              });
+            if (isMissingBookingSourceOrIdempotencyColumnError(findErr)) {
               dbBooking = await client.booking.findUnique({
                 where: { id: cleanId },
-                include: {
-                  payments: { orderBy: { createdAt: "desc" } },
-                  factoryOrders: {
-                    include: {
-                      payments: { orderBy: { createdAt: "desc" } }
-                    },
-                    orderBy: { createdAt: "desc" }
-                  },
-                  auditLogs: { orderBy: { timestamp: "desc" } }
+                select: {
+                  ...LEGACY_BOOKING_SELECT,
+                  ...primaryInclude
                 }
               });
+            } else if (isSchemaMismatchError(findErr)) {
+              await ensureColumnsReady(client).catch(() => {
+              });
+              try {
+                dbBooking = await client.booking.findUnique({
+                  where: { id: cleanId },
+                  include: primaryInclude
+                });
+              } catch (retryErr) {
+                if (isMissingBookingSourceOrIdempotencyColumnError(retryErr)) {
+                  dbBooking = await client.booking.findUnique({
+                    where: { id: cleanId },
+                    select: {
+                      ...LEGACY_BOOKING_SELECT,
+                      ...primaryInclude
+                    }
+                  });
+                } else {
+                  throw retryErr;
+                }
+              }
             } else {
               throw findErr;
             }
@@ -1903,6 +2161,8 @@ var db = {
               remainingAmount: dbBooking.remainingAmount,
               status: dbBooking.status,
               statusNotes: dbBooking.statusNotes || "",
+              source: resolveBookingSource(dbBooking),
+              idempotencyKey: dbBooking.idempotencyKey || void 0,
               isTest: dbBooking.isTest,
               version: dbBooking.version,
               createdAt: dbBooking.createdAt.toISOString(),
@@ -1967,14 +2227,16 @@ var db = {
     memoryDB = loadLocalDB();
     const b = memoryDB.bookings.find((item) => item.id === cleanId);
     if (!b) return null;
+    const bookingAuditLogs = memoryDB.auditLogs.filter((al) => al.bookingId === b.id);
     return {
       ...b,
+      source: resolveBookingSource(b),
       payments: memoryDB.payments.filter((p) => p.bookingId === b.id),
       factoryOrders: memoryDB.factoryOrders.filter((fo) => fo.bookingId === b.id).map((fo) => hydrateFactoryOrderFinancials(
         fo,
         (memoryDB.factoryPayments || []).filter((p) => p.factoryOrderId ? p.factoryOrderId === fo.id : p.factoryOrderNumber === fo.orderNumber)
       )),
-      auditLogs: memoryDB.auditLogs.filter((al) => al.bookingId === b.id)
+      auditLogs: bookingAuditLogs
     };
   },
   /**
@@ -1996,6 +2258,7 @@ var db = {
     if (mem) {
       return {
         ...mem,
+        source: resolveBookingSource(mem),
         payments: memoryDB.payments.filter((p) => p.bookingId === mem.id),
         factoryOrders: memoryDB.factoryOrders.filter((fo) => fo.bookingId === mem.id),
         auditLogs: memoryDB.auditLogs.filter((al) => al.bookingId === mem.id)
@@ -2021,7 +2284,8 @@ var db = {
                 { id: cleanCode }
               ]
             },
-            include: {
+            select: {
+              ...LEGACY_BOOKING_SELECT,
               items: true,
               payments: true
             },
@@ -2312,6 +2576,17 @@ var db = {
               }
             });
             let updatedBookingRow = null;
+            const paymentUpdateInclude = {
+              items: true,
+              payments: { orderBy: { createdAt: "desc" } },
+              factoryOrders: {
+                include: {
+                  payments: { orderBy: { createdAt: "desc" } }
+                },
+                orderBy: { createdAt: "desc" }
+              },
+              auditLogs: true
+            };
             try {
               updatedBookingRow = await tx.booking.update({
                 where: { id: authoritativeBookingId },
@@ -2321,12 +2596,7 @@ var db = {
                   version: { increment: 1 },
                   updatedAt: /* @__PURE__ */ new Date()
                 },
-                include: {
-                  items: true,
-                  payments: { orderBy: { createdAt: "desc" } },
-                  factoryOrders: true,
-                  auditLogs: true
-                }
+                include: paymentUpdateInclude
               });
             } catch (updateErr) {
               if (String(updateErr?.message || "").includes("booking_items.")) {
@@ -2579,7 +2849,8 @@ var db = {
                 remainingAmount: newRemainingAmount,
                 version: { increment: 1 },
                 updatedAt: /* @__PURE__ */ new Date()
-              }
+              },
+              select: { id: true }
             });
             await tx.auditLog.create({
               data: {
@@ -2705,7 +2976,8 @@ var db = {
               statusNotes: noteText,
               version: newVersion,
               updatedAt: /* @__PURE__ */ new Date()
-            }
+            },
+            select: { id: true }
           });
           if (newStatus === "CANCELLED") {
             await client.factoryOrder.updateMany({
@@ -2839,11 +3111,24 @@ var db = {
       const latest = uniqueExisting[uniqueExisting.length - 1];
       throw new Error(`\u064A\u0648\u062C\u062F \u0628\u0627\u0644\u0641\u0639\u0644 \u0623\u0645\u0631 \u0645\u0635\u0646\u0639 \u0635\u0627\u062F\u0631 \u0644\u0647\u0630\u0627 \u0627\u0644\u062D\u062C\u0632 (${latest.orderNumber} - \u0627\u0644\u0625\u0635\u062F\u0627\u0631 v${latest.version}). \u0625\u0630\u0627 \u062A\u0645 \u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u062D\u062C\u0632 \u0648\u062A\u0631\u064A\u062F \u0625\u0635\u062F\u0627\u0631 \u0646\u0633\u062E\u0629 \u0639\u0645\u0644 \u062C\u062F\u064A\u062F\u0629 \u0644\u0644\u0645\u0635\u0646\u0639\u060C \u064A\u0631\u062C\u0649 \u062A\u0623\u0643\u064A\u062F \u062E\u064A\u0627\u0631 "\u0625\u0635\u062F\u0627\u0631 \u0646\u0633\u062E\u0629 \u0639\u0645\u0644 \u062C\u062F\u064A\u062F\u0629".`);
     }
+    const pgOrderNumbers = /* @__PURE__ */ new Set();
+    if (databaseUrl) {
+      try {
+        const client = getPrismaClient();
+        if (client) {
+          const existingPgOrders = await client.factoryOrder.findMany({ select: { orderNumber: true } });
+          for (const row of existingPgOrders) {
+            if (row.orderNumber) pgOrderNumbers.add(row.orderNumber);
+          }
+        }
+      } catch {
+      }
+    }
     const version = options?.targetVersion !== void 0 ? options.targetVersion : uniqueExisting.length + 1;
     memoryDB.factoryOrderCounter = Math.max(memoryDB.factoryOrderCounter || 100, 100);
     do {
       memoryDB.factoryOrderCounter += 1;
-    } while (memoryDB.factoryOrders.some((o) => o.orderNumber === `FO-2026-${String(memoryDB.factoryOrderCounter).padStart(3, "0")}`) || memoryDB.factoryPayments.some((p) => p.factoryOrderNumber === `FO-2026-${String(memoryDB.factoryOrderCounter).padStart(3, "0")}`));
+    } while (pgOrderNumbers.has(`FO-2026-${String(memoryDB.factoryOrderCounter).padStart(3, "0")}`) || memoryDB.factoryOrders.some((o) => o.orderNumber === `FO-2026-${String(memoryDB.factoryOrderCounter).padStart(3, "0")}`) || memoryDB.factoryPayments.some((p) => p.factoryOrderNumber === `FO-2026-${String(memoryDB.factoryOrderCounter).padStart(3, "0")}`));
     const orderNumber = `FO-2026-${String(memoryDB.factoryOrderCounter).padStart(3, "0")}`;
     const preview = await this.getFactoryOrderPreview(bookingId);
     const factoryOrder = {
@@ -2866,11 +3151,12 @@ var db = {
       createdAt: (/* @__PURE__ */ new Date()).toISOString(),
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     };
-    memoryDB.factoryOrders.unshift(factoryOrder);
     if (databaseUrl) {
       try {
         const client = getPrismaClient();
         if (client) {
+          await ensureColumnsReady(client).catch(() => {
+          });
           await client.factoryOrder.create({
             data: {
               id: factoryOrder.id,
@@ -2897,14 +3183,17 @@ var db = {
                 status: "IN_PRODUCTION",
                 statusNotes: `\u062A\u0645 \u062A\u062D\u0648\u064A\u0644 \u0627\u0644\u062D\u062C\u0632 \u0644\u0644\u0645\u0635\u0646\u0639 \u0648\u0625\u0635\u062F\u0627\u0631 \u0623\u0645\u0631 \u0627\u0644\u062A\u0634\u063A\u064A\u0644 ${orderNumber} (\u0627\u0644\u0625\u0635\u062F\u0627\u0631 v${version})`,
                 updatedAt: /* @__PURE__ */ new Date()
-              }
+              },
+              select: { id: true }
             });
           }
         }
       } catch (err) {
         logServerError(err, "db.createFactoryOrder.prisma");
+        throw new Error(`\u0641\u0634\u0644 \u062D\u0641\u0638 \u0623\u0645\u0631 \u0627\u0644\u0645\u0635\u0646\u0639 \u0641\u064A \u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A: ${err?.message || "\u062E\u0637\u0623 \u0641\u064A \u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u0628\u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A"}`);
       }
     }
+    memoryDB.factoryOrders.unshift(factoryOrder);
     const memBooking = memoryDB.bookings.find((b) => b.id === booking.id);
     if (memBooking && !options?.preserveBookingStatus) {
       memBooking.status = "IN_PRODUCTION";
@@ -2943,7 +3232,7 @@ var db = {
               orderBy: { createdAt: "desc" }
             });
           } catch (queryErr) {
-            if (String(queryErr?.message || "").includes("paymentType")) {
+            if (isSchemaMismatchError(queryErr)) {
               await ensureColumnsReady(client).catch(() => {
               });
               dbOrders = await client.factoryOrder.findMany({
@@ -2997,7 +3286,7 @@ var db = {
           }
         }
       } catch (err) {
-        if (String(err?.message || "").includes("paymentType")) {
+        if (isSchemaMismatchError(err)) {
           try {
             const client = getPrismaClient();
             if (client) {
@@ -3026,9 +3315,22 @@ var db = {
       try {
         const client = getPrismaClient();
         if (client) {
-          const list = await client.factoryPayment.findMany({
-            orderBy: { createdAt: "desc" }
-          });
+          let list;
+          try {
+            list = await client.factoryPayment.findMany({
+              orderBy: { createdAt: "desc" }
+            });
+          } catch (queryErr) {
+            if (isSchemaMismatchError(queryErr)) {
+              await ensureColumnsReady(client).catch(() => {
+              });
+              list = await client.factoryPayment.findMany({
+                orderBy: { createdAt: "desc" }
+              });
+            } else {
+              throw queryErr;
+            }
+          }
           return list.map(mapFactoryPaymentRecord);
         }
       } catch (err) {
@@ -3082,7 +3384,8 @@ var db = {
     };
     const priorValidPayments = (order.payments || []).filter((p) => p.status === "VALID");
     const newPaid = priorValidPayments.reduce((acc, p) => acc + p.amount, 0) + numAmount;
-    const costTotal = order.factoryCostTotal || 0;
+    const itemsTotal = (order.items || []).reduce((acc, item) => acc + (Number(item.totalFactoryPrice) || 0), 0);
+    const costTotal = order.factoryCostTotal && order.factoryCostTotal > 0 ? order.factoryCostTotal : itemsTotal;
     const newRemaining = costTotal - newPaid;
     const newStatus = calculateFactoryPaymentStatus(newPaid, costTotal);
     const typeLabel = formatFactoryPaymentTypeLabel(safeType);
@@ -3114,6 +3417,7 @@ var db = {
             await tx.factoryOrder.update({
               where: { id: order.id },
               data: {
+                factoryCostTotal: costTotal,
                 paidAmount: newPaid,
                 remainingAmount: newRemaining,
                 paymentStatus: newStatus,
@@ -3134,6 +3438,7 @@ var db = {
         }
       } catch (err) {
         logServerError(err, "db.addFactoryPayment.prisma");
+        throw new Error(`\u0641\u0634\u0644 \u062D\u0641\u0638 \u062F\u0641\u0639\u0629 \u0627\u0644\u0645\u0635\u0646\u0639 \u0641\u064A \u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A: ${err?.message || "\u062E\u0637\u0623 \u0641\u064A \u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u0628\u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A"}`);
       }
     }
     memoryDB = loadLocalDB();
@@ -3179,6 +3484,8 @@ var db = {
       try {
         const client = getPrismaClient();
         if (client) {
+          await ensureColumnsReady(client).catch(() => {
+          });
           const dbPay = await client.factoryPayment.findUnique({ where: { id: cleanPayId } });
           if (dbPay) {
             payment = mapFactoryPaymentRecord(dbPay);
@@ -3276,6 +3583,7 @@ var db = {
             await tx.factoryOrder.update({
               where: { id: order.id },
               data: {
+                factoryCostTotal: costTotal,
                 paidAmount: newPaid,
                 remainingAmount: newRemaining,
                 paymentStatus: newStatus,
@@ -3296,6 +3604,7 @@ var db = {
         }
       } catch (err) {
         logServerError(err, "db.updateFactoryPayment.prisma");
+        throw new Error(`\u0641\u0634\u0644 \u062A\u0639\u062F\u064A\u0644 \u062F\u0641\u0639\u0629 \u0627\u0644\u0645\u0635\u0646\u0639 \u0641\u064A \u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A: ${err?.message || "\u062E\u0637\u0623 \u0641\u064A \u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u0628\u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A"}`);
       }
     }
     const memPayIdx = memoryDB.factoryPayments.findIndex((p) => p.id === cleanPayId);
@@ -3342,6 +3651,8 @@ var db = {
       try {
         const client = getPrismaClient();
         if (client) {
+          await ensureColumnsReady(client).catch(() => {
+          });
           const dbPay = await client.factoryPayment.findUnique({ where: { id: cleanPayId } });
           if (dbPay) {
             payment = mapFactoryPaymentRecord(dbPay);
@@ -3389,6 +3700,7 @@ var db = {
             await tx.factoryOrder.update({
               where: { id: order.id },
               data: {
+                factoryCostTotal: costTotal,
                 paidAmount: newPaid,
                 remainingAmount: newRemaining,
                 paymentStatus: newStatus,
@@ -3409,6 +3721,7 @@ var db = {
         }
       } catch (err) {
         logServerError(err, "db.deleteFactoryPayment.prisma");
+        throw new Error(`\u0641\u0634\u0644 \u062D\u0630\u0641 \u062F\u0641\u0639\u0629 \u0627\u0644\u0645\u0635\u0646\u0639 \u0645\u0646 \u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A: ${err?.message || "\u062E\u0637\u0623 \u0641\u064A \u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u0628\u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A"}`);
       }
     }
     memoryDB.factoryPayments = memoryDB.factoryPayments.filter((p) => p.id !== cleanPayId);
@@ -4079,7 +4392,8 @@ var db = {
               status: updates.status ?? booking.status,
               version: updatedBooking.version,
               updatedAt: /* @__PURE__ */ new Date()
-            }
+            },
+            select: { id: true }
           });
         }
       } catch (err) {
@@ -4126,7 +4440,7 @@ var db = {
             await tx.factoryPayment.deleteMany({ where: { factoryOrder: { bookingId: targetId } } });
             await tx.factoryOrder.deleteMany({ where: { bookingId: targetId } });
             await tx.auditLog.deleteMany({ where: { bookingId: targetId } });
-            await tx.booking.delete({ where: { id: targetId } });
+            await tx.booking.delete({ where: { id: targetId }, select: { id: true } });
           });
         }
       } catch (err) {
@@ -4201,7 +4515,7 @@ var db = {
             await tx.factoryPayment.deleteMany({ where: { factoryOrder: { bookingId: targetId } } });
             await tx.factoryOrder.deleteMany({ where: { bookingId: targetId } });
             await tx.auditLog.deleteMany({ where: { bookingId: targetId } });
-            await tx.booking.delete({ where: { id: targetId } });
+            await tx.booking.delete({ where: { id: targetId }, select: { id: true } });
           });
         }
       } catch (err) {
@@ -4568,7 +4882,8 @@ var db = {
               remainingAmount: updatedBooking.remainingAmount,
               version: updatedBooking.version,
               updatedAt: /* @__PURE__ */ new Date()
-            }
+            },
+            select: { id: true }
           });
           if (updates.items && Array.isArray(updates.items)) {
             await client.bookingItem.deleteMany({ where: { bookingId: booking.id } });
@@ -4648,7 +4963,8 @@ var db = {
               statusNotes: updatedBooking.statusNotes,
               version: newVersion,
               updatedAt: /* @__PURE__ */ new Date()
-            }
+            },
+            select: { id: true }
           });
         }
       } catch (err) {
@@ -4894,6 +5210,7 @@ function buildBookingWhatsAppMessage(booking) {
     return `\u2022 \u0643\u0648\u062F: ${it.mealCode} | \u0627\u0644\u0639\u062F\u062F: ${it.quantity} \u0648\u062C\u0628\u0629 | ${drinkLabel} | \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A: ${it.totalDistributorPrice} \u062C`;
   }).join("\n");
   const rawText = `*\u0637\u0644\u0628 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F - C\xC9L\xC8BRE CATERING*
+\u26A0\uFE0F *\u062A\u0646\u0628\u064A\u0647 \u0647\u0627\u0645: \u0644\u0627 \u0625\u0631\u062C\u0627\u0639 \u0644\u0644\u0637\u0644\u0628\u0627\u062A \u0628\u0639\u062F \u0627\u0644\u0625\u0633\u062A\u0644\u0627\u0645*
 -----------------------------------------
 *\u0631\u0642\u0645 \u0627\u0644\u062D\u062C\u0632 \u0627\u0644\u0645\u0639\u062A\u0645\u062F:* ${booking.bookingCode}
 *\u0631\u0645\u0632 \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0633\u0631\u064A:* ${booking.securityCode}
@@ -4945,7 +5262,8 @@ async function notifyBookingViaMeta(booking) {
           phone_number: booking.customerWhatsapp || booking.customerPhone
         },
         message: {
-          text: `\u062A\u0645 \u0627\u0633\u062A\u0644\u0627\u0645 \u062D\u062C\u0632\u0643 \u0644\u062F\u0649 \u0633\u064A\u0644\u064A\u0628\u0631\u064A \u0643\u0627\u062A\u0631\u064A\u0646\u062C \u0628\u0631\u0642\u0645: ${booking.bookingCode}. \u0631\u0645\u0632 \u0627\u0644\u062A\u062D\u0642\u0642 \u0644\u0644\u0645\u062A\u0627\u0628\u0639\u0629: ${booking.securityCode}. \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A: ${booking.totalDistributorPrice} \u062C. \u0644\u0644\u062A\u0648\u0627\u0635\u0644: 01284484868.`
+          text: `\u26A0\uFE0F \u062A\u0646\u0628\u064A\u0647 \u0647\u0627\u0645: \u0644\u0627 \u0625\u0631\u062C\u0627\u0639 \u0644\u0644\u0637\u0644\u0628\u0627\u062A \u0628\u0639\u062F \u0627\u0644\u0625\u0633\u062A\u0644\u0627\u0645.
+\u062A\u0645 \u0627\u0633\u062A\u0644\u0627\u0645 \u062D\u062C\u0632\u0643 \u0644\u062F\u0649 \u0633\u064A\u0644\u064A\u0628\u0631\u064A \u0643\u0627\u062A\u0631\u064A\u0646\u062C \u0628\u0631\u0642\u0645: ${booking.bookingCode}. \u0631\u0645\u0632 \u0627\u0644\u062A\u062D\u0642\u0642 \u0644\u0644\u0645\u062A\u0627\u0628\u0639\u0629: ${booking.securityCode}. \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A: ${booking.totalDistributorPrice} \u062C. \u0644\u0644\u062A\u0648\u0627\u0635\u0644: 01284484868.`
         }
       })
     });
@@ -5003,6 +5321,1437 @@ async function sendAdminRecoveryOtpViaMeta(username, otp) {
     return false;
   }
 }
+
+// src/server/messengerWebhook.ts
+import crypto3 from "crypto";
+import { Router } from "express";
+
+// src/server/isolatedTestStore.ts
+import crypto from "crypto";
+import fs3 from "fs";
+import os from "os";
+import path3 from "path";
+var ISOLATED_TEST_DB_PATH = path3.join(os.tmpdir(), "celebre-isolated-webhook-test-db.json");
+var FORBIDDEN_REAL_CUSTOMER_PATTERNS = [
+  /محمود/i,
+  /mahmoud/i,
+  /أحمد\s*عصام/i,
+  /احمد\s*عصام/i,
+  /عصام\s*الدين/i,
+  /01158855911/,
+  /20115885911/
+];
+var REAL_EGYPTIAN_PHONE_PATTERN = /(?:\+?20|0)1[0125]\d{8}/;
+function containsForbiddenRealCustomerData(rawText) {
+  if (!rawText) return false;
+  for (const pattern of FORBIDDEN_REAL_CUSTOMER_PATTERNS) {
+    if (pattern.test(rawText)) return true;
+  }
+  if (REAL_EGYPTIAN_PHONE_PATTERN.test(rawText.replace(/[\s-]/g, ""))) {
+    return true;
+  }
+  return false;
+}
+function isAllowedSyntheticTestUser(userId) {
+  return /^test_user_[a-zA-Z0-9_-]{1,32}$/.test((userId || "").trim());
+}
+function readIsolatedStore() {
+  try {
+    if (!fs3.existsSync(ISOLATED_TEST_DB_PATH)) {
+      return { test_webhook_bookings: [] };
+    }
+    const raw = fs3.readFileSync(ISOLATED_TEST_DB_PATH, "utf8");
+    const parsed = JSON.parse(raw);
+    return {
+      test_webhook_bookings: Array.isArray(parsed?.test_webhook_bookings) ? parsed.test_webhook_bookings : []
+    };
+  } catch {
+    return { test_webhook_bookings: [] };
+  }
+}
+function writeIsolatedStore(data) {
+  fs3.writeFileSync(ISOLATED_TEST_DB_PATH, JSON.stringify(data, null, 2), "utf8");
+}
+function insertIsolatedTestBooking(input) {
+  const cleanUserId = (input.testUserId || "").trim();
+  if (!isAllowedSyntheticTestUser(cleanUserId)) {
+    throw new Error("INVALID_TEST_USER_ID: Allowed only synthetic test_user_* identifiers");
+  }
+  if (containsForbiddenRealCustomerData(cleanUserId) || input.rawGuardPayload && containsForbiddenRealCustomerData(input.rawGuardPayload)) {
+    throw new Error("REAL_CUSTOMER_DATA_FORBIDDEN: Real customer names or phone numbers are blocked in test mode");
+  }
+  if (!Array.isArray(input.items) || input.items.length === 0) {
+    throw new Error("EMPTY_TEST_ITEMS: At least one meal item is required");
+  }
+  const calculatedItems = input.items.map((reqItem) => {
+    const cleanCode = (reqItem.mealCode || "").trim();
+    const meal = INITIAL_MEALS.find(
+      (m) => m.code.toLowerCase() === cleanCode.toLowerCase() && m.isActive
+    );
+    if (!meal) {
+      throw new Error(`UNKNOWN_MEAL_CODE: ${cleanCode}`);
+    }
+    const quantity = Math.floor(Number(reqItem.quantity) || 0);
+    if (quantity <= 0 || quantity > 1e3) {
+      throw new Error(`INVALID_TEST_QUANTITY: ${reqItem.quantity}`);
+    }
+    const unitPrice = meal.distributorPrice;
+    const lineTotal = unitPrice * quantity;
+    return {
+      meal_code: meal.code,
+      meal_name: meal.name,
+      quantity,
+      unit_price: unitPrice,
+      line_total: lineTotal
+    };
+  });
+  const totalMeals = calculatedItems.reduce((sum, it) => sum + it.quantity, 0);
+  const totalAmountEgp = calculatedItems.reduce((sum, it) => sum + it.line_total, 0);
+  const randomSuffix = crypto.randomBytes(3).toString("hex").toUpperCase();
+  const bookingId = `TEST-BK-${Date.now()}-${randomSuffix}`;
+  const record = {
+    booking_id: bookingId,
+    table: "test_webhook_bookings",
+    environment: "ISOLATED_TEST_SANDBOX",
+    test_user_id: cleanUserId,
+    items: calculatedItems,
+    total_meals: totalMeals,
+    total_amount_egp: totalAmountEgp,
+    currency: "EGP",
+    source: "messenger_webhook_test",
+    inserted_at: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  const store = readIsolatedStore();
+  store.test_webhook_bookings.unshift(record);
+  writeIsolatedStore(store);
+  return record;
+}
+function getIsolatedTestBookingById(bookingId) {
+  const store = readIsolatedStore();
+  return store.test_webhook_bookings.find((b) => b.booking_id === bookingId) || null;
+}
+
+// src/server/messengerClient.ts
+var testDispatcher = null;
+function getPageAccessToken() {
+  return (process.env.META_PAGE_ACCESS_TOKEN || "").trim();
+}
+async function sendMessengerMessage(msg) {
+  if (testDispatcher) {
+    return await testDispatcher(msg);
+  }
+  const pageAccessToken = getPageAccessToken();
+  if (!pageAccessToken || pageAccessToken.includes("YOUR_") || pageAccessToken.includes("MY_")) {
+    return { sent: false, skipped: true };
+  }
+  const payload = {
+    messaging_type: "RESPONSE",
+    recipient: { id: msg.psid },
+    message: {
+      text: msg.text.slice(0, 1950),
+      ...Array.isArray(msg.quickReplies) && msg.quickReplies.length > 0 ? {
+        quick_replies: msg.quickReplies.slice(0, 13).map((qr) => ({
+          content_type: "text",
+          title: qr.title.slice(0, 20),
+          payload: qr.payload
+        }))
+      } : {}
+    }
+  };
+  try {
+    const response = await fetch("https://graph.facebook.com/v21.0/me/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${pageAccessToken}`
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!response.ok) {
+      console.warn(`[Messenger Client] Graph API send failed with HTTP ${response.status}`);
+      return { sent: false, errorStatus: response.status };
+    }
+    const data = await response.json();
+    return { sent: true, messageId: data?.message_id };
+  } catch (err) {
+    console.warn("[Messenger Client] Network error dispatching Messenger reply:", err?.message || err);
+    return { sent: false };
+  }
+}
+
+// src/server/messengerSessionStore.ts
+import crypto2 from "crypto";
+import fs4 from "fs";
+import os2 from "os";
+import path4 from "path";
+function getSessionStoreFilePath() {
+  const baseDir = process.env.CELEBRE_TEST_DB_DIR ? path4.resolve(process.env.CELEBRE_TEST_DB_DIR) : os2.tmpdir();
+  return path4.join(baseDir, "celebre-messenger-sessions.json");
+}
+var activeLocks = /* @__PURE__ */ new Set();
+function readStore() {
+  const filePath = getSessionStoreFilePath();
+  try {
+    if (!fs4.existsSync(filePath)) {
+      return { sessions: {}, processedEvents: {} };
+    }
+    const raw = fs4.readFileSync(filePath, "utf8");
+    const parsed = JSON.parse(raw);
+    return {
+      sessions: parsed?.sessions && typeof parsed.sessions === "object" ? parsed.sessions : {},
+      processedEvents: parsed?.processedEvents && typeof parsed.processedEvents === "object" ? parsed.processedEvents : {}
+    };
+  } catch {
+    return { sessions: {}, processedEvents: {} };
+  }
+}
+function writeStore(store) {
+  const filePath = getSessionStoreFilePath();
+  const dir = path4.dirname(filePath);
+  if (!fs4.existsSync(dir)) {
+    fs4.mkdirSync(dir, { recursive: true });
+  }
+  const keys = Object.keys(store.processedEvents);
+  if (keys.length > 2e3) {
+    const sorted = keys.sort(
+      (a, b) => (store.processedEvents[a]?.processedAt || "").localeCompare(
+        store.processedEvents[b]?.processedAt || ""
+      )
+    );
+    for (const oldKey of sorted.slice(0, keys.length - 2e3)) {
+      delete store.processedEvents[oldKey];
+    }
+  }
+  fs4.writeFileSync(filePath, JSON.stringify(store, null, 2), "utf8");
+}
+function createEmptySession(psid) {
+  return {
+    psid,
+    draftId: `draft-${Date.now()}-${crypto2.randomBytes(3).toString("hex")}`,
+    step: "IDLE",
+    items: [],
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+var messengerSessionStore = {
+  getSession(psid) {
+    const store = readStore();
+    return store.sessions[psid] || createEmptySession(psid);
+  },
+  saveSession(session) {
+    const store = readStore();
+    const updated = {
+      ...session,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    store.sessions[session.psid] = updated;
+    writeStore(store);
+    return updated;
+  },
+  resetSession(psid) {
+    const fresh = createEmptySession(psid);
+    return this.saveSession(fresh);
+  },
+  getProcessedEvent(eventKey) {
+    if (!eventKey) return null;
+    const store = readStore();
+    return store.processedEvents[eventKey] || null;
+  },
+  markEventProcessed(record) {
+    if (!record.eventKey) return;
+    const store = readStore();
+    store.processedEvents[record.eventKey] = record;
+    writeStore(store);
+  },
+  acquireLock(lockKey) {
+    if (!lockKey || activeLocks.has(lockKey)) return false;
+    activeLocks.add(lockKey);
+    return true;
+  },
+  releaseLock(lockKey) {
+    activeLocks.delete(lockKey);
+  },
+  clearAllForTests() {
+    activeLocks.clear();
+    const filePath = getSessionStoreFilePath();
+    if (fs4.existsSync(filePath)) {
+      fs4.unlinkSync(filePath);
+    }
+  }
+};
+
+// src/server/messengerBookingFlow.ts
+var MINIMUM_ORDER_MEALS = 50;
+function calculateMessengerCartPricing(cartItems, mealsPool) {
+  const pricedItems = [];
+  let totalMealsCount = 0;
+  let totalDistributorPrice = 0;
+  for (const item of cartItems) {
+    const meal = mealsPool.find(
+      (m) => m.code.toLowerCase() === item.mealCode.toLowerCase() && m.isActive
+    );
+    if (!meal) {
+      throw new Error(`\u0627\u0644\u0648\u062C\u0628\u0629 ${item.mealCode} \u063A\u064A\u0631 \u0645\u062A\u0648\u0641\u0631\u0629 \u062D\u0627\u0644\u064A\u0627\u064B \u0641\u064A \u0627\u0644\u0645\u0646\u064A\u0648 \u0627\u0644\u0631\u0633\u0645\u064A`);
+    }
+    const quantity = Math.max(1, Math.floor(Number(item.quantity) || 0));
+    const sweetOpt = item.orientalSweetOption === "add_with_juice" || item.orientalSweetOption === "replace_juice" ? item.orientalSweetOption : "none";
+    const effectiveDrink = sweetOpt === "replace_juice" ? "standard" : item.drinkOption === "no_juice" || item.drinkOption === "pepsi" ? item.drinkOption : "standard";
+    let sweetDelta = 0;
+    let sweetLabel = void 0;
+    if (sweetOpt === "add_with_juice") {
+      sweetDelta = CELEBRE_CONFIG.orientalSweetAdjustments.addWithJuiceCustomer;
+      sweetLabel = ORIENTAL_SWEET_CONFIG.add_with_juice.customerLabel;
+    } else if (sweetOpt === "replace_juice") {
+      sweetDelta = CELEBRE_CONFIG.orientalSweetAdjustments.replaceJuiceCustomer;
+      sweetLabel = ORIENTAL_SWEET_CONFIG.replace_juice.customerLabel;
+    }
+    let drinkDelta = 0;
+    let drinkLabel = "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629";
+    if (sweetOpt === "replace_juice") {
+      drinkLabel = "\u0627\u0644\u0639\u0635\u064A\u0631 \u0645\u0633\u062A\u0628\u062F\u0644 \u0628\u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A (+15 \u062C)";
+    } else if (meal.hasJuice) {
+      if (effectiveDrink === "no_juice") {
+        drinkDelta = -CELEBRE_CONFIG.drinkAdjustments.noJuiceDiscount;
+        drinkLabel = "\u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631 (-5 \u062C)";
+      } else if (effectiveDrink === "pepsi") {
+        drinkDelta = CELEBRE_CONFIG.drinkAdjustments.pepsiExtra;
+        drinkLabel = "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0628\u0628\u064A\u0628\u0633\u064A (+10 \u062C)";
+      }
+    }
+    const unitDistributorPrice = Math.max(0, meal.distributorPrice + drinkDelta + sweetDelta);
+    const lineTotalDistributorPrice = unitDistributorPrice * quantity;
+    totalMealsCount += quantity;
+    totalDistributorPrice += lineTotalDistributorPrice;
+    pricedItems.push({
+      mealCode: meal.code,
+      mealName: meal.name,
+      quantity,
+      drinkOption: effectiveDrink,
+      orientalSweetOption: sweetOpt,
+      unitDistributorPrice,
+      lineTotalDistributorPrice,
+      drinkLabel,
+      orientalSweetLabel: sweetLabel
+    });
+  }
+  return {
+    items: pricedItems,
+    totalMealsCount,
+    totalDistributorPrice,
+    meetsMinimumOrder: totalMealsCount >= MINIMUM_ORDER_MEALS,
+    missingMealsCount: Math.max(0, MINIMUM_ORDER_MEALS - totalMealsCount)
+  };
+}
+function normalizeArabicDigits(input) {
+  const map = {
+    "\u0660": "0",
+    "\u0661": "1",
+    "\u0662": "2",
+    "\u0663": "3",
+    "\u0664": "4",
+    "\u0665": "5",
+    "\u0666": "6",
+    "\u0667": "7",
+    "\u0668": "8",
+    "\u0669": "9"
+  };
+  return input.replace(/[٠-٩]/g, (ch) => map[ch] || ch);
+}
+function parseExplicitDate(raw) {
+  const cleaned = normalizeArabicDigits(raw).trim();
+  const iso = cleaned.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (iso) {
+    const year = Number(iso[1]);
+    const month = Number(iso[2]);
+    const day = Number(iso[3]);
+    if (isValidCalendarDate(year, month, day)) {
+      return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    }
+    return null;
+  }
+  const dmy = cleaned.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (dmy) {
+    const day = Number(dmy[1]);
+    const month = Number(dmy[2]);
+    const year = Number(dmy[3]);
+    if (isValidCalendarDate(year, month, day)) {
+      return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    }
+  }
+  return null;
+}
+function isValidCalendarDate(year, month, day) {
+  if (year < 2026 || year > 2035 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return false;
+  }
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return dt.getUTCFullYear() === year && dt.getUTCMonth() === month - 1 && dt.getUTCDate() === day;
+}
+function parseExplicitTime(raw) {
+  const cleaned = normalizeArabicDigits(raw).trim().toLowerCase();
+  const hhmm = cleaned.match(/^(\d{1,2}):(\d{2})(?:\s*(am|pm|ص|م|صباحا|صباحاً|مساء|مساءً|ظهرا|ظهراً|عصرا|عصراً))?$/i);
+  if (hhmm) {
+    let hours = Number(hhmm[1]);
+    const minutes = Number(hhmm[2]);
+    const period = (hhmm[3] || "").toLowerCase();
+    if (minutes < 0 || minutes > 59) return null;
+    if (["pm", "\u0645", "\u0645\u0633\u0627\u0621", "\u0645\u0633\u0627\u0621\u064B", "\u0638\u0647\u0631\u0627", "\u0638\u0647\u0631\u0627\u064B", "\u0639\u0635\u0631\u0627", "\u0639\u0635\u0631\u0627\u064B"].includes(period)) {
+      if (hours >= 1 && hours <= 11) hours += 12;
+    } else if (["am", "\u0635", "\u0635\u0628\u0627\u062D\u0627", "\u0635\u0628\u0627\u062D\u0627\u064B"].includes(period)) {
+      if (hours === 12) hours = 0;
+    }
+    if (hours < 0 || hours > 23) return null;
+    return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+  }
+  const hourOnly = cleaned.match(/^(\d{1,2})\s*(am|pm|ص|م|صباحا|صباحاً|مساء|مساءً|ظهرا|ظهراً|عصرا|عصراً)$/i);
+  if (hourOnly) {
+    let hours = Number(hourOnly[1]);
+    const period = hourOnly[2].toLowerCase();
+    if (["pm", "\u0645", "\u0645\u0633\u0627\u0621", "\u0645\u0633\u0627\u0621\u064B", "\u0638\u0647\u0631\u0627", "\u0638\u0647\u0631\u0627\u064B", "\u0639\u0635\u0631\u0627", "\u0639\u0635\u0631\u0627\u064B"].includes(period)) {
+      if (hours >= 1 && hours <= 11) hours += 12;
+    } else if (["am", "\u0635", "\u0635\u0628\u0627\u062D\u0627", "\u0635\u0628\u0627\u062D\u0627\u064B"].includes(period)) {
+      if (hours === 12) hours = 0;
+    }
+    if (hours < 0 || hours > 23) return null;
+    return `${String(hours).padStart(2, "0")}:00`;
+  }
+  return null;
+}
+function parseEgyptianPhone(raw) {
+  const digits = normalizeArabicDigits(raw).replace(/\D/g, "");
+  const withoutCountry = digits.startsWith("20") && digits.length === 12 ? digits.slice(2) : digits;
+  if (/^01[0125]\d{8}$/.test(withoutCountry)) {
+    return withoutCountry;
+  }
+  return null;
+}
+function parseMealSelectionText(text, meals) {
+  const normalized = normalizeArabicDigits(text).trim();
+  const codeMatch = normalized.match(/Sale[-\s]?(\d{1,2})/i);
+  let targetMeal;
+  if (codeMatch) {
+    const padded = String(Number(codeMatch[1])).padStart(2, "0");
+    const code = `Sale-${padded}`;
+    targetMeal = meals.find((m) => m.code.toLowerCase() === code.toLowerCase() && m.isActive);
+  } else if (/^\d{1,2}$/.test(normalized)) {
+    const num = Number(normalized);
+    if (num >= 1 && num <= 18) {
+      const code = `Sale-${String(num).padStart(2, "0")}`;
+      targetMeal = meals.find((m) => m.code.toLowerCase() === code.toLowerCase() && m.isActive);
+    }
+  }
+  if (!targetMeal) return null;
+  const rest = normalized.replace(/Sale[-\s]?\d{1,2}/i, "").trim();
+  const qtyMatch = rest.match(/(\d+)/);
+  const quantity = qtyMatch ? Number(qtyMatch[1]) : void 0;
+  let drinkOption;
+  if (/بيبسي|pepsi/i.test(normalized)) drinkOption = "pepsi";
+  else if (/بدون\s*عصير|no[_\s]?juice/i.test(normalized)) drinkOption = "no_juice";
+  else if (/عصير|standard/i.test(normalized)) drinkOption = "standard";
+  let orientalSweetOption;
+  if (/استبدال.*شرقي|replace[_\s]?juice/i.test(normalized)) orientalSweetOption = "replace_juice";
+  else if (/اضافة.*شرقي|إضافة.*شرقي|شرقي|add[_\s]?with[_\s]?juice/i.test(normalized)) {
+    orientalSweetOption = "add_with_juice";
+  }
+  return {
+    mealCode: targetMeal.code,
+    quantity: quantity && quantity > 0 ? quantity : void 0,
+    drinkOption,
+    orientalSweetOption
+  };
+}
+function formatCategoryMenuMessage(meals, category) {
+  const filtered = meals.filter((m) => m.isActive && m.category === category).sort((a, b) => a.code.localeCompare(b.code, void 0, { numeric: true }));
+  const title = category === "mix_box" ? "\u{1F371} *\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633 (Sale-01 \u0625\u0644\u0649 Sale-12)*" : "\u{1F96A} *\u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633 (Sale-13 \u0625\u0644\u0649 Sale-18)*";
+  const lines = filtered.map(
+    (m) => `\u2022 *${m.code}* \u2014 ${m.name}
+  \u0627\u0644\u0633\u0639\u0631: *${m.distributorPrice} \u062C*`
+  );
+  return `${title}
+
+${lines.join("\n")}
+
+\u{1F4CC} *\u062A\u0646\u0628\u064A\u0647 \u0627\u0644\u0645\u0634\u0631\u0648\u0628\u0627\u062A \u0648\u0627\u0644\u0634\u0631\u0642\u064A:*
+\u2022 \u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631: \u064A\u062E\u0635\u0645 ${CELEBRE_CONFIG.drinkAdjustments.noJuiceDiscount} \u062C
+\u2022 \u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0628\u064A\u0628\u0633\u064A: \u064A\u0636\u0627\u0641 ${CELEBRE_CONFIG.drinkAdjustments.pepsiExtra} \u062C
+\u2022 \u0625\u0636\u0627\u0641\u0629 \u062D\u0644\u0648\u0649 \u0634\u0631\u0642\u064A: +${CELEBRE_CONFIG.orientalSweetAdjustments.addWithJuiceCustomer} \u062C | \u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0634\u0631\u0642\u064A: +${CELEBRE_CONFIG.orientalSweetAdjustments.replaceJuiceCustomer} \u062C
+
+\u0627\u0643\u062A\u0628 \u0643\u0648\u062F \u0627\u0644\u0648\u062C\u0628\u0629 (\u0645\u062B\u0627\u0644: Sale-11 \u0623\u0648 Sale-11 \xD7 50) \u0644\u0644\u0627\u062E\u062A\u064A\u0627\u0631:`;
+}
+function formatCartText(summary) {
+  const lines = summary.items.map((it, idx) => {
+    const modText = it.orientalSweetLabel ? it.orientalSweetLabel : it.drinkLabel;
+    return `${idx + 1}) ${it.mealCode} (${it.quantity} \u0648\u062C\u0628\u0629) \u2014 ${modText}
+   \u0633\u0639\u0631 \u0627\u0644\u0648\u062D\u062F\u0629: ${it.unitDistributorPrice} \u062C | \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A: *${it.lineTotalDistributorPrice} \u062C*`;
+  });
+  const minNote = summary.meetsMinimumOrder ? `\u2705 \u0627\u0644\u0637\u0644\u0628 \u0645\u0633\u062A\u0648\u0641\u064A \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 (${summary.totalMealsCount} \u0648\u062C\u0628\u0629).` : `\u26A0\uFE0F \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u0637\u0644\u0628 ${MINIMUM_ORDER_MEALS} \u0648\u062C\u0628\u0629. \u0627\u0644\u0645\u062A\u0627\u062D \u062D\u0627\u0644\u064A\u064B\u0627 ${summary.totalMealsCount} \u0648\u062C\u0628\u0629 (\u0645\u062A\u0628\u0642\u064A ${summary.missingMealsCount} \u0648\u062C\u0628\u0629).`;
+  return `\u{1F6D2} *\u062A\u0641\u0627\u0635\u064A\u0644 \u0637\u0644\u0628\u0643 \u0627\u0644\u062D\u0627\u0644\u064A:*
+${lines.join("\n")}
+-----------------------
+\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0648\u062C\u0628\u0627\u062A: *${summary.totalMealsCount} \u0648\u062C\u0628\u0629*
+\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u062A\u0642\u062F\u064A\u0631\u064A: *${summary.totalDistributorPrice} \u062C\u0646\u064A\u0647 \u0645\u0635\u0631\u064A*
+${minNote}`;
+}
+function formatFinalSummaryMessage(session, summary) {
+  const lines = summary.items.map((it, idx) => {
+    const modText = it.orientalSweetLabel ? it.orientalSweetLabel : it.drinkLabel;
+    return `${idx + 1}. ${it.mealCode} \u2014 ${it.mealName}
+   \u0627\u0644\u0643\u0645\u064A\u0629: ${it.quantity} | ${modText} | \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A: ${it.lineTotalDistributorPrice} \u062C`;
+  });
+  return `\u{1F4CB} *\u0645\u0644\u062E\u0635 \u0627\u0644\u062D\u062C\u0632 \u0627\u0644\u0646\u0647\u0627\u0626\u064A \u2014 C\xC9L\xC8BRE CATERING*
+\u26A0\uFE0F \u062A\u0646\u0628\u064A\u0647 \u0647\u0627\u0645: \u0644\u0627 \u0625\u0631\u062C\u0627\u0639 \u0644\u0644\u0637\u0644\u0628\u0627\u062A \u0628\u0639\u062F \u0627\u0644\u0627\u0633\u062A\u0644\u0627\u0645.
+-------------------------------------
+\u{1F464} *\u0627\u0644\u0627\u0633\u0645:* ${session.customerName}
+\u{1F4F1} *\u0627\u0644\u0645\u0648\u0628\u0627\u064A\u0644:* ${session.customerPhone}
+\u{1F389} *\u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629:* ${session.eventName}
+\u{1F4C5} *\u0627\u0644\u062A\u0627\u0631\u064A\u062E:* ${session.eventDate}
+\u23F0 *\u0645\u0648\u0639\u062F \u0627\u0644\u062A\u0633\u0644\u064A\u0645:* ${session.deliveryTime}
+\u{1F4CD} *\u0627\u0644\u0639\u0646\u0648\u0627\u0646:* ${session.deliveryGovernorate} - ${session.deliveryAddress}
+\u{1F4DD} *\u0645\u0644\u0627\u062D\u0638\u0627\u062A:* ${session.notes || "\u0644\u0627 \u064A\u0648\u062C\u062F"}
+-------------------------------------
+\u{1F37D}\uFE0F *\u0627\u0644\u0648\u062C\u0628\u0627\u062A \u0627\u0644\u0645\u062E\u062A\u0627\u0631\u0629:*
+${lines.join("\n")}
+-------------------------------------
+\u{1F4E6} *\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0628\u0648\u0643\u0633\u0627\u062A:* ${summary.totalMealsCount} \u0648\u062C\u0628\u0629
+\u{1F4B0} *\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0646\u0647\u0627\u0626\u064A:* ${summary.totalDistributorPrice} \u062C\u0646\u064A\u0647 \u0645\u0635\u0631\u064A
+
+\u0647\u0644 \u062A\u0648\u0627\u0641\u0642 \u0639\u0644\u0649 \u062A\u0623\u0643\u064A\u062F \u0648\u062A\u0633\u062C\u064A\u0644 \u0647\u0630\u0627 \u0627\u0644\u062D\u062C\u0632\u061F
+\u0623\u0631\u0633\u0644 *\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062D\u062C\u0632* \u0644\u0644\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0646\u0647\u0627\u0626\u064A \u0623\u0648 *\u062A\u0639\u062F\u064A\u0644* \u0644\u0644\u0631\u062C\u0648\u0639.`;
+}
+function hasRequiredDeliveryDetails(session) {
+  return Boolean(
+    session.customerName && session.customerPhone && session.eventName && session.eventDate && session.deliveryTime && session.deliveryGovernorate && session.deliveryAddress
+  );
+}
+function promptNextMissingDetail(session) {
+  if (!session.customerName) {
+    return {
+      step: "COLLECT_NAME",
+      text: "\u0645\u0646 \u0641\u0636\u0644\u0643 \u0623\u0631\u0633\u0644 *\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0643\u0627\u0645\u0644* \u0644\u0635\u0627\u062D\u0628 \u0627\u0644\u062D\u062C\u0632:"
+    };
+  }
+  if (!session.customerPhone) {
+    return {
+      step: "COLLECT_PHONE",
+      text: "\u0645\u0646 \u0641\u0636\u0644\u0643 \u0623\u0631\u0633\u0644 *\u0631\u0642\u0645 \u0627\u0644\u0645\u0648\u0628\u0627\u064A\u0644 \u0627\u0644\u0645\u0635\u0631\u064A* (11 \u0631\u0642\u0645 \u064A\u0628\u062F\u0623 \u0628\u0640 01):"
+    };
+  }
+  if (!session.eventName) {
+    return {
+      step: "COLLECT_EVENT_NAME",
+      text: "\u0645\u0627 \u0647\u0648 *\u0646\u0648\u0639 \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629*\u061F (\u0645\u062B\u0627\u0644: \u062D\u0641\u0644 \u0632\u0641\u0627\u0641\u060C \u0645\u0624\u062A\u0645\u0631\u060C \u0639\u064A\u062F \u0645\u064A\u0644\u0627\u062F\u060C \u0639\u0632\u0648\u0645\u0629)"
+    };
+  }
+  if (!session.eventDate) {
+    return {
+      step: "COLLECT_EVENT_DATE",
+      text: "\u0645\u0646 \u0641\u0636\u0644\u0643 \u062D\u062F\u062F *\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629* \u0628\u0648\u0636\u0648\u062D \u0628\u0635\u064A\u063A\u0629 YYYY-MM-DD \u0623\u0648 DD/MM/YYYY (\u0645\u062B\u0627\u0644: 2026-12-25):"
+    };
+  }
+  if (!session.deliveryTime) {
+    return {
+      step: "COLLECT_DELIVERY_TIME",
+      text: "\u0645\u0646 \u0641\u0636\u0644\u0643 \u062D\u062F\u062F *\u0633\u0627\u0639\u0629 \u0627\u0644\u062A\u0633\u0644\u064A\u0645* \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629 \u0628\u0648\u0636\u0648\u062D (\u0645\u062B\u0627\u0644: 14:00 \u0623\u0648 2 \u0638\u0647\u0631\u0627\u064B):"
+    };
+  }
+  if (!session.deliveryGovernorate) {
+    return {
+      step: "COLLECT_GOVERNORATE",
+      text: "\u0641\u064A \u0623\u064A *\u0645\u062D\u0627\u0641\u0638\u0629* \u0633\u064A\u062A\u0645 \u0627\u0644\u062A\u0633\u0644\u064A\u0645\u061F",
+      quickReplies: [
+        { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0647\u0631\u0629", payload: "GOV:\u0627\u0644\u0642\u0627\u0647\u0631\u0629" },
+        { content_type: "text", title: "\u0627\u0644\u062C\u064A\u0632\u0629", payload: "GOV:\u0627\u0644\u062C\u064A\u0632\u0629" },
+        { content_type: "text", title: "\u0627\u0644\u0642\u0644\u064A\u0648\u0628\u064A\u0629", payload: "GOV:\u0627\u0644\u0642\u0644\u064A\u0648\u0628\u064A\u0629" },
+        { content_type: "text", title: "\u0627\u0644\u0625\u0633\u0643\u0646\u062F\u0631\u064A\u0629", payload: "GOV:\u0627\u0644\u0625\u0633\u0643\u0646\u062F\u0631\u064A\u0629" }
+      ]
+    };
+  }
+  if (!session.deliveryAddress) {
+    return {
+      step: "COLLECT_ADDRESS",
+      text: "\u0645\u0646 \u0641\u0636\u0644\u0643 \u0627\u0643\u062A\u0628 *\u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u062A\u0633\u0644\u064A\u0645 \u0627\u0644\u062A\u0641\u0635\u064A\u0644\u064A*:"
+    };
+  }
+  return {
+    step: "COLLECT_NOTES",
+    text: "\u0647\u0644 \u062A\u0648\u062C\u062F \u0623\u064A *\u0645\u0644\u0627\u062D\u0638\u0627\u062A \u0625\u0636\u0627\u0641\u064A\u0629* \u0644\u0644\u062D\u062C\u0632\u061F (\u0623\u0648 \u0627\u062E\u062A\u0631 \u062A\u062E\u0637\u064A)",
+    quickReplies: [{ content_type: "text", title: "\u0644\u0627 \u064A\u0648\u062C\u062F / \u062A\u062E\u0637\u064A", payload: "SKIP_NOTES" }]
+  };
+}
+async function processMessengerEvent(event, deps) {
+  const psid = (event.psid || "").trim();
+  const eventKey = (event.eventKey || "").trim();
+  const createBookingFn = deps?.createBooking || ((input) => db.createBooking(input));
+  const getMealsFn = deps?.getMeals || ((includeInactive) => db.getMeals(includeInactive));
+  const findByIdempotencyFn = deps?.findBookingByIdempotencyKey || ((key) => db.findBookingByIdempotencyKey(key));
+  if (!psid) {
+    return {
+      handled: false,
+      psid: "",
+      step: "IDLE",
+      action: "IGNORED",
+      replySent: null
+    };
+  }
+  const alreadyProcessed = eventKey ? messengerSessionStore.getProcessedEvent(eventKey) : null;
+  if (alreadyProcessed) {
+    const existingSession = messengerSessionStore.getSession(psid);
+    if (alreadyProcessed.bookingCode) {
+      const msg = {
+        psid,
+        text: `\u2705 \u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u062D\u062C\u0632\u0643 \u0645\u0633\u0628\u0642\u064B\u0627 \u0628\u0631\u0642\u0645 *${alreadyProcessed.bookingCode}* (\u0625\u062C\u0645\u0627\u0644\u064A ${alreadyProcessed.totalDistributorPrice || 0} \u062C\u0646\u064A\u0647). \u0644\u0644\u0645\u062A\u0627\u0628\u0639\u0629: ${CELEBRE_CONFIG.hotline}`
+      };
+      await sendMessengerMessage(msg);
+      return {
+        handled: true,
+        psid,
+        step: existingSession.step,
+        action: "DUPLICATE_PREVENTED",
+        bookingId: alreadyProcessed.bookingId,
+        bookingCode: alreadyProcessed.bookingCode,
+        source: "Facebook Messenger",
+        totalDistributorPrice: alreadyProcessed.totalDistributorPrice,
+        replySent: msg
+      };
+    }
+    return {
+      handled: true,
+      psid,
+      step: existingSession.step,
+      action: "DUPLICATE_PREVENTED",
+      replySent: null
+    };
+  }
+  const lockKey = eventKey || `psid:${psid}`;
+  if (!messengerSessionStore.acquireLock(lockKey)) {
+    const existingSession = messengerSessionStore.getSession(psid);
+    return {
+      handled: true,
+      psid,
+      step: existingSession.step,
+      action: "DUPLICATE_PREVENTED",
+      replySent: null
+    };
+  }
+  try {
+    let session = messengerSessionStore.getSession(psid);
+    const rawText = (event.text || "").trim();
+    const rawPayload = (event.payload || "").trim();
+    const command = rawPayload || rawText;
+    const lowerCmd = command.toLowerCase();
+    const meals = await getMealsFn(false);
+    const dispatchReply = async (text, quickReplies, markProcessed = true) => {
+      const msg = { psid, text, quickReplies };
+      await sendMessengerMessage(msg);
+      if (markProcessed && eventKey) {
+        messengerSessionStore.markEventProcessed({
+          eventKey,
+          psid,
+          bookingId: session.confirmedBookingId,
+          bookingCode: session.confirmedBookingCode,
+          securityCode: session.confirmedSecurityCode,
+          totalDistributorPrice: session.confirmedTotalDistributorPrice,
+          processedAt: (/* @__PURE__ */ new Date()).toISOString()
+        });
+      }
+      return msg;
+    };
+    if (command === "CANCEL_BOOKING" || /^(إلغاء الحجز|الغاء الحجز|إلغاء|الغاء|بدء من جديد|reset)$/i.test(command)) {
+      session = messengerSessionStore.resetSession(psid);
+      if (eventKey) {
+        messengerSessionStore.markEventProcessed({
+          eventKey,
+          psid,
+          processedAt: (/* @__PURE__ */ new Date()).toISOString()
+        });
+      }
+      const replySent2 = await dispatchReply(
+        "\u062A\u0645 \u0625\u0639\u0627\u062F\u0629 \u062A\u0639\u064A\u064A\u0646 \u0627\u0644\u0637\u0644\u0628 \u0627\u0644\u062D\u0627\u0644\u064A. \u064A\u0645\u0643\u0646\u0643 \u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F \u0641\u064A \u0623\u064A \u0648\u0642\u062A \u0623\u0648 \u062A\u0635\u0641\u062D \u0645\u0646\u064A\u0648 C\xC9L\xC8BRE.",
+        [
+          { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
+          { content_type: "text", title: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633", payload: "CATEGORY:mix_box" },
+          { content_type: "text", title: "\u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633", payload: "CATEGORY:sandwich_box" }
+        ]
+      );
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        action: "CANCELLED",
+        replySent: replySent2
+      };
+    }
+    const isConfirmCommand = command === "CONFIRM_BOOKING" || /^(تأكيد الحجز|تاكيد الحجز|تأكيد|تاكيد|موافق|نعم|نعم أؤكد|أؤكد|اؤكد)$/i.test(command);
+    if (isConfirmCommand) {
+      if (session.step === "CONFIRMED" && session.confirmedBookingCode) {
+        const replySent2 = await dispatchReply(
+          `\u2705 \u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u062D\u062C\u0632\u0643 \u0628\u0627\u0644\u0641\u0639\u0644 \u0628\u0631\u0642\u0645 *${session.confirmedBookingCode}*.
+\u0631\u0645\u0632 \u0627\u0644\u0645\u062A\u0627\u0628\u0639\u0629: *${session.confirmedSecurityCode || ""}*`
+        );
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          action: "DUPLICATE_PREVENTED",
+          bookingId: session.confirmedBookingId,
+          bookingCode: session.confirmedBookingCode,
+          source: "Facebook Messenger",
+          totalDistributorPrice: session.confirmedTotalDistributorPrice,
+          replySent: replySent2
+        };
+      }
+      if (session.step !== "AWAITING_CONFIRMATION") {
+        const replySent2 = await dispatchReply(
+          "\u26A0\uFE0F \u0644\u0627 \u064A\u0645\u0643\u0646 \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062D\u062C\u0632 \u0642\u0628\u0644 \u0627\u062E\u062A\u064A\u0627\u0631 \u0627\u0644\u0648\u062C\u0628\u0627\u062A (\u0628\u062D\u062F \u0623\u062F\u0646\u0649 50 \u0648\u062C\u0628\u0629) \u0648\u0627\u0633\u062A\u0643\u0645\u0627\u0644 \u062C\u0645\u064A\u0639 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062A\u0633\u0644\u064A\u0645 \u0648\u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u0645\u0644\u062E\u0635 \u0627\u0644\u0646\u0647\u0627\u0626\u064A \u0623\u0648\u0644\u0627\u064B."
+        );
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          action: "CONFIRMATION_REJECTED",
+          replySent: replySent2
+        };
+      }
+      const summary = calculateMessengerCartPricing(session.items, meals);
+      if (!summary.meetsMinimumOrder || !hasRequiredDeliveryDetails(session)) {
+        const replySent2 = await dispatchReply(
+          "\u26A0\uFE0F \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062D\u062C\u0632 \u063A\u064A\u0631 \u0645\u0643\u062A\u0645\u0644\u0629 \u0623\u0648 \u0623\u0642\u0644 \u0645\u0646 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 (50 \u0648\u062C\u0628\u0629). \u064A\u0631\u062C\u0649 \u0627\u0633\u062A\u0643\u0645\u0627\u0644 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629 \u0623\u0648\u0644\u0627\u064B."
+        );
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          action: "CONFIRMATION_REJECTED",
+          replySent: replySent2
+        };
+      }
+      const existingInDb = await findByIdempotencyFn(session.draftId);
+      if (existingInDb) {
+        session.step = "CONFIRMED";
+        session.confirmedBookingId = existingInDb.id;
+        session.confirmedBookingCode = existingInDb.bookingCode;
+        session.confirmedSecurityCode = existingInDb.securityCode;
+        session.confirmedTotalDistributorPrice = existingInDb.totalDistributorPrice;
+        messengerSessionStore.saveSession(session);
+        if (eventKey) {
+          messengerSessionStore.markEventProcessed({
+            eventKey,
+            psid,
+            bookingId: existingInDb.id,
+            bookingCode: existingInDb.bookingCode,
+            securityCode: existingInDb.securityCode,
+            totalDistributorPrice: existingInDb.totalDistributorPrice,
+            processedAt: (/* @__PURE__ */ new Date()).toISOString()
+          });
+        }
+        const replySent2 = await dispatchReply(
+          `\u2705 \u062A\u0645 \u062A\u0623\u0643\u064A\u062F \u0648\u062A\u0633\u062C\u064A\u0644 \u062D\u062C\u0632\u0643 \u0628\u0627\u0644\u0641\u0639\u0644 \u0628\u0631\u0642\u0645 *${existingInDb.bookingCode}*.`
+        );
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          action: "DUPLICATE_PREVENTED",
+          bookingId: existingInDb.id,
+          bookingCode: existingInDb.bookingCode,
+          source: existingInDb.source || "Facebook Messenger",
+          totalDistributorPrice: existingInDb.totalDistributorPrice,
+          replySent: replySent2
+        };
+      }
+      try {
+        const createdBooking = await createBookingFn({
+          customerName: session.customerName,
+          customerPhone: session.customerPhone,
+          customerWhatsapp: session.customerPhone,
+          preferredContact: "whatsapp",
+          eventName: session.eventName,
+          eventDate: session.eventDate,
+          deliveryTime: session.deliveryTime,
+          deliveryGovernorate: session.deliveryGovernorate,
+          deliveryAddress: session.deliveryAddress,
+          notes: session.notes || `\u062D\u062C\u0632 \u0639\u0628\u0631 Facebook Messenger (${psid})`,
+          source: "Facebook Messenger",
+          idempotencyKey: session.draftId,
+          strictPersistence: true,
+          items: session.items.map((it) => ({
+            mealCode: it.mealCode,
+            quantity: it.quantity,
+            drinkOption: it.drinkOption,
+            orientalSweetOption: it.orientalSweetOption
+          }))
+        });
+        if (!createdBooking?.id || !createdBooking?.bookingCode) {
+          throw new Error("BOOKING_CREATION_RETURNED_EMPTY");
+        }
+        session.step = "CONFIRMED";
+        session.confirmedBookingId = createdBooking.id;
+        session.confirmedBookingCode = createdBooking.bookingCode;
+        session.confirmedSecurityCode = createdBooking.securityCode;
+        session.confirmedTotalDistributorPrice = createdBooking.totalDistributorPrice;
+        messengerSessionStore.saveSession(session);
+        if (eventKey) {
+          messengerSessionStore.markEventProcessed({
+            eventKey,
+            psid,
+            bookingId: createdBooking.id,
+            bookingCode: createdBooking.bookingCode,
+            securityCode: createdBooking.securityCode,
+            totalDistributorPrice: createdBooking.totalDistributorPrice,
+            processedAt: (/* @__PURE__ */ new Date()).toISOString()
+          });
+        }
+        const trackUrl = `https://www.celebre-eg.com/track?code=${createdBooking.bookingCode}&verify=${createdBooking.securityCode}`;
+        const replySent2 = await dispatchReply(
+          `\u{1F389} *\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u062D\u062C\u0632\u0643 \u0628\u0646\u062C\u0627\u062D \u0644\u062F\u0649 C\xC9L\xC8BRE CATERING!*
+\u{1F4CC} *\u0631\u0642\u0645 \u0627\u0644\u062D\u062C\u0632 \u0627\u0644\u0641\u0639\u0644\u064A:* ${createdBooking.bookingCode}
+\u{1F510} *\u0631\u0645\u0632 \u0627\u0644\u062A\u062D\u0642\u0642:* ${createdBooking.securityCode}
+\u{1F37D}\uFE0F *\u0639\u062F\u062F \u0627\u0644\u0648\u062C\u0628\u0627\u062A:* ${createdBooking.totalMealsCount} \u0648\u062C\u0628\u0629
+\u{1F4B0} *\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A:* ${createdBooking.totalDistributorPrice} \u062C\u0646\u064A\u0647 \u0645\u0635\u0631\u064A
+\u{1F517} *\u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u062D\u062C\u0632:* ${trackUrl}
+\u{1F4DE} *\u0627\u0644\u062E\u0637 \u0627\u0644\u0633\u0627\u062E\u0646:* ${CELEBRE_CONFIG.hotline}
+
+\xAB\u0643\u0644 \u0645\u0646\u0627\u0633\u0628\u0629.. \u0623\u062D\u0644\u0649 \u0645\u0639 \u0633\u064A\u0644\u064A\u0628\u0631\u064A\xBB`
+        );
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          action: "BOOKING_CREATED",
+          bookingId: createdBooking.id,
+          bookingCode: createdBooking.bookingCode,
+          source: createdBooking.source || "Facebook Messenger",
+          totalDistributorPrice: createdBooking.totalDistributorPrice,
+          replySent: replySent2
+        };
+      } catch (err) {
+        console.warn("[Messenger Booking] DB creation failed; refusing fake confirmation:", err?.message || err);
+        const replySent2 = await dispatchReply(
+          `\u26A0\uFE0F \u0639\u0630\u0631\u064B\u0627\u060C \u062A\u0639\u0630\u0631 \u062D\u0641\u0638 \u0627\u0644\u062D\u062C\u0632 \u0641\u064A \u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u062D\u0627\u0644\u064A\u064B\u0627 \u0648\u0644\u0645 \u064A\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0623\u064A \u062D\u062C\u0632.
+\u064A\u0631\u062C\u0649 \u0625\u0639\u0627\u062F\u0629 \u0625\u0631\u0633\u0627\u0644 "\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062D\u062C\u0632" \u0628\u0639\u062F \u0642\u0644\u064A\u0644 \u0623\u0648 \u0627\u0644\u062A\u0648\u0627\u0635\u0644 \u0645\u0639\u0646\u0627 \u0645\u0628\u0627\u0634\u0631\u0629 \u0639\u0644\u0649 ${CELEBRE_CONFIG.hotline}.`,
+          void 0,
+          false
+        );
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          action: "DB_ERROR",
+          replySent: replySent2
+        };
+      }
+    }
+    if (command === "GET_STARTED" || command === "START_BOOKING" || session.step === "IDLE" && /^(مرحبا|اهلا|أهلا|السلام عليكم|هاي|hi|hello|ابدأ|ابدا|بدء|حجز|احجز|بدء حجز جديد)$/i.test(
+      command
+    ) || session.step === "CONFIRMED" && /^(بدء حجز جديد|حجز جديد|START_BOOKING)$/i.test(command)) {
+      if (session.step === "CONFIRMED") {
+        session = messengerSessionStore.resetSession(psid);
+      }
+      session.step = "BROWSING_CATEGORY";
+      messengerSessionStore.saveSession(session);
+      if (eventKey) {
+        messengerSessionStore.markEventProcessed({
+          eventKey,
+          psid,
+          processedAt: (/* @__PURE__ */ new Date()).toISOString()
+        });
+      }
+      const replySent2 = await dispatchReply(
+        `\u0623\u0647\u0644\u0627\u064B \u0628\u0643 \u0641\u064A *C\xC9L\xC8BRE CATERING* \u{1F37D}\uFE0F
+\xAB\u0643\u0644 \u0645\u0646\u0627\u0633\u0628\u0629.. \u0623\u062D\u0644\u0649 \u0645\u0639 \u0633\u064A\u0644\u064A\u0628\u0631\u064A\xBB
+
+\u064A\u0645\u0643\u0646\u0643 \u0625\u062A\u0645\u0627\u0645 \u062D\u062C\u0632 \u0648\u062C\u0628\u0627\u062A \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0627\u062A \u0628\u0627\u0644\u0643\u0627\u0645\u0644 \u0647\u0646\u0627 (\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u0637\u0644\u0628 *50 \u0648\u062C\u0628\u0629*).
+\u0627\u062E\u062A\u0631 \u0627\u0644\u0642\u0633\u0645 \u0627\u0644\u0630\u064A \u062A\u0648\u062F \u0627\u0633\u062A\u0639\u0631\u0627\u0636\u0647:`,
+        [
+          { content_type: "text", title: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633", payload: "CATEGORY:mix_box" },
+          { content_type: "text", title: "\u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633", payload: "CATEGORY:sandwich_box" }
+        ]
+      );
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        action: "GREETING",
+        replySent: replySent2
+      };
+    }
+    if (command === "CATEGORY:mix_box" || command === "MIX_BOX" || /^(ميكس بوكس|ميكس|mix\s*box)$/i.test(command)) {
+      session.selectedCategory = "mix_box";
+      session.step = "SELECTING_MEAL";
+      messengerSessionStore.saveSession(session);
+      const replySent2 = await dispatchReply(formatCategoryMenuMessage(meals, "mix_box"), [
+        { content_type: "text", title: "Sale-01", payload: "SELECT_MEAL:Sale-01" },
+        { content_type: "text", title: "Sale-02", payload: "SELECT_MEAL:Sale-02" },
+        { content_type: "text", title: "Sale-11", payload: "SELECT_MEAL:Sale-11" },
+        { content_type: "text", title: "\u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633", payload: "CATEGORY:sandwich_box" }
+      ]);
+      return { handled: true, psid, step: session.step, action: "MENU_SHOWN", replySent: replySent2 };
+    }
+    if (command === "CATEGORY:sandwich_box" || command === "SANDWICH_BOX" || /^(سندوتش بوكس|سندوتش|sandwich\s*box)$/i.test(command)) {
+      session.selectedCategory = "sandwich_box";
+      session.step = "SELECTING_MEAL";
+      messengerSessionStore.saveSession(session);
+      const replySent2 = await dispatchReply(formatCategoryMenuMessage(meals, "sandwich_box"), [
+        { content_type: "text", title: "Sale-13", payload: "SELECT_MEAL:Sale-13" },
+        { content_type: "text", title: "Sale-16", payload: "SELECT_MEAL:Sale-16" },
+        { content_type: "text", title: "Sale-18", payload: "SELECT_MEAL:Sale-18" },
+        { content_type: "text", title: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633", payload: "CATEGORY:mix_box" }
+      ]);
+      return { handled: true, psid, step: session.step, action: "MENU_SHOWN", replySent: replySent2 };
+    }
+    if (session.step === "AWAITING_CONFIRMATION" && /^(تعديل|رجوع|EDIT)$/i.test(command)) {
+      session.step = "CART_REVIEW";
+      messengerSessionStore.saveSession(session);
+      const summary = calculateMessengerCartPricing(session.items, meals);
+      const replySent2 = await dispatchReply(
+        `${formatCartText(summary)}
+
+\u064A\u0645\u0643\u0646\u0643 \u0625\u0636\u0627\u0641\u0629 \u0648\u062C\u0628\u0629 \u0623\u062E\u0631\u0649 \u0623\u0648 \u0627\u0644\u0636\u063A\u0637 \u0639\u0644\u0649 \u0625\u062A\u0645\u0627\u0645 \u0627\u0644\u0637\u0644\u0628 \u0644\u0625\u062F\u062E\u0627\u0644 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A.`,
+        [
+          { content_type: "text", title: "\u0625\u0636\u0627\u0641\u0629 \u0648\u062C\u0628\u0629 \u0623\u062E\u0631\u0649", payload: "ADD_MORE_MEALS" },
+          { content_type: "text", title: "\u0625\u062A\u0645\u0627\u0645 \u0627\u0644\u0637\u0644\u0628", payload: "PROCEED_CHECKOUT" }
+        ]
+      );
+      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+    }
+    if (command === "ADD_MORE_MEALS" || /^(اضافة وجبة|إضافة وجبة|إضافة وجبة أخرى)$/i.test(command)) {
+      session.step = "BROWSING_CATEGORY";
+      messengerSessionStore.saveSession(session);
+      const replySent2 = await dispatchReply("\u0627\u062E\u062A\u0631 \u0627\u0644\u0642\u0633\u0645 \u0644\u0625\u0636\u0627\u0641\u0629 \u0648\u062C\u0628\u0629 \u0623\u062E\u0631\u0649:", [
+        { content_type: "text", title: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633", payload: "CATEGORY:mix_box" },
+        { content_type: "text", title: "\u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633", payload: "CATEGORY:sandwich_box" }
+      ]);
+      return { handled: true, psid, step: session.step, action: "MENU_SHOWN", replySent: replySent2 };
+    }
+    if (command === "PROCEED_CHECKOUT" || /^(إتمام الطلب|اتمام الطلب|التالي|متابعة|checkout)$/i.test(command)) {
+      if (session.items.length === 0) {
+        const replySent3 = await dispatchReply(
+          "\u0633\u0644\u0629 \u0627\u0644\u0637\u0644\u0628 \u0641\u0627\u0631\u063A\u0629 \u062D\u0627\u0644\u064A\u064B\u0627. \u064A\u0631\u062C\u0649 \u0627\u062E\u062A\u064A\u0627\u0631 \u0648\u062C\u0628\u0629 \u0648\u0627\u062D\u062F\u0629 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 (\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 50 \u0648\u062C\u0628\u0629)."
+        );
+        return { handled: true, psid, step: session.step, action: "MINIMUM_NOT_MET", replySent: replySent3 };
+      }
+      const summary = calculateMessengerCartPricing(session.items, meals);
+      if (!summary.meetsMinimumOrder) {
+        session.step = "CART_REVIEW";
+        messengerSessionStore.saveSession(session);
+        const replySent3 = await dispatchReply(
+          `\u26A0\uFE0F \u0639\u0630\u0631\u064B\u0627\u060C \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u062D\u062C\u0632 \u0647\u0648 *50 \u0648\u062C\u0628\u0629*.
+\u0625\u062C\u0645\u0627\u0644\u064A \u0637\u0644\u0628\u0643 \u0627\u0644\u062D\u0627\u0644\u064A *${summary.totalMealsCount} \u0648\u062C\u0628\u0629*\u060C \u064A\u0631\u062C\u0649 \u0625\u0636\u0627\u0641\u0629 *${summary.missingMealsCount} \u0648\u062C\u0628\u0629* \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0644\u0644\u0645\u062A\u0627\u0628\u0639\u0629.`,
+          [
+            { content_type: "text", title: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633", payload: "CATEGORY:mix_box" },
+            { content_type: "text", title: "\u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633", payload: "CATEGORY:sandwich_box" }
+          ]
+        );
+        return { handled: true, psid, step: session.step, action: "MINIMUM_NOT_MET", replySent: replySent3 };
+      }
+      const nextPrompt = promptNextMissingDetail(session);
+      session.step = nextPrompt.step;
+      messengerSessionStore.saveSession(session);
+      const replySent2 = await dispatchReply(nextPrompt.text, nextPrompt.quickReplies);
+      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+    }
+    const mealPayloadCode = command.startsWith("SELECT_MEAL:") ? command.slice("SELECT_MEAL:".length).trim() : null;
+    if (mealPayloadCode || ["IDLE", "BROWSING_CATEGORY", "SELECTING_MEAL", "CART_REVIEW"].includes(session.step) && /sale[-\s]?\d{1,2}/i.test(command)) {
+      const parsed = mealPayloadCode ? parseMealSelectionText(mealPayloadCode, meals) : parseMealSelectionText(command, meals);
+      if (!parsed) {
+        const replySent3 = await dispatchReply(
+          "\u0644\u0645 \u0623\u062A\u0639\u0631\u0641 \u0639\u0644\u0649 \u0643\u0648\u062F \u0627\u0644\u0648\u062C\u0628\u0629. \u064A\u0631\u062C\u0649 \u0643\u062A\u0627\u0628\u0629 \u0627\u0644\u0643\u0648\u062F \u0645\u0646 Sale-01 \u0625\u0644\u0649 Sale-18."
+        );
+        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+      }
+      const meal = meals.find((m) => m.code === parsed.mealCode);
+      if (parsed.quantity) {
+        session.items.push({
+          mealCode: meal.code,
+          quantity: parsed.quantity,
+          drinkOption: parsed.drinkOption || "standard",
+          orientalSweetOption: parsed.orientalSweetOption || "none"
+        });
+        session.pendingMealCode = void 0;
+        session.pendingQuantity = void 0;
+        session.pendingDrinkOption = void 0;
+        session.step = "CART_REVIEW";
+        messengerSessionStore.saveSession(session);
+        const summary = calculateMessengerCartPricing(session.items, meals);
+        const quickReplies = [
+          { content_type: "text", title: "\u0625\u0636\u0627\u0641\u0629 \u0648\u062C\u0628\u0629 \u0623\u062E\u0631\u0649", payload: "ADD_MORE_MEALS" },
+          ...summary.meetsMinimumOrder ? [{ content_type: "text", title: "\u0625\u062A\u0645\u0627\u0645 \u0627\u0644\u0637\u0644\u0628", payload: "PROCEED_CHECKOUT" }] : []
+        ];
+        const replySent3 = await dispatchReply(formatCartText(summary), quickReplies);
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          action: "ITEM_ADDED",
+          totalDistributorPrice: summary.totalDistributorPrice,
+          replySent: replySent3
+        };
+      }
+      session.pendingMealCode = meal.code;
+      session.step = "SELECTING_QTY";
+      messengerSessionStore.saveSession(session);
+      const replySent2 = await dispatchReply(
+        `\u2705 \u0627\u062E\u062A\u0631\u062A: *${meal.code}* \u2014 ${meal.name}
+\u0627\u0644\u0645\u0643\u0648\u0646\u0627\u062A: ${meal.ingredients}
+\u0627\u0644\u0633\u0639\u0631 \u0627\u0644\u0623\u0633\u0627\u0633\u064A: *${meal.distributorPrice} \u062C\u0646\u064A\u0647*
+
+\u0643\u0645 \u0639\u062F\u062F \u0627\u0644\u0648\u062C\u0628\u0627\u062A \u0627\u0644\u0645\u0637\u0644\u0648\u0628 \u0645\u0646 \u0647\u0630\u0627 \u0627\u0644\u0635\u0646\u0641\u061F (\u0645\u062B\u0627\u0644: 50)`
+      );
+      return { handled: true, psid, step: session.step, action: "MEAL_SELECTED", replySent: replySent2 };
+    }
+    if (session.step === "SELECTING_QTY" && session.pendingMealCode) {
+      const qtyNum = Number(normalizeArabicDigits(command).replace(/[^\d]/g, ""));
+      if (!Number.isFinite(qtyNum) || qtyNum <= 0 || qtyNum > 5e3) {
+        const replySent3 = await dispatchReply("\u064A\u0631\u062C\u0649 \u0625\u062F\u062E\u0627\u0644 \u0639\u062F\u062F \u0635\u062D\u064A\u062D \u0644\u0644\u0648\u062C\u0628\u0627\u062A (\u0645\u062B\u0627\u0644: 50 \u0623\u0648 25).");
+        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+      }
+      session.pendingQuantity = Math.floor(qtyNum);
+      session.step = "SELECTING_DRINK";
+      messengerSessionStore.saveSession(session);
+      const replySent2 = await dispatchReply(
+        `\u062A\u0645 \u062A\u062D\u062F\u064A\u062F *${session.pendingQuantity}* \u0648\u062C\u0628\u0629 \u0645\u0646 *${session.pendingMealCode}*.
+\u0627\u062E\u062A\u0631 \u062A\u0641\u0636\u064A\u0644 \u0627\u0644\u0645\u0634\u0631\u0648\u0628:`,
+        [
+          { content_type: "text", title: "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 (\u0645\u062C\u0627\u0646\u064A)", payload: "DRINK:standard" },
+          { content_type: "text", title: "\u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631 (-5 \u062C)", payload: "DRINK:no_juice" },
+          { content_type: "text", title: "\u0628\u064A\u0628\u0633\u064A (+10 \u062C)", payload: "DRINK:pepsi" }
+        ]
+      );
+      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+    }
+    if (session.step === "SELECTING_DRINK" && session.pendingMealCode && session.pendingQuantity) {
+      let drink = null;
+      if (command === "DRINK:standard" || /عصير\s*بخيرة|مجاني|standard/i.test(lowerCmd)) {
+        drink = "standard";
+      } else if (command === "DRINK:no_juice" || /بدون\s*عصير|no_juice/i.test(lowerCmd)) {
+        drink = "no_juice";
+      } else if (command === "DRINK:pepsi" || /بيبسي|pepsi/i.test(lowerCmd)) {
+        drink = "pepsi";
+      }
+      if (!drink) {
+        const replySent3 = await dispatchReply("\u0627\u062E\u062A\u0631 \u0623\u062D\u062F \u062E\u064A\u0627\u0631\u0627\u062A \u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0627\u0644\u062A\u0627\u0644\u064A\u0629:", [
+          { content_type: "text", title: "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 (\u0645\u062C\u0627\u0646\u064A)", payload: "DRINK:standard" },
+          { content_type: "text", title: "\u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631 (-5 \u062C)", payload: "DRINK:no_juice" },
+          { content_type: "text", title: "\u0628\u064A\u0628\u0633\u064A (+10 \u062C)", payload: "DRINK:pepsi" }
+        ]);
+        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+      }
+      session.pendingDrinkOption = drink;
+      session.step = "SELECTING_SWEET";
+      messengerSessionStore.saveSession(session);
+      const replySent2 = await dispatchReply(
+        "\u0647\u0644 \u062A\u0631\u063A\u0628 \u0641\u064A \u0625\u0636\u0627\u0641\u0629 \u062D\u0644\u0648\u0649 \u0634\u0631\u0642\u064A \u0644\u0644\u0639\u0644\u0628\u0629\u061F",
+        [
+          { content_type: "text", title: "\u0628\u062F\u0648\u0646 \u062D\u0644\u0648\u0649 \u0634\u0631\u0642\u064A", payload: "SWEET:none" },
+          { content_type: "text", title: "\u0625\u0636\u0627\u0641\u0629 \u0634\u0631\u0642\u064A (+20 \u062C)", payload: "SWEET:add_with_juice" },
+          { content_type: "text", title: "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 (+15 \u062C)", payload: "SWEET:replace_juice" }
+        ]
+      );
+      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+    }
+    if (session.step === "SELECTING_SWEET" && session.pendingMealCode && session.pendingQuantity) {
+      let sweet = null;
+      if (command === "SWEET:none" || /بدون\s*حلو|لا|none/i.test(lowerCmd)) {
+        sweet = "none";
+      } else if (command === "SWEET:add_with_juice" || /اضافة|إضافة|20|add_with_juice/i.test(lowerCmd)) {
+        sweet = "add_with_juice";
+      } else if (command === "SWEET:replace_juice" || /استبدال|15|replace_juice/i.test(lowerCmd)) {
+        sweet = "replace_juice";
+      }
+      if (!sweet) {
+        const replySent3 = await dispatchReply("\u0627\u062E\u062A\u0631 \u0623\u062D\u062F \u062E\u064A\u0627\u0631\u0627\u062A \u0627\u0644\u062D\u0644\u0648\u0649 \u0627\u0644\u0634\u0631\u0642\u064A:", [
+          { content_type: "text", title: "\u0628\u062F\u0648\u0646 \u062D\u0644\u0648\u0649 \u0634\u0631\u0642\u064A", payload: "SWEET:none" },
+          { content_type: "text", title: "\u0625\u0636\u0627\u0641\u0629 \u0634\u0631\u0642\u064A (+20 \u062C)", payload: "SWEET:add_with_juice" },
+          { content_type: "text", title: "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 (+15 \u062C)", payload: "SWEET:replace_juice" }
+        ]);
+        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+      }
+      session.items.push({
+        mealCode: session.pendingMealCode,
+        quantity: session.pendingQuantity,
+        drinkOption: session.pendingDrinkOption || "standard",
+        orientalSweetOption: sweet
+      });
+      session.pendingMealCode = void 0;
+      session.pendingQuantity = void 0;
+      session.pendingDrinkOption = void 0;
+      session.step = "CART_REVIEW";
+      messengerSessionStore.saveSession(session);
+      const summary = calculateMessengerCartPricing(session.items, meals);
+      const replySent2 = await dispatchReply(formatCartText(summary), [
+        { content_type: "text", title: "\u0625\u0636\u0627\u0641\u0629 \u0648\u062C\u0628\u0629 \u0623\u062E\u0631\u0649", payload: "ADD_MORE_MEALS" },
+        ...summary.meetsMinimumOrder ? [{ content_type: "text", title: "\u0625\u062A\u0645\u0627\u0645 \u0627\u0644\u0637\u0644\u0628", payload: "PROCEED_CHECKOUT" }] : []
+      ]);
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        action: "ITEM_ADDED",
+        totalDistributorPrice: summary.totalDistributorPrice,
+        replySent: replySent2
+      };
+    }
+    if (session.step === "COLLECT_NAME") {
+      if (rawText.length < 2) {
+        const replySent3 = await dispatchReply("\u064A\u0631\u062C\u0649 \u0625\u062F\u062E\u0627\u0644 \u0627\u0633\u0645 \u0627\u0644\u0639\u0645\u064A\u0644 \u0628\u0634\u0643\u0644 \u0635\u062D\u064A\u062D (\u062D\u0631\u0641\u0627\u0646 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644).");
+        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+      }
+      session.customerName = rawText;
+      const next = promptNextMissingDetail(session);
+      session.step = next.step;
+      messengerSessionStore.saveSession(session);
+      const replySent2 = await dispatchReply(next.text, next.quickReplies);
+      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+    }
+    if (session.step === "COLLECT_PHONE") {
+      const phone = parseEgyptianPhone(rawText);
+      if (!phone) {
+        const replySent3 = await dispatchReply(
+          "\u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062A\u0641 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D. \u064A\u0631\u062C\u0649 \u0625\u062F\u062E\u0627\u0644 \u0631\u0642\u0645 \u0645\u0648\u0628\u0627\u064A\u0644 \u0645\u0635\u0631\u064A \u0635\u062D\u064A\u062D \u0645\u0643\u0648\u0646 \u0645\u0646 11 \u0631\u0642\u0645 (\u0645\u062B\u0627\u0644: 01000000001)."
+        );
+        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+      }
+      session.customerPhone = phone;
+      const next = promptNextMissingDetail(session);
+      session.step = next.step;
+      messengerSessionStore.saveSession(session);
+      const replySent2 = await dispatchReply(next.text, next.quickReplies);
+      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+    }
+    if (session.step === "COLLECT_EVENT_NAME") {
+      if (rawText.length < 2) {
+        const replySent3 = await dispatchReply("\u064A\u0631\u062C\u0649 \u062A\u0648\u0636\u064A\u062D \u0646\u0648\u0639 \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629 (\u0645\u062B\u0627\u0644: \u0645\u0624\u062A\u0645\u0631\u060C \u062D\u0641\u0644\u060C \u0627\u062C\u062A\u0645\u0627\u0639).");
+        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+      }
+      session.eventName = rawText;
+      const next = promptNextMissingDetail(session);
+      session.step = next.step;
+      messengerSessionStore.saveSession(session);
+      const replySent2 = await dispatchReply(next.text, next.quickReplies);
+      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+    }
+    if (session.step === "COLLECT_EVENT_DATE") {
+      const parsedDate = parseExplicitDate(rawText);
+      if (!parsedDate) {
+        const replySent3 = await dispatchReply(
+          "\u062A\u0627\u0631\u064A\u062E \u063A\u064A\u0631 \u0635\u0627\u0644\u062D. \u064A\u0631\u062C\u0649 \u0643\u062A\u0627\u0628\u0629 \u0627\u0644\u062A\u0627\u0631\u064A\u062E \u0635\u0631\u0627\u062D\u0629\u064B \u0628\u0635\u064A\u063A\u0629 YYYY-MM-DD \u0623\u0648 DD/MM/YYYY (\u0645\u062B\u0627\u0644: 2026-12-25)."
+        );
+        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+      }
+      session.eventDate = parsedDate;
+      const next = promptNextMissingDetail(session);
+      session.step = next.step;
+      messengerSessionStore.saveSession(session);
+      const replySent2 = await dispatchReply(next.text, next.quickReplies);
+      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+    }
+    if (session.step === "COLLECT_DELIVERY_TIME") {
+      const parsedTime = parseExplicitTime(rawText);
+      if (!parsedTime) {
+        const replySent3 = await dispatchReply(
+          "\u064A\u0631\u062C\u0649 \u062A\u062D\u062F\u064A\u062F \u0633\u0627\u0639\u0629 \u0627\u0644\u062A\u0633\u0644\u064A\u0645 \u0628\u0648\u0636\u0648\u062D (\u0645\u062B\u0627\u0644: 14:00 \u0623\u0648 2 \u0638\u0647\u0631\u0627\u064B)."
+        );
+        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+      }
+      session.deliveryTime = parsedTime;
+      const next = promptNextMissingDetail(session);
+      session.step = next.step;
+      messengerSessionStore.saveSession(session);
+      const replySent2 = await dispatchReply(next.text, next.quickReplies);
+      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+    }
+    if (session.step === "COLLECT_GOVERNORATE") {
+      const gov = command.startsWith("GOV:") ? command.slice(4).trim() : rawText;
+      if (gov.length < 2) {
+        const replySent3 = await dispatchReply("\u064A\u0631\u062C\u0649 \u0625\u062F\u062E\u0627\u0644 \u0627\u0633\u0645 \u0627\u0644\u0645\u062D\u0627\u0641\u0638\u0629 \u0628\u0634\u0643\u0644 \u0635\u062D\u064A\u062D.");
+        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+      }
+      session.deliveryGovernorate = gov;
+      const next = promptNextMissingDetail(session);
+      session.step = next.step;
+      messengerSessionStore.saveSession(session);
+      const replySent2 = await dispatchReply(next.text, next.quickReplies);
+      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+    }
+    if (session.step === "COLLECT_ADDRESS") {
+      if (rawText.length < 5) {
+        const replySent3 = await dispatchReply("\u064A\u0631\u062C\u0649 \u0625\u062F\u062E\u0627\u0644 \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u062A\u0633\u0644\u064A\u0645 \u0627\u0644\u062A\u0641\u0635\u064A\u0644\u064A (5 \u0623\u062D\u0631\u0641 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644).");
+        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+      }
+      session.deliveryAddress = rawText;
+      const next = promptNextMissingDetail(session);
+      session.step = next.step;
+      messengerSessionStore.saveSession(session);
+      const replySent2 = await dispatchReply(next.text, next.quickReplies);
+      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+    }
+    if (session.step === "COLLECT_NOTES") {
+      session.notes = command === "SKIP_NOTES" || /^(لا يوجد|تخطي|لا|skip|none)$/i.test(command) ? "" : rawText;
+      const summary = calculateMessengerCartPricing(session.items, meals);
+      if (!summary.meetsMinimumOrder || !hasRequiredDeliveryDetails(session)) {
+        const next = promptNextMissingDetail(session);
+        session.step = next.step;
+        messengerSessionStore.saveSession(session);
+        const replySent3 = await dispatchReply(next.text, next.quickReplies);
+        return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent3 };
+      }
+      session.step = "AWAITING_CONFIRMATION";
+      messengerSessionStore.saveSession(session);
+      const replySent2 = await dispatchReply(formatFinalSummaryMessage(session, summary), [
+        { content_type: "text", title: "\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062D\u062C\u0632", payload: "CONFIRM_BOOKING" },
+        { content_type: "text", title: "\u062A\u0639\u062F\u064A\u0644", payload: "EDIT" },
+        { content_type: "text", title: "\u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u062D\u062C\u0632", payload: "CANCEL_BOOKING" }
+      ]);
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        action: "SUMMARY_SHOWN",
+        totalDistributorPrice: summary.totalDistributorPrice,
+        replySent: replySent2
+      };
+    }
+    const replySent = await dispatchReply(
+      '\u0623\u0647\u0644\u0627\u064B \u0628\u0643 \u0641\u064A *C\xC9L\xC8BRE CATERING*! \u0644\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F \u0627\u0636\u063A\u0637 \u0639\u0644\u0649 "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F" \u0623\u0648 \u0627\u062E\u062A\u0631 \u0627\u0644\u0642\u0633\u0645:',
+      [
+        { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
+        { content_type: "text", title: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633", payload: "CATEGORY:mix_box" },
+        { content_type: "text", title: "\u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633", payload: "CATEGORY:sandwich_box" }
+      ]
+    );
+    return {
+      handled: true,
+      psid,
+      step: session.step,
+      action: "GREETING",
+      replySent
+    };
+  } finally {
+    messengerSessionStore.releaseLock(lockKey);
+  }
+}
+
+// src/server/messengerWebhook.ts
+var messengerWebhookRouter = Router();
+function getVerifyToken() {
+  return (process.env.META_MESSENGER_VERIFY_TOKEN || "").trim();
+}
+function getAppSecret() {
+  return (process.env.META_APP_SECRET || "").trim();
+}
+function timingSafeStringEqual(a, b) {
+  const hashA = crypto3.createHash("sha256").update(a, "utf8").digest();
+  const hashB = crypto3.createHash("sha256").update(b, "utf8").digest();
+  return crypto3.timingSafeEqual(hashA, hashB);
+}
+function verifyMessengerWebhookSignature(rawBody, signatureHeader) {
+  const appSecret = getAppSecret();
+  if (!appSecret) {
+    return { valid: false, reason: "META_APP_SECRET_NOT_CONFIGURED" };
+  }
+  if (!rawBody || rawBody.length === 0) {
+    return { valid: false, reason: "EMPTY_RAW_BODY" };
+  }
+  if (!signatureHeader || typeof signatureHeader !== "string") {
+    return { valid: false, reason: "MISSING_SIGNATURE_HEADER" };
+  }
+  const trimmed = signatureHeader.trim();
+  if (!trimmed.startsWith("sha256=")) {
+    return { valid: false, reason: "INVALID_SIGNATURE_FORMAT" };
+  }
+  const receivedHex = trimmed.slice("sha256=".length).trim();
+  if (!/^[a-fA-F0-9]{64}$/.test(receivedHex)) {
+    return { valid: false, reason: "INVALID_SIGNATURE_HEX" };
+  }
+  const expectedHex = crypto3.createHmac("sha256", appSecret).update(rawBody).digest("hex");
+  const receivedBuf = Buffer.from(receivedHex.toLowerCase(), "utf8");
+  const expectedBuf = Buffer.from(expectedHex.toLowerCase(), "utf8");
+  if (receivedBuf.length !== expectedBuf.length) {
+    return { valid: false, reason: "SIGNATURE_LENGTH_MISMATCH" };
+  }
+  const matched = crypto3.timingSafeEqual(receivedBuf, expectedBuf);
+  return matched ? { valid: true } : { valid: false, reason: "SIGNATURE_MISMATCH" };
+}
+function extractSandboxTestOrderItems(event) {
+  if (Array.isArray(event?.test_order?.items) && event.test_order.items.length > 0) {
+    return event.test_order.items.map((it) => ({
+      mealCode: String(it?.mealCode || it?.meal_code || ""),
+      quantity: Number(it?.quantity || 0)
+    }));
+  }
+  if (typeof event?.message?.text === "string" && /^TEST_BOOKING\s*:/i.test(event.message.text.trim())) {
+    const text = event.message.text;
+    const matchCodeFirst = text.match(/(Sale-\d{2})\s*(?:x|\*|×|:)\s*(\d+)/i);
+    if (matchCodeFirst) {
+      return [{ mealCode: matchCodeFirst[1], quantity: Number(matchCodeFirst[2]) }];
+    }
+    const matchQtyFirst = text.match(/(\d+)\s*(?:x|\*|×|وجبة|وجبات|بوكس)?\s*(Sale-\d{2})/i);
+    if (matchQtyFirst) {
+      return [{ mealCode: matchQtyFirst[2], quantity: Number(matchQtyFirst[1]) }];
+    }
+  }
+  return null;
+}
+messengerWebhookRouter.get("/", (req, res) => {
+  const expectedToken = getVerifyToken();
+  if (!expectedToken) {
+    console.warn("[Messenger Webhook] Verification rejected: META_MESSENGER_VERIFY_TOKEN is not configured.");
+    res.status(503).json({
+      ok: false,
+      error: "Webhook verify token is not configured on server"
+    });
+    return;
+  }
+  const mode = typeof req.query["hub.mode"] === "string" ? req.query["hub.mode"] : "";
+  const token = typeof req.query["hub.verify_token"] === "string" ? req.query["hub.verify_token"] : "";
+  const challenge = typeof req.query["hub.challenge"] === "string" ? req.query["hub.challenge"] : "";
+  if (!mode || !token) {
+    res.status(400).json({
+      ok: false,
+      error: "Missing hub.mode or hub.verify_token query parameters"
+    });
+    return;
+  }
+  if (mode === "subscribe" && timingSafeStringEqual(token, expectedToken)) {
+    console.log("[Messenger Webhook] Verification handshake succeeded.");
+    res.status(200).type("text/plain").send(challenge);
+    return;
+  }
+  console.warn("[Messenger Webhook] Verification handshake failed: invalid mode or verify token.");
+  res.status(403).json({
+    ok: false,
+    error: "Verification token mismatch"
+  });
+});
+messengerWebhookRouter.post("/", async (req, res) => {
+  const rawBody = req.rawBody;
+  const sigHeaderRaw = req.headers["x-hub-signature-256"];
+  const signatureHeader = Array.isArray(sigHeaderRaw) ? sigHeaderRaw[0] : sigHeaderRaw;
+  const sigResult = verifyMessengerWebhookSignature(rawBody, signatureHeader);
+  if (!sigResult.valid) {
+    const statusCode = sigResult.reason === "MISSING_SIGNATURE_HEADER" || sigResult.reason === "INVALID_SIGNATURE_FORMAT" || sigResult.reason === "INVALID_SIGNATURE_HEX" ? 401 : 403;
+    console.warn(`[Messenger Webhook] Rejected POST event: ${sigResult.reason}`);
+    res.status(statusCode).json({
+      ok: false,
+      error: "Invalid or missing X-Hub-Signature-256 signature",
+      reason: sigResult.reason
+    });
+    return;
+  }
+  const rawBodyText = Buffer.isBuffer(rawBody) ? rawBody.toString("utf8") : String(rawBody || "");
+  const body = req.body;
+  if (!body || body.object !== "page") {
+    res.status(200).type("text/plain").send("EVENT_RECEIVED");
+    return;
+  }
+  let messageCount = 0;
+  let postbackCount = 0;
+  let otherCount = 0;
+  if (Array.isArray(body.entry)) {
+    for (const entry of body.entry) {
+      const messagingList = Array.isArray(entry?.messaging) ? entry.messaging : [];
+      for (const event of messagingList) {
+        const senderId = typeof event?.sender?.id === "string" ? event.sender.id.trim() : "";
+        if (isAllowedSyntheticTestUser(senderId) && containsForbiddenRealCustomerData(rawBodyText)) {
+          console.warn("[Messenger Webhook] Blocked test booking containing non-synthetic or real customer data.");
+          res.status(400).json({
+            ok: false,
+            status: "REJECTED",
+            code: "REAL_CUSTOMER_DATA_FORBIDDEN",
+            error: "Isolated test execution strictly rejects real customer data and requires synthetic test data only."
+          });
+          return;
+        }
+        const sandboxOrderItems = extractSandboxTestOrderItems(event);
+        if (sandboxOrderItems && (isAllowedSyntheticTestUser(senderId) || event?.test_order)) {
+          if (!isAllowedSyntheticTestUser(senderId) || containsForbiddenRealCustomerData(rawBodyText)) {
+            console.warn("[Messenger Webhook] Blocked test booking containing non-synthetic or real customer data.");
+            res.status(400).json({
+              ok: false,
+              status: "REJECTED",
+              code: "REAL_CUSTOMER_DATA_FORBIDDEN",
+              error: "Isolated test execution strictly rejects real customer data and requires a synthetic test_user_* sender."
+            });
+            return;
+          }
+          try {
+            const inserted = insertIsolatedTestBooking({
+              testUserId: senderId,
+              items: sandboxOrderItems,
+              rawGuardPayload: rawBodyText
+            });
+            const verifiedRecord = getIsolatedTestBookingById(inserted.booking_id);
+            if (!verifiedRecord) {
+              res.status(500).json({
+                ok: false,
+                status: "FAILED",
+                error: "Isolated test INSERT verification failed"
+              });
+              return;
+            }
+            console.log(
+              `[Messenger Webhook] Isolated test booking inserted: booking_id=${verifiedRecord.booking_id}, total_egp=${verifiedRecord.total_amount_egp}`
+            );
+            res.status(200).json({
+              ok: true,
+              status: "SUCCESS",
+              event: "EVENT_RECEIVED",
+              environment: verifiedRecord.environment,
+              table: verifiedRecord.table,
+              production_untouched: true,
+              booking_id: verifiedRecord.booking_id,
+              test_user_id: verifiedRecord.test_user_id,
+              items: verifiedRecord.items,
+              total_meals: verifiedRecord.total_meals,
+              total_amount_egp: verifiedRecord.total_amount_egp,
+              currency: verifiedRecord.currency,
+              inserted_at: verifiedRecord.inserted_at
+            });
+            return;
+          } catch (err) {
+            const message = String(err?.message || "INVALID_TEST_BOOKING");
+            const isRealDataBlocked = message.startsWith("REAL_CUSTOMER_DATA_FORBIDDEN");
+            res.status(400).json({
+              ok: false,
+              status: "REJECTED",
+              code: isRealDataBlocked ? "REAL_CUSTOMER_DATA_FORBIDDEN" : "INVALID_TEST_ORDER",
+              error: message
+            });
+            return;
+          }
+        }
+        if (event?.message && !event.message.is_echo && senderId) {
+          messageCount++;
+          const eventKey = typeof event.message.mid === "string" && event.message.mid.trim() ? `mid:${event.message.mid.trim()}` : `msg:${senderId}:${event.timestamp || ""}:${event.message.text || ""}`;
+          await processMessengerEvent({
+            psid: senderId,
+            eventKey,
+            text: typeof event.message.text === "string" ? event.message.text : "",
+            payload: typeof event.message?.quick_reply?.payload === "string" ? event.message.quick_reply.payload : void 0,
+            timestamp: typeof event.timestamp === "number" ? event.timestamp : void 0
+          });
+        } else if (event?.postback && senderId) {
+          postbackCount++;
+          const payloadStr = typeof event.postback.payload === "string" ? event.postback.payload : "";
+          const eventKey = `postback:${senderId}:${event.timestamp || ""}:${payloadStr}`;
+          await processMessengerEvent({
+            psid: senderId,
+            eventKey,
+            text: typeof event.postback.title === "string" ? event.postback.title : payloadStr,
+            payload: payloadStr,
+            timestamp: typeof event.timestamp === "number" ? event.timestamp : void 0
+          });
+        } else {
+          otherCount++;
+        }
+      }
+    }
+  }
+  console.log(
+    `[Messenger Webhook] Verified page event received (messages=${messageCount}, postbacks=${postbackCount}, other=${otherCount}).`
+  );
+  res.status(200).type("text/plain").send("EVENT_RECEIVED");
+});
 
 // src/server/menuPdfGenerator.ts
 function generateMenuPdfHtml(meals, autoPrint = false) {
@@ -5391,10 +7140,24 @@ function generateMenuPdfHtml(meals, autoPrint = false) {
 }
 
 // src/server/bookingPdfGenerator.ts
+function escapeHtml(value) {
+  return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+var BOOKING_STAGE_LABELS = {
+  INITIAL: "\u062D\u062C\u0632 \u0645\u0628\u062F\u0626\u064A",
+  PENDING_CONFIRMATION: "\u0642\u064A\u062F \u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0629",
+  CONFIRMED: "\u0645\u0624\u0643\u062F \u0648\u0645\u0633\u062F\u062F \u0627\u0644\u0639\u0631\u0628\u0648\u0646",
+  IN_PRODUCTION: "\u0642\u064A\u062F \u0627\u0644\u062A\u062C\u0647\u064A\u0632 \u0628\u0627\u0644\u0645\u0635\u0646\u0639",
+  READY_FOR_DELIVERY: "\u062C\u0627\u0647\u0632 \u0644\u0644\u0634\u062D\u0646 \u0648\u0627\u0644\u062A\u0633\u0644\u064A\u0645",
+  DELIVERED: "\u062A\u0645 \u0627\u0644\u062A\u0633\u0644\u064A\u0645 \u0628\u0646\u062C\u0627\u062D",
+  COMPLETED: "\u0645\u0643\u062A\u0645\u0644",
+  CANCELLED: "\u0645\u0644\u063A\u064A"
+};
 function generateBookingPdfHtml(booking, autoPrint = false) {
   const verifiedPaid = booking.paidAmount || 0;
   const total = booking.totalDistributorPrice || 0;
   const remaining = Math.max(0, total - verifiedPaid);
+  const stageLabel = BOOKING_STAGE_LABELS[booking.status] || booking.status;
   const itemsRows = (booking.items || []).map((it, idx) => {
     let drinkText = "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 \u0627\u0644\u0642\u064A\u0627\u0633\u064A";
     if (it.orientalSweetOption === "replace_juice") {
@@ -5415,8 +7178,8 @@ function generateBookingPdfHtml(booking, autoPrint = false) {
       <tr>
         <td style="text-align: center; font-weight: bold; color: #7A0C2E;">${idx + 1}</td>
         <td>
-          <div style="font-weight: 800; color: #1e293b; font-size: 11.5px;">${it.mealName}</div>
-          <div style="font-size: 9.5px; color: #64748b; line-height: 1.3; margin-top: 2px;">${it.ingredients}</div>
+          <div style="font-weight: 800; color: #1e293b; font-size: 11.5px;">${escapeHtml(it.mealName)}</div>
+          <div style="font-size: 9.5px; color: #64748b; line-height: 1.3; margin-top: 2px;">${escapeHtml(it.ingredients)}</div>
         </td>
         <td style="text-align: center;">
           <span style="display: inline-block; padding: 2px 8px; background: #FAF8F5; border: 1px solid #E2D5BA; border-radius: 6px; font-weight: 800; font-size: 11px; color: #7A0C2E;">
@@ -5471,13 +7234,28 @@ function generateBookingPdfHtml(booking, autoPrint = false) {
       background: #ffffff;
       border: 2px solid var(--gold);
       border-radius: 12px;
-      padding: 10mm 12mm;
+      padding: 8.5mm 11mm;
       box-shadow: 0 10px 25px rgba(0,0,0,0.06);
       position: relative;
       overflow: hidden;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+    }
+    .policy-banner {
+      background: #fffbeb;
+      border: 1.5px solid #d97706;
+      color: #78350f;
+      border-radius: 7px;
+      padding: 4px 10px;
+      margin-bottom: 6px;
+      text-align: center;
+      font-size: 10.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
     }
     .no-print {
       max-width: 210mm;
@@ -5705,7 +7483,7 @@ function generateBookingPdfHtml(booking, autoPrint = false) {
         height: 100% !important;
         max-height: 285mm !important;
         border-radius: 0 !important;
-        padding: 8mm 10mm !important;
+        padding: 7mm 10mm !important;
         page-break-after: avoid !important;
         page-break-inside: avoid !important;
       }
@@ -5724,17 +7502,24 @@ function generateBookingPdfHtml(booking, autoPrint = false) {
       <button onclick="window.print()" class="btn btn-gold">
         \u{1F5A8}\uFE0F \u0637\u0628\u0627\u0639\u0629 \u0623\u0648 \u062D\u0641\u0638 \u0643\u0645\u0644\u0641 PDF
       </button>
-      <a href="https://wa.me/2${booking.customerPhone}?text=${encodeURIComponent(`\u0623\u0647\u0644\u0627\u064B \u0628\u062D\u0636\u0631\u062A\u0643 \u0623\u0633\u062A\u0627\u0630 ${booking.customerName}\u060C \u0645\u0631\u0641\u0642 \u0625\u0634\u0639\u0627\u0631 \u062D\u062C\u0632\u0643 \u0627\u0644\u0645\u0639\u062A\u0645\u062F \u0628\u0631\u0642\u0645 ${booking.bookingCode} \u0645\u0639 \u0633\u064A\u0644\u064A\u0628\u0631\u064A \u0643\u0627\u062A\u0631\u064A\u0646\u062C.`)}" target="_blank" class="btn btn-outline">
+      <a href="https://wa.me/2${encodeURIComponent(String(booking.customerPhone || "").replace(/\D/g, ""))}?text=${encodeURIComponent(`\u26A0\uFE0F \u062A\u0646\u0628\u064A\u0647 \u0647\u0627\u0645: \u0644\u0627 \u0625\u0631\u062C\u0627\u0639 \u0644\u0644\u0637\u0644\u0628\u0627\u062A \u0628\u0639\u062F \u0627\u0644\u0625\u0633\u062A\u0644\u0627\u0645.
+\u0623\u0647\u0644\u0627\u064B \u0628\u062D\u0636\u0631\u062A\u0643 \u0623\u0633\u062A\u0627\u0630 ${booking.customerName}\u060C \u0645\u0631\u0641\u0642 \u0625\u0634\u0639\u0627\u0631 \u062D\u062C\u0632\u0643 \u0627\u0644\u0645\u0639\u062A\u0645\u062F \u0628\u0631\u0642\u0645 ${booking.bookingCode} (${stageLabel}) \u0645\u0639 \u0633\u064A\u0644\u064A\u0628\u0631\u064A \u0643\u0627\u062A\u0631\u064A\u0646\u062C.`)}" target="_blank" class="btn btn-outline">
         \u{1F4AC} \u0645\u0634\u0627\u0631\u0643\u0629 \u0628\u0627\u0644\u0648\u0627\u062A\u0633\u0627\u0628
       </a>
     </div>
   </div>
 
   <div class="page-a4">
+    <!-- Top Policy Notice -->
+    <div class="policy-banner">
+      <span>\u26A0\uFE0F \u062A\u0646\u0628\u064A\u0647 \u0647\u0627\u0645 \u0644\u0644\u0639\u0645\u064A\u0644:</span>
+      <strong>\u0644\u0627 \u0625\u0631\u062C\u0627\u0639 \u0644\u0644\u0637\u0644\u0628\u0627\u062A \u0628\u0639\u062F \u0627\u0644\u0625\u0633\u062A\u0644\u0627\u0645</strong>
+    </div>
+
     <!-- Header -->
     <div class="header">
       <div style="display: flex; align-items: center; gap: 10px;">
-        <img src="${CELEBRE_CONFIG.logoUrl}" alt="Celebre Catering Logo" style="height: 48px; width: auto; object-fit: contain;" />
+        <img src="${CELEBRE_CONFIG.logoUrl}" alt="Celebre Catering Logo" style="height: 46px; width: auto; object-fit: contain;" />
         <div>
           <div class="brand-title">C\xC9L\xC8BRE CATERING</div>
           <div class="brand-sub">\u0643\u0644 \u0645\u0646\u0627\u0633\u0628\u0629.. \u0623\u062D\u0644\u0649 \u0645\u0639 \u0633\u064A\u0644\u064A\u0628\u0631\u064A | \u0643\u0627\u062A\u0631\u064A\u0646\u062C \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0627\u062A \u0648\u0627\u0644\u0623\u0641\u0631\u0627\u062D</div>
@@ -5742,8 +7527,8 @@ function generateBookingPdfHtml(booking, autoPrint = false) {
       </div>
       <div style="text-align: left;">
         <div class="badge-confirmed">
-          \u2713 \u0625\u0634\u0639\u0627\u0631 \u062D\u062C\u0632 \u0645\u0639\u062A\u0645\u062F \u0648\u0645\u0633\u062F\u062F \u0627\u0644\u0639\u0631\u0628\u0648\u0646
-          <span class="booking-number">${booking.bookingCode}</span>
+          \u2713 \u0625\u0634\u0639\u0627\u0631 \u062D\u062C\u0632 \u0645\u0639\u062A\u0645\u062F \u2022 ${escapeHtml(stageLabel)}
+          <span class="booking-number">${escapeHtml(booking.bookingCode)}</span>
         </div>
         <div style="font-size: 9px; color: #64748b; margin-top: 2px;">
           \u0625\u0635\u062F\u0627\u0631 v${booking.version || 1} \u2022 ${(/* @__PURE__ */ new Date()).toLocaleDateString("ar-EG")}
@@ -5755,23 +7540,23 @@ function generateBookingPdfHtml(booking, autoPrint = false) {
     <div class="info-card">
       <div class="info-row">
         <span class="info-label">\u0627\u0633\u0645 \u0627\u0644\u0639\u0645\u064A\u0644:</span>
-        <span class="info-value">${booking.customerName}</span>
+        <span class="info-value">${escapeHtml(booking.customerName)}</span>
       </div>
       <div class="info-row">
         <span class="info-label">\u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629:</span>
-        <span class="info-value">${booking.eventName}</span>
+        <span class="info-value">${escapeHtml(booking.eventName)}</span>
       </div>
       <div class="info-row">
         <span class="info-label">\u0631\u0642\u0645 \u0627\u0644\u0645\u0648\u0628\u0627\u064A\u0644:</span>
-        <span class="info-value phone-highlight">${booking.customerPhone}</span>
+        <span class="info-value phone-highlight">${escapeHtml(booking.customerPhone)}</span>
       </div>
       <div class="info-row">
         <span class="info-label">\u062A\u0627\u0631\u064A\u062E \u0648\u0645\u0648\u0639\u062F \u0627\u0644\u062A\u0633\u0644\u064A\u0645:</span>
-        <span class="info-value">${booking.eventDate} \u0627\u0644\u0633\u0627\u0639\u0629 ${booking.deliveryTime}</span>
+        <span class="info-value">${escapeHtml(booking.eventDate)} \u0627\u0644\u0633\u0627\u0639\u0629 ${escapeHtml(booking.deliveryTime)}</span>
       </div>
       <div class="info-row" style="grid-column: span 2;">
         <span class="info-label">\u0645\u0643\u0627\u0646 \u0648\u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u062A\u0633\u0644\u064A\u0645:</span>
-        <span class="info-value">${booking.deliveryGovernorate} \u2013 ${booking.deliveryAddress}</span>
+        <span class="info-value">${escapeHtml(booking.deliveryGovernorate)} \u2013 ${escapeHtml(booking.deliveryAddress)}</span>
       </div>
     </div>
 
@@ -5814,7 +7599,7 @@ function generateBookingPdfHtml(booking, autoPrint = false) {
     <!-- Customer Notes -->
     <div class="notes-box">
       <strong>\u0645\u0644\u0627\u062D\u0638\u0627\u062A \u0648\u062A\u0639\u0644\u064A\u0645\u0627\u062A \u0627\u0644\u0639\u0645\u064A\u0644:</strong>
-      <span>${booking.notes && booking.notes.trim() ? booking.notes.trim() : "\u0644\u0627 \u062A\u0648\u062C\u062F \u0645\u0644\u0627\u062D\u0638\u0627\u062A \u0625\u0636\u0627\u0641\u064A\u0629. \u0627\u0644\u062A\u0639\u0628\u0626\u0629 \u0641\u064A \u0639\u0644\u0628\u0629 \u0633\u064A\u0644\u064A\u0628\u0631\u064A \u0627\u0644\u0628\u064A\u0636\u0627\u0621 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0645\u0639 \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644 \u0645\u0639\u0637\u0631."}</span>
+      <span>${booking.notes && booking.notes.trim() ? escapeHtml(booking.notes.trim()) : "\u0644\u0627 \u062A\u0648\u062C\u062F \u0645\u0644\u0627\u062D\u0638\u0627\u062A \u0625\u0636\u0627\u0641\u064A\u0629. \u0627\u0644\u062A\u0639\u0628\u0626\u0629 \u0641\u064A \u0639\u0644\u0628\u0629 \u0633\u064A\u0644\u064A\u0628\u0631\u064A \u0627\u0644\u0628\u064A\u0636\u0627\u0621 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0645\u0639 \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644 \u0645\u0639\u0637\u0631."}</span>
     </div>
 
     <!-- Footer -->
@@ -5839,8 +7624,8 @@ function generateBookingPdfHtml(booking, autoPrint = false) {
 }
 
 // scripts/migrate-to-postgres.ts
-import fs3 from "fs";
-import path3 from "path";
+import fs5 from "fs";
+import path5 from "path";
 import { PrismaClient } from "@prisma/client";
 async function runSafeMigration() {
   const databaseUrl2 = process.env.DATABASE_URL;
@@ -5856,12 +7641,12 @@ async function runSafeMigration() {
       }
     }
   });
-  const backupPath = path3.resolve(process.cwd(), "data", "backup-35-bookings.json");
-  if (!fs3.existsSync(backupPath)) {
+  const backupPath = path5.resolve(process.cwd(), "data", "backup-35-bookings.json");
+  if (!fs5.existsSync(backupPath)) {
     console.error("\u274C \u062E\u0637\u0623: \u0645\u0644\u0641 \u0627\u0644\u0646\u0633\u062E\u0629 \u0627\u0644\u0627\u062D\u062A\u064A\u0627\u0637\u064A\u0629 \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F:", backupPath);
     process.exit(1);
   }
-  const backupData = JSON.parse(fs3.readFileSync(backupPath, "utf8"));
+  const backupData = JSON.parse(fs5.readFileSync(backupPath, "utf8"));
   const sourceBookings = backupData.bookings || [];
   const sourceMeals = backupData.meals || [];
   const sourcePayments = backupData.payments || [];
@@ -6076,7 +7861,7 @@ if (process.argv[1] && process.argv[1].endsWith("migrate-to-postgres.ts")) {
 
 // src/server/authSession.ts
 import jwt from "jsonwebtoken";
-import crypto from "crypto";
+import crypto4 from "crypto";
 var JWT_SECRET = process.env.JWT_SECRET || "celebre-catering-jwt-super-secret-key-2026";
 var INACTIVITY_TIMEOUT_MS = 15 * 60 * 1e3;
 var activeSessions = /* @__PURE__ */ new Map();
@@ -6089,7 +7874,7 @@ setInterval(() => {
   }
 }, 5 * 60 * 1e3);
 function createAdminSession(user, res) {
-  const sessionId = crypto.randomUUID();
+  const sessionId = crypto4.randomUUID();
   const now = Date.now();
   const session = {
     sessionId,
@@ -6225,7 +8010,7 @@ function revokeAllUserSessions(userId, res) {
 
 // src/server/routes.ts
 import pg2 from "pg";
-var apiRouter = Router();
+var apiRouter = Router2();
 function requireAuth(req, res, next) {
   const result = validateAdminSession(req, res);
   if (!result.valid || !result.user) {
@@ -6380,6 +8165,7 @@ apiRouter.get("/webhooks/meta", (req, res) => {
 apiRouter.post("/webhooks/meta", (req, res) => {
   handleMetaWebhookEvent(req, res);
 });
+apiRouter.use("/messenger/webhook", messengerWebhookRouter);
 apiRouter.get("/meta/status", (req, res) => {
   res.json(getMetaDiagnosticStatus());
 });
@@ -6443,6 +8229,7 @@ apiRouter.post("/bookings", async (req, res) => {
       deliveryGovernorate,
       deliveryAddress,
       notes,
+      source: "\u0627\u0644\u0645\u0648\u0642\u0639 \u0627\u0644\u0625\u0644\u0643\u062A\u0631\u0648\u0646\u064A",
       items
     });
     let whatsappUrl = "";
@@ -6651,9 +8438,9 @@ function checkRecoveryRateLimit(key, maxRequests, windowMs = 15 * 60 * 1e3) {
   return true;
 }
 function timingSafeHashEqual(a, b) {
-  const hashA = crypto2.createHash("sha256").update(a).digest();
-  const hashB = crypto2.createHash("sha256").update(b).digest();
-  return crypto2.timingSafeEqual(hashA, hashB);
+  const hashA = crypto5.createHash("sha256").update(a).digest();
+  const hashB = crypto5.createHash("sha256").update(b).digest();
+  return crypto5.timingSafeEqual(hashA, hashB);
 }
 apiRouter.get("/admin/auth/recovery-options", (_req, res) => {
   const configuredKey = (process.env.ADMIN_RECOVERY_KEY || "").trim();
@@ -6675,9 +8462,9 @@ apiRouter.post("/admin/auth/request-reset", async (req, res) => {
       return;
     }
     const user = await db.findAdminUser(rawUsername);
-    const jti = crypto2.randomUUID();
-    const otp = crypto2.randomBytes(5).toString("hex").toUpperCase();
-    const otpHmac = crypto2.createHmac("sha256", JWT_SECRET).update(`${otp}:${jti}`).digest("hex");
+    const jti = crypto5.randomUUID();
+    const otp = crypto5.randomBytes(5).toString("hex").toUpperCase();
+    const otpHmac = crypto5.createHmac("sha256", JWT_SECRET).update(`${otp}:${jti}`).digest("hex");
     let deliveredViaWhatsApp = false;
     if (user) {
       console.info(
@@ -6777,7 +8564,7 @@ apiRouter.post("/admin/auth/reset-password", async (req, res) => {
         res.status(429).json({ error: "\u062A\u0645 \u0627\u0633\u062A\u0646\u0641\u0627\u062F \u0645\u062D\u0627\u0648\u0644\u0627\u062A \u0625\u062F\u062E\u0627\u0644 \u0627\u0644\u0631\u0645\u0632\u060C \u064A\u0631\u062C\u0649 \u0637\u0644\u0628 \u0631\u0645\u0632 \u0627\u0633\u062A\u0631\u062F\u0627\u062F \u062C\u062F\u064A\u062F" });
         return;
       }
-      const expectedHmac = crypto2.createHmac("sha256", JWT_SECRET).update(`${recoveryCode.toUpperCase()}:${decoded.jti}`).digest("hex");
+      const expectedHmac = crypto5.createHmac("sha256", JWT_SECRET).update(`${recoveryCode.toUpperCase()}:${decoded.jti}`).digest("hex");
       if (!timingSafeHashEqual(expectedHmac, String(decoded.otpHmac))) {
         recoveryOtpAttempts.set(decoded.jti, attempts + 1);
         res.status(401).json({ error: "\u0631\u0645\u0632 \u0627\u0644\u0627\u0633\u062A\u0631\u062F\u0627\u062F \u0627\u0644\u0645\u0624\u0642\u062A \u063A\u064A\u0631 \u0635\u062D\u064A\u062D" });
@@ -7400,7 +9187,13 @@ apiRouter.post("/admin/system/apply-rls", requireAuth, requireRole(["super_admin
 var app = express();
 app.use(cors({ origin: true, credentials: true }));
 app.use(cookieParser());
-app.use(express.json());
+app.use(
+  express.json({
+    verify: (req, _res, buf) => {
+      req.rawBody = buf;
+    }
+  })
+);
 app.use((req, res, next) => {
   const queryPath = typeof req.query.__path === "string" ? req.query.__path : null;
   const forwardedUri = req.headers["x-forwarded-uri"] || req.headers["x-matched-path"];

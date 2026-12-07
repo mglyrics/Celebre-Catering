@@ -324,6 +324,7 @@ apiRouter.post('/bookings', async (req, res) => {
       deliveryGovernorate,
       deliveryAddress,
       notes,
+      source: 'الموقع الإلكتروني',
       items,
     });
 
