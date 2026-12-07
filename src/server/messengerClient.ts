@@ -42,6 +42,7 @@ export async function sendMessengerMessage(
 
   const pageAccessToken = getPageAccessToken();
   if (!pageAccessToken || pageAccessToken.includes('YOUR_') || pageAccessToken.includes('MY_')) {
+    console.warn('[Messenger Client] Reply skipped: META_PAGE_ACCESS_TOKEN is missing or placeholder.');
     return { sent: false, skipped: true };
   }
 
@@ -73,7 +74,14 @@ export async function sendMessengerMessage(
     });
 
     if (!response.ok) {
-      console.warn(`[Messenger Client] Graph API send failed with HTTP ${response.status}`);
+      let errDetail = '';
+      try {
+        const errJson = (await response.json()) as { error?: { code?: number; message?: string } };
+        if (errJson?.error) {
+          errDetail = ` (code=${errJson.error.code || 'unknown'}: ${String(errJson.error.message || '').slice(0, 140)})`;
+        }
+      } catch {}
+      console.warn(`[Messenger Client] Graph API send failed with HTTP ${response.status}${errDetail}`);
       return { sent: false, errorStatus: response.status };
     }
 
