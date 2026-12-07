@@ -460,9 +460,9 @@ export async function processMessengerEvent(
   }
 
   // 1. Idempotency check on incoming Messenger event key
-  const alreadyProcessed = eventKey ? messengerSessionStore.getProcessedEvent(eventKey) : null;
+  const alreadyProcessed = eventKey ? await messengerSessionStore.getProcessedEventAsync(eventKey) : null;
   if (alreadyProcessed) {
-    const existingSession = messengerSessionStore.getSession(psid);
+    const existingSession = await messengerSessionStore.getSessionAsync(psid);
     if (alreadyProcessed.bookingCode) {
       const msg: OutboundMessengerMessage = {
         psid,
@@ -492,7 +492,7 @@ export async function processMessengerEvent(
 
   const lockKey = eventKey || `psid:${psid}`;
   if (!messengerSessionStore.acquireLock(lockKey)) {
-    const existingSession = messengerSessionStore.getSession(psid);
+    const existingSession = await messengerSessionStore.getSessionAsync(psid);
     return {
       handled: true,
       psid,
@@ -503,7 +503,7 @@ export async function processMessengerEvent(
   }
 
   try {
-    let session = messengerSessionStore.getSession(psid);
+    let session = await messengerSessionStore.getSessionAsync(psid);
     const rawText = (event.text || '').trim();
     const rawPayload = (event.payload || '').trim();
     const command = rawPayload || rawText;
@@ -519,7 +519,7 @@ export async function processMessengerEvent(
       const msg: OutboundMessengerMessage = { psid, text, quickReplies };
       await sendMessengerMessage(msg);
       if (markProcessed && eventKey) {
-        messengerSessionStore.markEventProcessed({
+        await messengerSessionStore.markEventProcessedAsync({
           eventKey,
           psid,
           bookingId: session.confirmedBookingId,
@@ -537,9 +537,9 @@ export async function processMessengerEvent(
       command === 'CANCEL_BOOKING' ||
       /^(إلغاء الحجز|الغاء الحجز|إلغاء|الغاء|بدء من جديد|reset)$/i.test(command)
     ) {
-      session = messengerSessionStore.resetSession(psid);
+      session = await messengerSessionStore.resetSessionAsync(psid);
       if (eventKey) {
-        messengerSessionStore.markEventProcessed({
+        await messengerSessionStore.markEventProcessedAsync({
           eventKey,
           psid,
           processedAt: new Date().toISOString(),
@@ -621,9 +621,9 @@ export async function processMessengerEvent(
         session.confirmedBookingCode = existingInDb.bookingCode;
         session.confirmedSecurityCode = existingInDb.securityCode;
         session.confirmedTotalDistributorPrice = existingInDb.totalDistributorPrice;
-        messengerSessionStore.saveSession(session);
+        await messengerSessionStore.saveSessionAsync(session);
         if (eventKey) {
-          messengerSessionStore.markEventProcessed({
+          await messengerSessionStore.markEventProcessedAsync({
             eventKey,
             psid,
             bookingId: existingInDb.id,
@@ -682,10 +682,10 @@ export async function processMessengerEvent(
         session.confirmedBookingCode = createdBooking.bookingCode;
         session.confirmedSecurityCode = createdBooking.securityCode;
         session.confirmedTotalDistributorPrice = createdBooking.totalDistributorPrice;
-        messengerSessionStore.saveSession(session);
+        await messengerSessionStore.saveSessionAsync(session);
 
         if (eventKey) {
-          messengerSessionStore.markEventProcessed({
+          await messengerSessionStore.markEventProcessedAsync({
             eventKey,
             psid,
             bookingId: createdBooking.id,
@@ -747,12 +747,12 @@ export async function processMessengerEvent(
       (session.step === 'CONFIRMED' && /^(بدء حجز جديد|حجز جديد|START_BOOKING)$/i.test(command))
     ) {
       if (session.step === 'CONFIRMED') {
-        session = messengerSessionStore.resetSession(psid);
+        session = await messengerSessionStore.resetSessionAsync(psid);
       }
       session.step = 'BROWSING_CATEGORY';
-      messengerSessionStore.saveSession(session);
+      await messengerSessionStore.saveSessionAsync(session);
       if (eventKey) {
-        messengerSessionStore.markEventProcessed({
+        await messengerSessionStore.markEventProcessedAsync({
           eventKey,
           psid,
           processedAt: new Date().toISOString(),
@@ -785,7 +785,7 @@ export async function processMessengerEvent(
     ) {
       session.selectedCategory = 'mix_box';
       session.step = 'SELECTING_MEAL';
-      messengerSessionStore.saveSession(session);
+      await messengerSessionStore.saveSessionAsync(session);
       const replySent = await dispatchReply(formatCategoryMenuMessage(meals, 'mix_box'), [
         { content_type: 'text', title: 'Sale-01', payload: 'SELECT_MEAL:Sale-01' },
         { content_type: 'text', title: 'Sale-02', payload: 'SELECT_MEAL:Sale-02' },
@@ -802,7 +802,7 @@ export async function processMessengerEvent(
     ) {
       session.selectedCategory = 'sandwich_box';
       session.step = 'SELECTING_MEAL';
-      messengerSessionStore.saveSession(session);
+      await messengerSessionStore.saveSessionAsync(session);
       const replySent = await dispatchReply(formatCategoryMenuMessage(meals, 'sandwich_box'), [
         { content_type: 'text', title: 'Sale-13', payload: 'SELECT_MEAL:Sale-13' },
         { content_type: 'text', title: 'Sale-16', payload: 'SELECT_MEAL:Sale-16' },
@@ -815,7 +815,7 @@ export async function processMessengerEvent(
     // Edit summary -> return to cart review or details
     if (session.step === 'AWAITING_CONFIRMATION' && /^(تعديل|رجوع|EDIT)$/i.test(command)) {
       session.step = 'CART_REVIEW';
-      messengerSessionStore.saveSession(session);
+      await messengerSessionStore.saveSessionAsync(session);
       const summary = calculateMessengerCartPricing(session.items, meals);
       const replySent = await dispatchReply(
         `${formatCartText(summary)}\n\nيمكنك إضافة وجبة أخرى أو الضغط على إتمام الطلب لإدخال البيانات.`,
@@ -829,7 +829,7 @@ export async function processMessengerEvent(
 
     if (command === 'ADD_MORE_MEALS' || /^(اضافة وجبة|إضافة وجبة|إضافة وجبة أخرى)$/i.test(command)) {
       session.step = 'BROWSING_CATEGORY';
-      messengerSessionStore.saveSession(session);
+      await messengerSessionStore.saveSessionAsync(session);
       const replySent = await dispatchReply('اختر القسم لإضافة وجبة أخرى:', [
         { content_type: 'text', title: 'ميكس بوكس', payload: 'CATEGORY:mix_box' },
         { content_type: 'text', title: 'سندوتش بوكس', payload: 'CATEGORY:sandwich_box' },
@@ -840,7 +840,9 @@ export async function processMessengerEvent(
     // Proceed to customer & delivery details (enforces 50 meals minimum!)
     if (
       command === 'PROCEED_CHECKOUT' ||
-      /^(إتمام الطلب|اتمام الطلب|التالي|متابعة|checkout)$/i.test(command)
+      /^(إتمام الطلب|اتمام الطلب|التالي|متابعة|checkout)$/i.test(command) ||
+      (session.step === 'CART_REVIEW' &&
+        /^(تمام|ماشي|كمل|أكمل|اكمل|استكمال|حجز|احجز|تجهيز الحجز|تثبيت الطلب)$/i.test(command))
     ) {
       if (session.items.length === 0) {
         const replySent = await dispatchReply(
@@ -852,7 +854,7 @@ export async function processMessengerEvent(
       const summary = calculateMessengerCartPricing(session.items, meals);
       if (!summary.meetsMinimumOrder) {
         session.step = 'CART_REVIEW';
-        messengerSessionStore.saveSession(session);
+        await messengerSessionStore.saveSessionAsync(session);
         const replySent = await dispatchReply(
           `⚠️ عذرًا، الحد الأدنى للحجز هو *50 وجبة*.\n` +
             `إجمالي طلبك الحالي *${summary.totalMealsCount} وجبة*، يرجى إضافة *${summary.missingMealsCount} وجبة* على الأقل للمتابعة.`,
@@ -866,7 +868,7 @@ export async function processMessengerEvent(
 
       const nextPrompt = promptNextMissingDetail(session);
       session.step = nextPrompt.step;
-      messengerSessionStore.saveSession(session);
+      await messengerSessionStore.saveSessionAsync(session);
       const replySent = await dispatchReply(nextPrompt.text, nextPrompt.quickReplies);
       return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
     }
@@ -906,7 +908,7 @@ export async function processMessengerEvent(
         session.pendingQuantity = undefined;
         session.pendingDrinkOption = undefined;
         session.step = 'CART_REVIEW';
-        messengerSessionStore.saveSession(session);
+        await messengerSessionStore.saveSessionAsync(session);
 
         const summary = calculateMessengerCartPricing(session.items, meals);
         const quickReplies: MessengerQuickReply[] = [
@@ -928,7 +930,7 @@ export async function processMessengerEvent(
 
       session.pendingMealCode = meal.code;
       session.step = 'SELECTING_QTY';
-      messengerSessionStore.saveSession(session);
+      await messengerSessionStore.saveSessionAsync(session);
       const replySent = await dispatchReply(
         `✅ اخترت: *${meal.code}* — ${meal.name}\n` +
           `المكونات: ${meal.ingredients}\n` +
@@ -948,7 +950,7 @@ export async function processMessengerEvent(
 
       session.pendingQuantity = Math.floor(qtyNum);
       session.step = 'SELECTING_DRINK';
-      messengerSessionStore.saveSession(session);
+      await messengerSessionStore.saveSessionAsync(session);
 
       const replySent = await dispatchReply(
         `تم تحديد *${session.pendingQuantity}* وجبة من *${session.pendingMealCode}*.\nاختر تفضيل المشروب:`,
@@ -983,7 +985,7 @@ export async function processMessengerEvent(
 
       session.pendingDrinkOption = drink;
       session.step = 'SELECTING_SWEET';
-      messengerSessionStore.saveSession(session);
+      await messengerSessionStore.saveSessionAsync(session);
       const replySent = await dispatchReply(
         'هل ترغب في إضافة حلوى شرقي للعلبة؟',
         [
@@ -1025,7 +1027,7 @@ export async function processMessengerEvent(
       session.pendingQuantity = undefined;
       session.pendingDrinkOption = undefined;
       session.step = 'CART_REVIEW';
-      messengerSessionStore.saveSession(session);
+      await messengerSessionStore.saveSessionAsync(session);
 
       const summary = calculateMessengerCartPricing(session.items, meals);
       const replySent = await dispatchReply(formatCartText(summary), [
@@ -1053,7 +1055,7 @@ export async function processMessengerEvent(
       session.customerName = rawText;
       const next = promptNextMissingDetail(session);
       session.step = next.step;
-      messengerSessionStore.saveSession(session);
+      await messengerSessionStore.saveSessionAsync(session);
       const replySent = await dispatchReply(next.text, next.quickReplies);
       return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
     }
@@ -1069,7 +1071,7 @@ export async function processMessengerEvent(
       session.customerPhone = phone;
       const next = promptNextMissingDetail(session);
       session.step = next.step;
-      messengerSessionStore.saveSession(session);
+      await messengerSessionStore.saveSessionAsync(session);
       const replySent = await dispatchReply(next.text, next.quickReplies);
       return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
     }
@@ -1082,7 +1084,7 @@ export async function processMessengerEvent(
       session.eventName = rawText;
       const next = promptNextMissingDetail(session);
       session.step = next.step;
-      messengerSessionStore.saveSession(session);
+      await messengerSessionStore.saveSessionAsync(session);
       const replySent = await dispatchReply(next.text, next.quickReplies);
       return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
     }
@@ -1098,7 +1100,7 @@ export async function processMessengerEvent(
       session.eventDate = parsedDate;
       const next = promptNextMissingDetail(session);
       session.step = next.step;
-      messengerSessionStore.saveSession(session);
+      await messengerSessionStore.saveSessionAsync(session);
       const replySent = await dispatchReply(next.text, next.quickReplies);
       return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
     }
@@ -1114,7 +1116,7 @@ export async function processMessengerEvent(
       session.deliveryTime = parsedTime;
       const next = promptNextMissingDetail(session);
       session.step = next.step;
-      messengerSessionStore.saveSession(session);
+      await messengerSessionStore.saveSessionAsync(session);
       const replySent = await dispatchReply(next.text, next.quickReplies);
       return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
     }
@@ -1128,7 +1130,7 @@ export async function processMessengerEvent(
       session.deliveryGovernorate = gov;
       const next = promptNextMissingDetail(session);
       session.step = next.step;
-      messengerSessionStore.saveSession(session);
+      await messengerSessionStore.saveSessionAsync(session);
       const replySent = await dispatchReply(next.text, next.quickReplies);
       return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
     }
@@ -1141,7 +1143,7 @@ export async function processMessengerEvent(
       session.deliveryAddress = rawText;
       const next = promptNextMissingDetail(session);
       session.step = next.step;
-      messengerSessionStore.saveSession(session);
+      await messengerSessionStore.saveSessionAsync(session);
       const replySent = await dispatchReply(next.text, next.quickReplies);
       return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
     }
@@ -1156,13 +1158,13 @@ export async function processMessengerEvent(
       if (!summary.meetsMinimumOrder || !hasRequiredDeliveryDetails(session)) {
         const next = promptNextMissingDetail(session);
         session.step = next.step;
-        messengerSessionStore.saveSession(session);
+        await messengerSessionStore.saveSessionAsync(session);
         const replySent = await dispatchReply(next.text, next.quickReplies);
         return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
       }
 
       session.step = 'AWAITING_CONFIRMATION';
-      messengerSessionStore.saveSession(session);
+      await messengerSessionStore.saveSessionAsync(session);
       const replySent = await dispatchReply(formatFinalSummaryMessage(session, summary), [
         { content_type: 'text', title: 'تأكيد الحجز', payload: 'CONFIRM_BOOKING' },
         { content_type: 'text', title: 'تعديل', payload: 'EDIT' },

@@ -3749,13 +3749,19 @@ export const db = {
   },
 
   async getAuditLogs(bookingId?: string): Promise<AuditLog[]> {
+    const internalCodes = ['MESSENGER_SESSION', 'MESSENGER_EVENT'];
     if (databaseUrl) {
       try {
         const client = getPrismaClient();
         if (client) {
-          const whereClause = bookingId 
-            ? { OR: [{ bookingId }, { bookingCode: bookingId }] } 
-            : undefined;
+          const whereClause: any = bookingId
+            ? {
+                AND: [
+                  { bookingCode: { notIn: internalCodes } },
+                  { OR: [{ bookingId }, { bookingCode: bookingId }] },
+                ],
+              }
+            : { bookingCode: { notIn: internalCodes } };
           const logs = await client.auditLog.findMany({
             where: whereClause,
             orderBy: { timestamp: 'desc' },
@@ -3779,10 +3785,11 @@ export const db = {
     }
 
     memoryDB = loadLocalDB();
+    const visibleLogs = memoryDB.auditLogs.filter(l => !internalCodes.includes(l.bookingCode));
     if (bookingId) {
-      return memoryDB.auditLogs.filter(l => l.bookingId === bookingId || l.bookingCode === bookingId);
+      return visibleLogs.filter(l => l.bookingId === bookingId || l.bookingCode === bookingId);
     }
-    return memoryDB.auditLogs.slice(0, 50);
+    return visibleLogs.slice(0, 50);
   },
 
   async getStats() {

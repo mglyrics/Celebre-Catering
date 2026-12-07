@@ -130,10 +130,47 @@ export function createEmptySession(psid: string): MessengerSession {
   };
 }
 
+import { getPrismaClient } from '../lib/prisma';
+
+const SESSION_BOOKING_CODE = 'MESSENGER_SESSION';
+const EVENT_BOOKING_CODE = 'MESSENGER_EVENT';
+
+function getSessionRowId(psid: string): string {
+  return `ms-sess:${psid}`;
+}
+
+function getEventRowId(eventKey: string): string {
+  const digest = crypto.createHash('sha256').update(eventKey, 'utf8').digest('hex').slice(0, 48);
+  return `ms-evt:${digest}`;
+}
+
 export const messengerSessionStore = {
   getSession(psid: string): MessengerSession {
     const store = readStore();
     return store.sessions[psid] || createEmptySession(psid);
+  },
+
+  async getSessionAsync(psid: string): Promise<MessengerSession> {
+    if (process.env.DATABASE_URL) {
+      try {
+        const client = getPrismaClient();
+        if (client) {
+          const row = await client.auditLog.findUnique({
+            where: { id: getSessionRowId(psid) },
+          });
+          if (row?.details) {
+            const parsed = JSON.parse(row.details) as MessengerSession;
+            if (parsed && parsed.psid === psid) {
+              this.saveSession(parsed);
+              return parsed;
+            }
+          }
+        }
+      } catch (err: any) {
+        console.warn('[Messenger SessionStore] DB read fallback to local:', err?.message || err);
+      }
+    }
+    return this.getSession(psid);
   },
 
   saveSession(session: MessengerSession): MessengerSession {
@@ -147,9 +184,45 @@ export const messengerSessionStore = {
     return updated;
   },
 
+  async saveSessionAsync(session: MessengerSession): Promise<MessengerSession> {
+    const updated = this.saveSession(session);
+    if (process.env.DATABASE_URL) {
+      try {
+        const client = getPrismaClient();
+        if (client) {
+          const rowId = getSessionRowId(updated.psid);
+          const serialized = JSON.stringify(updated);
+          await client.auditLog.upsert({
+            where: { id: rowId },
+            create: {
+              id: rowId,
+              bookingId: null,
+              bookingCode: SESSION_BOOKING_CODE,
+              action: 'MESSENGER_STATE',
+              performedBy: updated.psid,
+              details: serialized,
+            },
+            update: {
+              details: serialized,
+              timestamp: new Date(),
+            },
+          });
+        }
+      } catch (err: any) {
+        console.warn('[Messenger SessionStore] DB save fallback to local:', err?.message || err);
+      }
+    }
+    return updated;
+  },
+
   resetSession(psid: string): MessengerSession {
     const fresh = createEmptySession(psid);
     return this.saveSession(fresh);
+  },
+
+  async resetSessionAsync(psid: string): Promise<MessengerSession> {
+    const fresh = createEmptySession(psid);
+    return await this.saveSessionAsync(fresh);
   },
 
   getProcessedEvent(eventKey: string): ProcessedEventRecord | null {
@@ -158,11 +231,66 @@ export const messengerSessionStore = {
     return store.processedEvents[eventKey] || null;
   },
 
+  async getProcessedEventAsync(eventKey: string): Promise<ProcessedEventRecord | null> {
+    if (!eventKey) return null;
+    const local = this.getProcessedEvent(eventKey);
+    if (local) return local;
+
+    if (process.env.DATABASE_URL) {
+      try {
+        const client = getPrismaClient();
+        if (client) {
+          const row = await client.auditLog.findUnique({
+            where: { id: getEventRowId(eventKey) },
+          });
+          if (row?.details) {
+            const parsed = JSON.parse(row.details) as ProcessedEventRecord;
+            if (parsed?.eventKey === eventKey) {
+              this.markEventProcessed(parsed);
+              return parsed;
+            }
+          }
+        }
+      } catch {}
+    }
+    return null;
+  },
+
   markEventProcessed(record: ProcessedEventRecord): void {
     if (!record.eventKey) return;
     const store = readStore();
     store.processedEvents[record.eventKey] = record;
     writeStore(store);
+  },
+
+  async markEventProcessedAsync(record: ProcessedEventRecord): Promise<void> {
+    if (!record.eventKey) return;
+    this.markEventProcessed(record);
+    if (process.env.DATABASE_URL) {
+      try {
+        const client = getPrismaClient();
+        if (client) {
+          const rowId = getEventRowId(record.eventKey);
+          const serialized = JSON.stringify(record);
+          await client.auditLog.upsert({
+            where: { id: rowId },
+            create: {
+              id: rowId,
+              bookingId: record.bookingId || null,
+              bookingCode: EVENT_BOOKING_CODE,
+              action: 'MESSENGER_EVENT',
+              performedBy: record.psid,
+              details: serialized,
+            },
+            update: {
+              bookingId: record.bookingId || null,
+              details: serialized,
+              timestamp: new Date(),
+            },
+          });
+        }
+      } catch {}
+    }
   },
 
   acquireLock(lockKey: string): boolean {
@@ -183,3 +311,4 @@ export const messengerSessionStore = {
     }
   },
 };
+
