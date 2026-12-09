@@ -4,15 +4,67 @@ export interface MessengerQuickReply {
   payload: string;
 }
 
+export type MessengerButton =
+  | {
+      type: 'postback';
+      title: string;
+      payload: string;
+    }
+  | {
+      type: 'web_url';
+      title: string;
+      url: string;
+      webview_height_ratio?: 'compact' | 'tall' | 'full';
+    };
+
+export interface MessengerGenericElement {
+  title: string;
+  subtitle?: string;
+  image_url?: string;
+  default_action?: {
+    type: 'web_url';
+    url: string;
+    webview_height_ratio?: 'compact' | 'tall' | 'full';
+  };
+  buttons?: MessengerButton[];
+}
+
+export type MessengerAttachment =
+  | {
+      type: 'template';
+      payload: {
+        template_type: 'generic';
+        image_aspect_ratio?: 'horizontal' | 'square';
+        elements: MessengerGenericElement[];
+      };
+    }
+  | {
+      type: 'template';
+      payload: {
+        template_type: 'button';
+        text: string;
+        buttons: MessengerButton[];
+      };
+    }
+  | {
+      type: 'image';
+      payload: {
+        url: string;
+        is_reusable?: boolean;
+      };
+    };
+
 export interface OutboundMessengerMessage {
   psid: string;
   text: string;
+  attachment?: MessengerAttachment;
   quickReplies?: MessengerQuickReply[];
 }
 
 export interface MessengerSendResult {
   sent: boolean;
   skipped?: boolean;
+  usedFallbackText?: boolean;
   messageId?: string;
   errorStatus?: number;
 }
@@ -41,6 +93,17 @@ type HandoverTestDispatcherFn = (
 
 let testDispatcher: TestDispatcherFn | null = null;
 let handoverTestDispatcher: HandoverTestDispatcherFn | null = null;
+
+/**
+ * Current Meta Graph API version aligned with Meta App Webhook/Messenger settings.
+ * Can be overridden via META_GRAPH_API_VERSION environment variable if needed.
+ */
+export const DEFAULT_META_GRAPH_API_VERSION = 'v27.0';
+
+export function getMessengerGraphApiVersion(): string {
+  const configured = (process.env.META_GRAPH_API_VERSION || DEFAULT_META_GRAPH_API_VERSION).trim();
+  return /^v\d+\.\d+$/.test(configured) ? configured : DEFAULT_META_GRAPH_API_VERSION;
+}
 
 /**
  * Default Meta Page Inbox / Business Suite App ID used in Conversation Routing / Handover Protocol.
@@ -76,6 +139,136 @@ export function isHandoverApiEnabled(): boolean {
   return (process.env.META_HANDOVER_ENABLED || '').trim().toLowerCase() !== 'false';
 }
 
+function truncateSafe(value: string, maxLen: number): string {
+  const cleaned = value.trim();
+  if (cleaned.length <= maxLen) return cleaned;
+  return `${cleaned.slice(0, Math.max(0, maxLen - 3)).trim()}...`;
+}
+
+function normalizeButtons(buttons?: MessengerButton[]): MessengerButton[] | undefined {
+  if (!Array.isArray(buttons) || buttons.length === 0) return undefined;
+  return buttons.slice(0, 3).map((btn) => {
+    const title = btn.title.trim().slice(0, 20);
+    if (btn.type === 'web_url') {
+      return {
+        type: 'web_url',
+        title,
+        url: btn.url,
+        ...(btn.webview_height_ratio ? { webview_height_ratio: btn.webview_height_ratio } : {}),
+      };
+    }
+    return {
+      type: 'postback',
+      title,
+      payload: btn.payload.slice(0, 1000),
+    };
+  });
+}
+
+function normalizeAttachment(attachment: MessengerAttachment): MessengerAttachment {
+  if (attachment.type === 'image') {
+    return {
+      type: 'image',
+      payload: {
+        url: attachment.payload.url,
+        ...(typeof attachment.payload.is_reusable === 'boolean'
+          ? { is_reusable: attachment.payload.is_reusable }
+          : {}),
+      },
+    };
+  }
+
+  if (attachment.payload.template_type === 'button') {
+    const normalizedBtns = normalizeButtons(attachment.payload.buttons) || [];
+    return {
+      type: 'template',
+      payload: {
+        template_type: 'button',
+        text: attachment.payload.text.trim().slice(0, 640),
+        buttons: normalizedBtns,
+      },
+    };
+  }
+
+  return {
+    type: 'template',
+    payload: {
+      template_type: 'generic',
+      image_aspect_ratio: attachment.payload.image_aspect_ratio || 'square',
+      elements: attachment.payload.elements.slice(0, 10).map((el) => {
+        const normalizedBtns = normalizeButtons(el.buttons);
+        return {
+          title: truncateSafe(el.title, 80),
+          ...(el.subtitle ? { subtitle: truncateSafe(el.subtitle, 80) } : {}),
+          ...(el.image_url ? { image_url: el.image_url } : {}),
+          ...(el.default_action ? { default_action: el.default_action } : {}),
+          ...(normalizedBtns ? { buttons: normalizedBtns } : {}),
+        };
+      }),
+    },
+  };
+}
+
+export function buildMessengerGraphMessagePayload(
+  msg: OutboundMessengerMessage,
+  options?: { forceTextOnly?: boolean }
+): Record<string, unknown> {
+  const quickReplies =
+    Array.isArray(msg.quickReplies) && msg.quickReplies.length > 0
+      ? msg.quickReplies.slice(0, 13).map((qr) => ({
+          content_type: 'text' as const,
+          title: qr.title.trim().slice(0, 20),
+          payload: qr.payload.slice(0, 1000),
+        }))
+      : undefined;
+
+  const messageBody: Record<string, unknown> =
+    msg.attachment && !options?.forceTextOnly
+      ? {
+          attachment: normalizeAttachment(msg.attachment),
+          ...(quickReplies ? { quick_replies: quickReplies } : {}),
+        }
+      : {
+          text: msg.text.slice(0, 1950),
+          ...(quickReplies ? { quick_replies: quickReplies } : {}),
+        };
+
+  return {
+    messaging_type: 'RESPONSE',
+    recipient: { id: msg.psid },
+    message: messageBody,
+  };
+}
+
+async function postGraphMessage(
+  apiVersion: string,
+  pageAccessToken: string,
+  payload: Record<string, unknown>
+): Promise<{ ok: boolean; status: number; messageId?: string; errDetail?: string }> {
+  const response = await fetch(`https://graph.facebook.com/${apiVersion}/me/messages`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${pageAccessToken}`,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    let errDetail = '';
+    try {
+      const errJson = (await response.json()) as { error?: { code?: number; message?: string } };
+      if (errJson?.error) {
+        errDetail = ` (code=${errJson.error.code || 'unknown'}: ${String(errJson.error.message || '').slice(0, 140)})`;
+      }
+    } catch {}
+    return { ok: false, status: response.status, errDetail };
+  }
+
+  const data = (await response.json()) as { message_id?: string };
+  return { ok: true, status: response.status, messageId: data?.message_id };
+}
+
 export async function sendMessengerMessage(
   msg: OutboundMessengerMessage
 ): Promise<MessengerSendResult> {
@@ -89,47 +282,33 @@ export async function sendMessengerMessage(
     return { sent: false, skipped: true };
   }
 
-  const payload: Record<string, unknown> = {
-    messaging_type: 'RESPONSE',
-    recipient: { id: msg.psid },
-    message: {
-      text: msg.text.slice(0, 1950),
-      ...(Array.isArray(msg.quickReplies) && msg.quickReplies.length > 0
-        ? {
-            quick_replies: msg.quickReplies.slice(0, 13).map((qr) => ({
-              content_type: 'text',
-              title: qr.title.slice(0, 20),
-              payload: qr.payload,
-            })),
-          }
-        : {}),
-    },
-  };
+  const apiVersion = getMessengerGraphApiVersion();
+  const payload = buildMessengerGraphMessagePayload(msg);
 
   try {
-    const response = await fetch('https://graph.facebook.com/v21.0/me/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${pageAccessToken}`,
-      },
-      body: JSON.stringify(payload),
-    });
-
-    if (!response.ok) {
-      let errDetail = '';
-      try {
-        const errJson = (await response.json()) as { error?: { code?: number; message?: string } };
-        if (errJson?.error) {
-          errDetail = ` (code=${errJson.error.code || 'unknown'}: ${String(errJson.error.message || '').slice(0, 140)})`;
-        }
-      } catch {}
-      console.warn(`[Messenger Client] Graph API send failed with HTTP ${response.status}${errDetail}`);
-      return { sent: false, errorStatus: response.status };
+    const primaryResult = await postGraphMessage(apiVersion, pageAccessToken, payload);
+    if (primaryResult.ok) {
+      return { sent: true, messageId: primaryResult.messageId };
     }
 
-    const data = (await response.json()) as { message_id?: string };
-    return { sent: true, messageId: data?.message_id };
+    console.warn(
+      `[Messenger Client] Graph API (${apiVersion}) send failed with HTTP ${primaryResult.status}${primaryResult.errDetail || ''}`
+    );
+
+    // Safe fallback to clean Arabic text if a rich template/image fails on Meta Graph API
+    if (msg.attachment && msg.text.trim()) {
+      const fallbackPayload = buildMessengerGraphMessagePayload(msg, { forceTextOnly: true });
+      const fallbackResult = await postGraphMessage(apiVersion, pageAccessToken, fallbackPayload);
+      if (fallbackResult.ok) {
+        return {
+          sent: true,
+          usedFallbackText: true,
+          messageId: fallbackResult.messageId,
+        };
+      }
+    }
+
+    return { sent: false, errorStatus: primaryResult.status };
   } catch (err: any) {
     console.warn('[Messenger Client] Network error dispatching Messenger reply:', err?.message || err);
     return { sent: false };
@@ -162,8 +341,10 @@ async function callThreadControlEndpoint(
     return { ok: false, skipped: true, reason: 'MISSING_PAGE_ACCESS_TOKEN' };
   }
 
+  const apiVersion = getMessengerGraphApiVersion();
+
   try {
-    const response = await fetch(`https://graph.facebook.com/v21.0/me/${endpoint}`, {
+    const response = await fetch(`https://graph.facebook.com/${apiVersion}/me/${endpoint}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -192,7 +373,7 @@ async function callThreadControlEndpoint(
       const isNotSupportedOrNotOwner = errCode === 100 || response.status === 400;
 
       console.warn(
-        `[Messenger Handover] ${endpoint} failed HTTP ${response.status} (code=${errCode || 'unknown'}: ${errMsg || 'no_message'})`
+        `[Messenger Handover] ${endpoint} (${apiVersion}) failed HTTP ${response.status} (code=${errCode || 'unknown'}: ${errMsg || 'no_message'})`
       );
       return {
         ok: false,

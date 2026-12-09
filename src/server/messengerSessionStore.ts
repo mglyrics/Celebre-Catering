@@ -38,6 +38,7 @@ export interface MessengerSession {
   step: MessengerConversationStep;
   threadOwner?: MessengerThreadOwner;
   selectedCategory?: 'mix_box' | 'sandwich_box';
+  menuPage?: number;
   pendingMealCode?: string;
   pendingQuantity?: number;
   pendingDrinkOption?: DrinkModification;
