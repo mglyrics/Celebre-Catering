@@ -96,6 +96,9 @@ const EXPLICIT_BOOKING_PAYLOADS = new Set([
   'MIX_BOX',
   'SANDWICH_BOX',
   'ADD_MORE_MEALS',
+  'VIEW_CART',
+  'CART_CLEAR',
+  'CART_MANAGE_LIST',
   'PROCEED_CHECKOUT',
 ]);
 
@@ -112,7 +115,8 @@ export function isExplicitBookingIntent(command: string, rawPayload?: string): b
       payload.startsWith('SELECT_MEAL:') ||
       payload.startsWith('MEAL_DETAILS:') ||
       payload.startsWith('MENU_PAGE:') ||
-      payload.startsWith('SELECT_QTY:'))
+      payload.startsWith('SELECT_QTY:') ||
+      payload.startsWith('CART_'))
   ) {
     return true;
   }
@@ -125,7 +129,8 @@ export function isExplicitBookingIntent(command: string, rawPayload?: string): b
     normalized.startsWith('SELECT_MEAL:') ||
     normalized.startsWith('MEAL_DETAILS:') ||
     normalized.startsWith('MENU_PAGE:') ||
-    normalized.startsWith('SELECT_QTY:')
+    normalized.startsWith('SELECT_QTY:') ||
+    normalized.startsWith('CART_')
   ) {
     return true;
   }
@@ -603,6 +608,14 @@ export function buildCategoryMenuReply(
     payload: 'BACK_TO_CATEGORIES',
   });
 
+  if (cartTotalMealsCount > 0) {
+    quickReplies.push({
+      content_type: 'text',
+      title: `مراجعة السلة (${cartTotalMealsCount})`.slice(0, 20),
+      payload: 'VIEW_CART',
+    });
+  }
+
   if (cartTotalMealsCount >= MINIMUM_ORDER_MEALS) {
     quickReplies.push({
       content_type: 'text',
@@ -662,24 +675,143 @@ export function buildMealDetailReply(meal: Meal): {
   return { text, attachment, quickReplies };
 }
 
-function formatCartText(summary: MessengerCartSummary): string {
+function addOrMergeCartItem(session: MessengerSession, newItem: MessengerCartItem): void {
+  const existing = session.items.find(
+    (it) =>
+      it.mealCode.toLowerCase() === newItem.mealCode.toLowerCase() &&
+      it.drinkOption === newItem.drinkOption &&
+      it.orientalSweetOption === newItem.orientalSweetOption
+  );
+  if (existing) {
+    existing.quantity = Math.min(5000, existing.quantity + newItem.quantity);
+  } else {
+    session.items.push(newItem);
+  }
+}
+
+function formatCartText(summary: MessengerCartSummary, banner?: string): string {
   const lines = summary.items.map((it, idx) => {
     const modText = it.orientalSweetLabel ? it.orientalSweetLabel : it.drinkLabel;
-    return `${idx + 1}) ${it.mealCode} (${it.quantity} وجبة) — ${modText}\n   سعر الوحدة: ${it.unitDistributorPrice} ج | الإجمالي: *${it.lineTotalDistributorPrice} ج*`;
+    return (
+      `${idx + 1}) ${it.mealCode} — ${it.mealName}\n` +
+      `   الكمية: ${it.quantity} وجبة | ${modText}\n` +
+      `   سعر الوحدة: ${it.unitDistributorPrice} ج | الإجمالي: ${it.lineTotalDistributorPrice} ج`
+    );
   });
 
   const minNote = summary.meetsMinimumOrder
     ? `✅ الطلب مستوفي الحد الأدنى (${summary.totalMealsCount} وجبة).`
-    : `⚠️ الحد الأدنى للطلب ${MINIMUM_ORDER_MEALS} وجبة. المتاح حاليًا ${summary.totalMealsCount} وجبة (متبقي ${summary.missingMealsCount} وجبة).`;
+    : `⚠️ الحد الأدنى للطلب ${MINIMUM_ORDER_MEALS} وجبة. المتاح حالياً ${summary.totalMealsCount} وجبة (متبقي ${summary.missingMealsCount} وجبة).`;
 
+  const header = banner ? `${banner}\n\n` : '';
   return (
-    `🛒 *تفاصيل طلبك الحالي:*\n` +
+    `${header}🛒 سلة الطلب ومراجعة الأسعار:\n` +
     `${lines.join('\n')}\n` +
     `-----------------------\n` +
-    `إجمالي الوجبات: *${summary.totalMealsCount} وجبة*\n` +
-    `الإجمالي التقديري: *${summary.totalDistributorPrice} جنيه مصري*\n` +
+    `إجمالي الوجبات: ${summary.totalMealsCount} وجبة\n` +
+    `الإجمالي النهائي للطلب: ${summary.totalDistributorPrice} جنيه مصري\n` +
     `${minNote}`
   );
+}
+
+export function buildCartReviewReply(
+  items: MessengerCartItem[],
+  meals: Meal[],
+  banner?: string
+): {
+  summary: MessengerCartSummary;
+  text: string;
+  attachment?: MessengerAttachment;
+  quickReplies: MessengerQuickReply[];
+} {
+  const summary = calculateMessengerCartPricing(items, meals);
+  const text = formatCartText(summary, banner);
+
+  const summaryCard: MessengerGenericElement = {
+    title: `🛒 السلة: ${summary.totalMealsCount} وجبة | ${summary.totalDistributorPrice} ج`,
+    subtitle: summary.meetsMinimumOrder
+      ? `✅ مستوفي الحد الأدنى (50+) • اسحب لتعديل أو حذف صنف`
+      : `⚠️ متبقي ${summary.missingMealsCount} وجبة للحد الأدنى (50) • اسحب للتعديل`,
+    image_url: toAbsolutePublicImageUrl(CELEBRE_CONFIG.boxImage),
+    buttons: summary.meetsMinimumOrder
+      ? [
+          { type: 'postback', title: 'إتمام الطلب الآن', payload: 'PROCEED_CHECKOUT' },
+          { type: 'postback', title: 'تعديل / حذف صنف', payload: 'CART_MANAGE_LIST' },
+          { type: 'postback', title: 'إضافة وجبة أخرى', payload: 'ADD_MORE_MEALS' },
+        ]
+      : [
+          { type: 'postback', title: 'إضافة وجبة أخرى', payload: 'ADD_MORE_MEALS' },
+          { type: 'postback', title: 'تعديل / حذف صنف', payload: 'CART_MANAGE_LIST' },
+          { type: 'postback', title: 'تفريغ السلة', payload: 'CART_CLEAR' },
+        ],
+  };
+
+  const itemCards: MessengerGenericElement[] = summary.items.slice(0, 9).map((it, idx) => {
+    const mealObj = meals.find((m) => m.code.toLowerCase() === it.mealCode.toLowerCase());
+    const modText = it.orientalSweetLabel ? it.orientalSweetLabel : it.drinkLabel;
+    return {
+      title: `${idx + 1}) ${it.mealCode} × ${it.quantity} = ${it.lineTotalDistributorPrice} ج`,
+      subtitle: `${it.unitDistributorPrice} ج/وجبة • ${modText}`,
+      image_url: toAbsolutePublicImageUrl(mealObj?.image),
+      buttons: [
+        { type: 'postback', title: 'تعديل الكمية', payload: `CART_EDIT_QTY:${idx}` },
+        { type: 'postback', title: '+10 وجبات', payload: `CART_INC_10:${idx}` },
+        { type: 'postback', title: 'حذف الصنف', payload: `CART_REMOVE:${idx}` },
+      ],
+    };
+  });
+
+  const attachment: MessengerAttachment = {
+    type: 'template',
+    payload: {
+      template_type: 'generic',
+      image_aspect_ratio: 'square',
+      elements: [summaryCard, ...itemCards],
+    },
+  };
+
+  const quickReplies: MessengerQuickReply[] = [
+    ...(summary.meetsMinimumOrder
+      ? [{ content_type: 'text' as const, title: 'إتمام الطلب', payload: 'PROCEED_CHECKOUT' }]
+      : []),
+    { content_type: 'text', title: 'تعديل / حذف صنف', payload: 'CART_MANAGE_LIST' },
+    { content_type: 'text', title: 'إضافة وجبة أخرى', payload: 'ADD_MORE_MEALS' },
+    { content_type: 'text', title: 'العودة للأقسام', payload: 'BACK_TO_CATEGORIES' },
+  ];
+
+  return { summary, text, attachment, quickReplies };
+}
+
+function buildCartItemEditPrompt(
+  session: MessengerSession,
+  idx: number,
+  meals: Meal[]
+): {
+  text: string;
+  quickReplies: MessengerQuickReply[];
+} {
+  const item = session.items[idx];
+  const priced = calculateMessengerCartPricing([item], meals).items[0];
+  const modText = priced.orientalSweetLabel ? priced.orientalSweetLabel : priced.drinkLabel;
+
+  const text =
+    `تعديل الصنف رقم ${idx + 1}: ${priced.mealCode} — ${priced.mealName}\n` +
+    `الكمية الحالية: ${priced.quantity} وجبة\n` +
+    `الإضافات: ${modText}\n` +
+    `سعر الوحدة: ${priced.unitDistributorPrice} ج | إجمالي الصنف: ${priced.lineTotalDistributorPrice} ج\n\n` +
+    `اختر تعديلاً سريعاً من الأزرار بالأسفل أو اكتب الكمية الجديدة مباشرة (مثال: 60):`;
+
+  const quickReplies: MessengerQuickReply[] = [
+    { content_type: 'text', title: '+10 وجبات', payload: 'CART_DELTA:10' },
+    ...(item.quantity > 10
+      ? [{ content_type: 'text' as const, title: '-10 وجبات', payload: 'CART_DELTA:-10' }]
+      : []),
+    { content_type: 'text', title: '50 وجبة', payload: 'CART_SET_QTY:50' },
+    { content_type: 'text', title: 'حذف الصنف', payload: `CART_REMOVE:${idx}` },
+    { content_type: 'text', title: 'العودة للسلة', payload: 'VIEW_CART' },
+  ];
+
+  return { text, quickReplies };
 }
 
 function formatFinalSummaryMessage(session: MessengerSession, summary: MessengerCartSummary): string {
@@ -1336,23 +1468,268 @@ export async function processMessengerEvent(
       return { handled: true, psid, step: session.step, action: 'MEAL_SELECTED', replySent };
     }
 
-    // Edit summary -> return to cart review or details
+    // Edit summary -> return to interactive cart review
     if (session.step === 'AWAITING_CONFIRMATION' && /^(تعديل|رجوع|EDIT)$/i.test(command)) {
       session.step = 'CART_REVIEW';
+      session.editingCartIndex = undefined;
+      await messengerSessionStore.saveSessionAsync(session);
+      const cartReply = buildCartReviewReply(session.items, meals);
+      const replySent = await dispatchReply(
+        cartReply.text,
+        cartReply.quickReplies,
+        true,
+        cartReply.attachment
+      );
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        action: 'DATA_COLLECTED',
+        totalDistributorPrice: cartReply.summary.totalDistributorPrice,
+        replySent,
+      };
+    }
+
+    // View interactive cart anytime
+    if (
+      command === 'VIEW_CART' ||
+      /^(عرض السلة|مراجعة السلة|السلة|مراجعة الطلب|العودة للسلة)$/i.test(command)
+    ) {
+      session.editingCartIndex = undefined;
+      if (session.items.length === 0) {
+        session.step = 'BROWSING_CATEGORY';
+        await messengerSessionStore.saveSessionAsync(session);
+        const emptyWelcome = buildWelcomeCategoryReply('سلة الطلب فارغة حالياً — اختر قسماً للبدء:');
+        const replySent = await dispatchReply(
+          emptyWelcome.text,
+          emptyWelcome.quickReplies,
+          true,
+          emptyWelcome.attachment
+        );
+        return { handled: true, psid, step: session.step, action: 'MENU_SHOWN', replySent };
+      }
+
+      session.step = 'CART_REVIEW';
+      await messengerSessionStore.saveSessionAsync(session);
+      const cartReply = buildCartReviewReply(session.items, meals);
+      const replySent = await dispatchReply(
+        cartReply.text,
+        cartReply.quickReplies,
+        true,
+        cartReply.attachment
+      );
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        action: 'DATA_COLLECTED',
+        totalDistributorPrice: cartReply.summary.totalDistributorPrice,
+        replySent,
+      };
+    }
+
+    // Clear entire cart
+    if (command === 'CART_CLEAR' || /^(تفريغ السلة|مسح السلة)$/i.test(command)) {
+      session.items = [];
+      session.editingCartIndex = undefined;
+      session.pendingMealCode = undefined;
+      session.pendingQuantity = undefined;
+      session.step = 'BROWSING_CATEGORY';
+      await messengerSessionStore.saveSessionAsync(session);
+      const clearedWelcome = buildWelcomeCategoryReply('تم تفريغ سلة الطلب. يمكنك بدء الاختيار من جديد:');
+      const replySent = await dispatchReply(
+        clearedWelcome.text,
+        clearedWelcome.quickReplies,
+        true,
+        clearedWelcome.attachment
+      );
+      return { handled: true, psid, step: session.step, action: 'MENU_SHOWN', replySent };
+    }
+
+    // Manage/Edit/Delete Cart Items Menu
+    if (
+      command === 'CART_MANAGE_LIST' ||
+      /^(تعديل \/ حذف صنف|تعديل السلة|ادارة السلة|إدارة السلة|حذف صنف)$/i.test(command)
+    ) {
+      if (session.items.length === 0) {
+        session.step = 'BROWSING_CATEGORY';
+        session.editingCartIndex = undefined;
+        await messengerSessionStore.saveSessionAsync(session);
+        const emptyWelcome = buildWelcomeCategoryReply('سلة الطلب فارغة حالياً — اختر قسماً للبدء:');
+        const replySent = await dispatchReply(
+          emptyWelcome.text,
+          emptyWelcome.quickReplies,
+          true,
+          emptyWelcome.attachment
+        );
+        return { handled: true, psid, step: session.step, action: 'MENU_SHOWN', replySent };
+      }
+
+      if (session.items.length === 1) {
+        session.editingCartIndex = 0;
+        session.step = 'CART_EDIT_ITEM';
+        await messengerSessionStore.saveSessionAsync(session);
+        const editPrompt = buildCartItemEditPrompt(session, 0, meals);
+        const replySent = await dispatchReply(editPrompt.text, editPrompt.quickReplies);
+        return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
+      }
+
+      session.step = 'CART_REVIEW';
+      session.editingCartIndex = undefined;
       await messengerSessionStore.saveSessionAsync(session);
       const summary = calculateMessengerCartPricing(session.items, meals);
-      const replySent = await dispatchReply(
-        `${formatCartText(summary)}\n\nيمكنك إضافة وجبة أخرى أو الضغط على إتمام الطلب لإدخال البيانات.`,
-        [
-          { content_type: 'text', title: 'إضافة وجبة أخرى', payload: 'ADD_MORE_MEALS' },
-          { content_type: 'text', title: 'إتمام الطلب', payload: 'PROCEED_CHECKOUT' },
-        ]
+      const manageLines = summary.items.map(
+        (it, i) => `${i + 1}) ${it.mealCode} (${it.quantity} وجبة) — ${it.lineTotalDistributorPrice} ج`
       );
+      const manageQuickReplies: MessengerQuickReply[] = [];
+      for (let i = 0; i < Math.min(summary.items.length, 4); i++) {
+        const it = summary.items[i];
+        manageQuickReplies.push({
+          content_type: 'text',
+          title: `تعديل #${i + 1} ${it.mealCode}`.slice(0, 20),
+          payload: `CART_EDIT_QTY:${i}`,
+        });
+        manageQuickReplies.push({
+          content_type: 'text',
+          title: `حذف #${i + 1} ${it.mealCode}`.slice(0, 20),
+          payload: `CART_REMOVE:${i}`,
+        });
+      }
+      manageQuickReplies.push({ content_type: 'text', title: 'تفريغ السلة', payload: 'CART_CLEAR' });
+      manageQuickReplies.push({ content_type: 'text', title: 'العودة للسلة', payload: 'VIEW_CART' });
+
+      const replySent = await dispatchReply(
+        `إدارة أصناف السلة:\n${manageLines.join('\n')}\n\nاختر الصنف الذي تريد تعديل كميته أو حذفه:`,
+        manageQuickReplies
+      );
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        action: 'DATA_COLLECTED',
+        totalDistributorPrice: summary.totalDistributorPrice,
+        replySent,
+      };
+    }
+
+    // Increment cart item by +10 (CART_INC_10:index)
+    const cartIncMatch = command.match(/^CART_INC_10:(\d+)$/);
+    if (cartIncMatch) {
+      const idx = Number(cartIncMatch[1]);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= session.items.length) {
+        const replySent = await dispatchReply('تعذر العثور على الصنف المطلوب في السلة.', [
+          { content_type: 'text', title: 'العودة للسلة', payload: 'VIEW_CART' },
+        ]);
+        return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
+      }
+
+      session.items[idx].quantity = Math.min(5000, session.items[idx].quantity + 10);
+      session.step = 'CART_REVIEW';
+      session.editingCartIndex = undefined;
+      await messengerSessionStore.saveSessionAsync(session);
+      const cartReply = buildCartReviewReply(
+        session.items,
+        meals,
+        `✅ تم زيادة كمية ${session.items[idx].mealCode} إلى ${session.items[idx].quantity} وجبة.`
+      );
+      const replySent = await dispatchReply(
+        cartReply.text,
+        cartReply.quickReplies,
+        true,
+        cartReply.attachment
+      );
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        action: 'DATA_COLLECTED',
+        totalDistributorPrice: cartReply.summary.totalDistributorPrice,
+        replySent,
+      };
+    }
+
+    // Remove item from cart (CART_REMOVE:index)
+    const cartRemoveMatch = command.match(/^CART_REMOVE:(\d+)$/);
+    if (cartRemoveMatch) {
+      const idx = Number(cartRemoveMatch[1]);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= session.items.length) {
+        const replySent = await dispatchReply('تعذر العثور على الصنف المطلوب حذفه في السلة.', [
+          { content_type: 'text', title: 'العودة للسلة', payload: 'VIEW_CART' },
+        ]);
+        return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
+      }
+
+      const removed = session.items[idx];
+      session.items.splice(idx, 1);
+      session.editingCartIndex = undefined;
+
+      if (session.items.length === 0) {
+        session.step = 'BROWSING_CATEGORY';
+        await messengerSessionStore.saveSessionAsync(session);
+        const emptyAfterRemove = buildWelcomeCategoryReply(
+          `تم حذف ${removed.mealCode} من السلة. السلة فارغة حالياً — اختر قسماً لإضافة وجبة:`
+        );
+        const replySent = await dispatchReply(
+          emptyAfterRemove.text,
+          emptyAfterRemove.quickReplies,
+          true,
+          emptyAfterRemove.attachment
+        );
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          action: 'DATA_COLLECTED',
+          totalDistributorPrice: 0,
+          replySent,
+        };
+      }
+
+      session.step = 'CART_REVIEW';
+      await messengerSessionStore.saveSessionAsync(session);
+      const cartReply = buildCartReviewReply(
+        session.items,
+        meals,
+        `تم حذف ${removed.mealCode} من السلة وتحديث الإجمالي.`
+      );
+      const replySent = await dispatchReply(
+        cartReply.text,
+        cartReply.quickReplies,
+        true,
+        cartReply.attachment
+      );
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        action: 'DATA_COLLECTED',
+        totalDistributorPrice: cartReply.summary.totalDistributorPrice,
+        replySent,
+      };
+    }
+
+    // Enter edit quantity mode for cart item (CART_EDIT_QTY:index)
+    const cartEditMatch = command.match(/^CART_EDIT_QTY:(\d+)$/);
+    if (cartEditMatch) {
+      const idx = Number(cartEditMatch[1]);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= session.items.length) {
+        const replySent = await dispatchReply('تعذر العثور على الصنف المطلوب تعديله في السلة.', [
+          { content_type: 'text', title: 'العودة للسلة', payload: 'VIEW_CART' },
+        ]);
+        return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
+      }
+
+      session.editingCartIndex = idx;
+      session.step = 'CART_EDIT_ITEM';
+      await messengerSessionStore.saveSessionAsync(session);
+      const editPrompt = buildCartItemEditPrompt(session, idx, meals);
+      const replySent = await dispatchReply(editPrompt.text, editPrompt.quickReplies);
       return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
     }
 
     if (command === 'ADD_MORE_MEALS' || /^(اضافة وجبة|إضافة وجبة|إضافة وجبة أخرى)$/i.test(command)) {
       session.step = 'BROWSING_CATEGORY';
+      session.editingCartIndex = undefined;
       session.pendingMealCode = undefined;
       session.pendingQuantity = undefined;
       await messengerSessionStore.saveSessionAsync(session);
@@ -1373,6 +1750,7 @@ export async function processMessengerEvent(
       (session.step === 'CART_REVIEW' &&
         /^(تمام|ماشي|كمل|أكمل|اكمل|استكمال|حجز|احجز|تجهيز الحجز|تثبيت الطلب)$/i.test(command))
     ) {
+      session.editingCartIndex = undefined;
       if (session.items.length === 0) {
         const replySent = await dispatchReply(
           'سلة الطلب فارغة حاليًا. يرجى اختيار وجبة واحدة على الأقل (الحد الأدنى 50 وجبة).'
@@ -1390,6 +1768,7 @@ export async function processMessengerEvent(
           [
             { content_type: 'text', title: 'ميكس بوكس', payload: 'CATEGORY:mix_box' },
             { content_type: 'text', title: 'ساندوتش بوكس', payload: 'CATEGORY:sandwich_box' },
+            { content_type: 'text', title: 'تعديل / حذف صنف', payload: 'CART_MANAGE_LIST' },
           ]
         );
         return { handled: true, psid, step: session.step, action: 'MINIMUM_NOT_MET', replySent };
@@ -1400,6 +1779,67 @@ export async function processMessengerEvent(
       await messengerSessionStore.saveSessionAsync(session);
       const replySent = await dispatchReply(nextPrompt.text, nextPrompt.quickReplies);
       return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
+    }
+
+    // Handle cart quantity update while in CART_EDIT_ITEM
+    if (
+      session.step === 'CART_EDIT_ITEM' &&
+      typeof session.editingCartIndex === 'number' &&
+      session.items[session.editingCartIndex]
+    ) {
+      const idx = session.editingCartIndex;
+      const targetItem = session.items[idx];
+      let nextQty: number | null = null;
+
+      const deltaMatch = command.match(/^CART_DELTA:(-?\d+)$/);
+      const setMatch = command.match(/^CART_SET_QTY:(\d+)$/);
+      if (deltaMatch) {
+        nextQty = targetItem.quantity + Number(deltaMatch[1]);
+      } else if (setMatch) {
+        nextQty = Number(setMatch[1]);
+      } else {
+        const cleanedQtyInput = normalizeArabicDigits(command).trim();
+        const singleQtyMatch = cleanedQtyInput.match(/^(\d+)(?:\s*(?:وجبة|وجبات|بوكس))?$/);
+        if (singleQtyMatch) {
+          nextQty = Math.floor(Number(singleQtyMatch[1]));
+        }
+      }
+
+      if (nextQty === null || !Number.isFinite(nextQty) || nextQty < 1 || nextQty > 5000) {
+        const replySent = await dispatchReply(
+          'يرجى إدخال كمية صحيحة بين 1 و 5000 وجبة، أو الضغط على «حذف الصنف» لإزالته من السلة:',
+          [
+            { content_type: 'text', title: '+10 وجبات', payload: 'CART_DELTA:10' },
+            { content_type: 'text', title: 'حذف الصنف', payload: `CART_REMOVE:${idx}` },
+            { content_type: 'text', title: 'العودة للسلة', payload: 'VIEW_CART' },
+          ]
+        );
+        return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
+      }
+
+      session.items[idx].quantity = nextQty;
+      session.editingCartIndex = undefined;
+      session.step = 'CART_REVIEW';
+      await messengerSessionStore.saveSessionAsync(session);
+      const cartReply = buildCartReviewReply(
+        session.items,
+        meals,
+        `✅ تم تعديل كمية ${targetItem.mealCode} إلى ${nextQty} وجبة وتحديث الإجمالي.`
+      );
+      const replySent = await dispatchReply(
+        cartReply.text,
+        cartReply.quickReplies,
+        true,
+        cartReply.attachment
+      );
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        action: 'DATA_COLLECTED',
+        totalDistributorPrice: cartReply.summary.totalDistributorPrice,
+        replySent,
+      };
     }
 
     // Handle meal code selection (either explicit SELECT_MEAL:Sale-XX or text like "Sale-11" or "Sale-11 x 50")
@@ -1429,7 +1869,7 @@ export async function processMessengerEvent(
 
       // If quantity and modifiers were provided inline (e.g., "Sale-11 x 50"), add directly to cart
       if (parsed.quantity) {
-        session.items.push({
+        addOrMergeCartItem(session, {
           mealCode: meal.code,
           quantity: parsed.quantity,
           drinkOption: parsed.drinkOption || 'standard',
@@ -1438,23 +1878,27 @@ export async function processMessengerEvent(
         session.pendingMealCode = undefined;
         session.pendingQuantity = undefined;
         session.pendingDrinkOption = undefined;
+        session.editingCartIndex = undefined;
         session.step = 'CART_REVIEW';
         await messengerSessionStore.saveSessionAsync(session);
 
-        const summary = calculateMessengerCartPricing(session.items, meals);
-        const quickReplies: MessengerQuickReply[] = [
-          { content_type: 'text', title: 'إضافة وجبة أخرى', payload: 'ADD_MORE_MEALS' },
-          ...(summary.meetsMinimumOrder
-            ? [{ content_type: 'text' as const, title: 'إتمام الطلب', payload: 'PROCEED_CHECKOUT' }]
-            : []),
-        ];
-        const replySent = await dispatchReply(formatCartText(summary), quickReplies);
+        const cartReply = buildCartReviewReply(
+          session.items,
+          meals,
+          `✅ تمت إضافة ${meal.code} للسلة بنجاح.`
+        );
+        const replySent = await dispatchReply(
+          cartReply.text,
+          cartReply.quickReplies,
+          true,
+          cartReply.attachment
+        );
         return {
           handled: true,
           psid,
           step: session.step,
           action: 'ITEM_ADDED',
-          totalDistributorPrice: summary.totalDistributorPrice,
+          totalDistributorPrice: cartReply.summary.totalDistributorPrice,
           replySent,
         };
       }
@@ -1566,7 +2010,7 @@ export async function processMessengerEvent(
         return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
       }
 
-      session.items.push({
+      addOrMergeCartItem(session, {
         mealCode: session.pendingMealCode,
         quantity: session.pendingQuantity,
         drinkOption: session.pendingDrinkOption || 'standard',
@@ -1575,22 +2019,27 @@ export async function processMessengerEvent(
       session.pendingMealCode = undefined;
       session.pendingQuantity = undefined;
       session.pendingDrinkOption = undefined;
+      session.editingCartIndex = undefined;
       session.step = 'CART_REVIEW';
       await messengerSessionStore.saveSessionAsync(session);
 
-      const summary = calculateMessengerCartPricing(session.items, meals);
-      const replySent = await dispatchReply(formatCartText(summary), [
-        { content_type: 'text', title: 'إضافة وجبة أخرى', payload: 'ADD_MORE_MEALS' },
-        ...(summary.meetsMinimumOrder
-          ? [{ content_type: 'text' as const, title: 'إتمام الطلب', payload: 'PROCEED_CHECKOUT' }]
-          : []),
-      ]);
+      const cartReply = buildCartReviewReply(
+        session.items,
+        meals,
+        '✅ تمت إضافة الصنف إلى السلة.'
+      );
+      const replySent = await dispatchReply(
+        cartReply.text,
+        cartReply.quickReplies,
+        true,
+        cartReply.attachment
+      );
       return {
         handled: true,
         psid,
         step: session.step,
         action: 'ITEM_ADDED',
-        totalDistributorPrice: summary.totalDistributorPrice,
+        totalDistributorPrice: cartReply.summary.totalDistributorPrice,
         replySent,
       };
     }

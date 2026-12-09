@@ -12,6 +12,7 @@ export type MessengerConversationStep =
   | 'SELECTING_DRINK'
   | 'SELECTING_SWEET'
   | 'CART_REVIEW'
+  | 'CART_EDIT_ITEM'
   | 'COLLECT_NAME'
   | 'COLLECT_PHONE'
   | 'COLLECT_EVENT_NAME'
@@ -39,6 +40,7 @@ export interface MessengerSession {
   threadOwner?: MessengerThreadOwner;
   selectedCategory?: 'mix_box' | 'sandwich_box';
   menuPage?: number;
+  editingCartIndex?: number;
   pendingMealCode?: string;
   pendingQuantity?: number;
   pendingDrinkOption?: DrinkModification;
