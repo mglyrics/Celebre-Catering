@@ -30,10 +30,13 @@ export interface MessengerCartItem {
   orientalSweetOption: OrientalSweetOption;
 }
 
+export type MessengerThreadOwner = 'AGENT' | 'BOOKING_FLOW';
+
 export interface MessengerSession {
   psid: string;
   draftId: string;
   step: MessengerConversationStep;
+  threadOwner?: MessengerThreadOwner;
   selectedCategory?: 'mix_box' | 'sandwich_box';
   pendingMealCode?: string;
   pendingQuantity?: number;
@@ -120,11 +123,19 @@ function writeStore(store: SessionStoreSchema): void {
   fs.writeFileSync(filePath, JSON.stringify(store, null, 2), 'utf8');
 }
 
+export function resolveSessionThreadOwner(session: Pick<MessengerSession, 'step' | 'threadOwner'>): MessengerThreadOwner {
+  if (session.threadOwner === 'AGENT' || session.threadOwner === 'BOOKING_FLOW') {
+    return session.threadOwner;
+  }
+  return session.step === 'IDLE' || session.step === 'CONFIRMED' ? 'AGENT' : 'BOOKING_FLOW';
+}
+
 export function createEmptySession(psid: string): MessengerSession {
   return {
     psid,
     draftId: `draft-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
     step: 'IDLE',
+    threadOwner: 'AGENT',
     items: [],
     updatedAt: new Date().toISOString(),
   };

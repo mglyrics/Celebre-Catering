@@ -111,17 +111,20 @@ async function runIntegrationTests() {
 
   try {
     // -------------------------------------------------------------------------
-    // Test 1: Receiving Messenger message
+    // Test 1: General inquiry goes to Agent (0 bot replies); Booking intent starts MessengerBookingFlow
     // -------------------------------------------------------------------------
-    const greet = await sendWebhookText(PSID, 'مرحبا');
+    const generalGreet = await sendWebhookText(PSID, 'مرحبا');
+    const greet = await sendWebhookText(PSID, 'بدء حجز جديد');
     assert(
-      greet.status === 200 &&
+      generalGreet.status === 200 &&
+        generalGreet.replies.length === 0 &&
+        greet.status === 200 &&
         greet.bodyText === 'EVENT_RECEIVED' &&
         greet.replies.length === 1 &&
         greet.replies[0].psid === PSID &&
         greet.replies[0].text.includes('CÉLÈBRE CATERING'),
-      '1. استقبال رسالة Messenger والتحقق من التوقيع وربط المحادثة بـ PSID',
-      `status=${greet.status}, replies=${greet.replies.length}`
+      '1. تمرير التحية العامة للوكيل (0 ردود) وبدء الحجز عند طلب الحجز وربط المحادثة بـ PSID',
+      `generalReplies=${generalGreet.replies.length}, bookingStatus=${greet.status}, bookingReplies=${greet.replies.length}`
     );
 
     // -------------------------------------------------------------------------
@@ -275,11 +278,12 @@ async function runIntegrationTests() {
 
     assert(
       replaySameMid.status === 200 &&
+        replaySameMid.replies.length === 0 &&
         duplicateConfirmNewMid.status === 200 &&
         bookingsAfterDuplicate.length === 1 &&
         duplicateConfirmNewMid.replies[0].text.includes(createdBooking.bookingCode),
-      '8. منع تكرار الحجز (Idempotency) عند إعادة إرسال نفس الحدث أو تكرار التأكيد',
-      `bookingsCount=${bookingsAfterDuplicate.length}`
+      '8. منع تكرار الحجز ومنع الرد المزدوج (Idempotency) عند إعادة إرسال نفس الحدث أو تكرار التأكيد',
+      `replayReplies=${replaySameMid.replies.length}, bookingsCount=${bookingsAfterDuplicate.length}`
     );
 
     // -------------------------------------------------------------------------

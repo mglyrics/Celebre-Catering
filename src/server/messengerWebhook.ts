@@ -6,7 +6,7 @@ import {
   insertIsolatedTestBooking,
   isAllowedSyntheticTestUser,
 } from './isolatedTestStore';
-import { processMessengerEvent } from './messengerBookingFlow';
+import { handleMessengerHandoverEvent, processMessengerEvent } from './messengerBookingFlow';
 
 /**
  * Integrated Facebook Messenger Webhook
@@ -176,6 +176,8 @@ messengerWebhookRouter.post('/', async (req: Request, res: Response) => {
 
   let messageCount = 0;
   let postbackCount = 0;
+  let standbyCount = 0;
+  let handoverCount = 0;
   let otherCount = 0;
 
   if (Array.isArray(body.entry)) {
@@ -258,7 +260,46 @@ messengerWebhookRouter.post('/', async (req: Request, res: Response) => {
           }
         }
 
-        // Standard Messenger incoming message or postback -> full booking flow
+        // Handle Meta Handover Protocol / Conversation Routing notifications
+        if (event?.pass_thread_control && senderId) {
+          handoverCount++;
+          await handleMessengerHandoverEvent({
+            psid: senderId,
+            type: 'pass_thread_control',
+            newOwnerAppId: event.pass_thread_control?.new_owner_app_id
+              ? String(event.pass_thread_control.new_owner_app_id)
+              : undefined,
+            previousOwnerAppId: event.pass_thread_control?.previous_owner_app_id
+              ? String(event.pass_thread_control.previous_owner_app_id)
+              : undefined,
+            metadata:
+              typeof event.pass_thread_control?.metadata === 'string'
+                ? event.pass_thread_control.metadata
+                : undefined,
+          });
+          continue;
+        }
+
+        if (event?.take_thread_control && senderId) {
+          handoverCount++;
+          await handleMessengerHandoverEvent({
+            psid: senderId,
+            type: 'take_thread_control',
+            newOwnerAppId: event.take_thread_control?.new_owner_app_id
+              ? String(event.take_thread_control.new_owner_app_id)
+              : undefined,
+            previousOwnerAppId: event.take_thread_control?.previous_owner_app_id
+              ? String(event.take_thread_control.previous_owner_app_id)
+              : undefined,
+            metadata:
+              typeof event.take_thread_control?.metadata === 'string'
+                ? event.take_thread_control.metadata
+                : undefined,
+          });
+          continue;
+        }
+
+        // Standard Messenger incoming message or postback -> full booking flow (with Agent handover on general queries)
         if (event?.message && !event.message.is_echo && senderId) {
           messageCount++;
           const eventKey =
@@ -269,6 +310,7 @@ messengerWebhookRouter.post('/', async (req: Request, res: Response) => {
           await processMessengerEvent({
             psid: senderId,
             eventKey,
+            channel: 'messaging',
             text: typeof event.message.text === 'string' ? event.message.text : '',
             payload:
               typeof event.message?.quick_reply?.payload === 'string'
@@ -285,6 +327,52 @@ messengerWebhookRouter.post('/', async (req: Request, res: Response) => {
           await processMessengerEvent({
             psid: senderId,
             eventKey,
+            channel: 'messaging',
+            text: typeof event.postback.title === 'string' ? event.postback.title : payloadStr,
+            payload: payloadStr,
+            timestamp: typeof event.timestamp === 'number' ? event.timestamp : undefined,
+          });
+        } else {
+          otherCount++;
+        }
+      }
+
+      // Standby channel events (when Meta Business Agent / Page Inbox currently owns the thread)
+      const standbyList = Array.isArray(entry?.standby) ? entry.standby : [];
+      for (const event of standbyList) {
+        const senderId = typeof event?.sender?.id === 'string' ? event.sender.id.trim() : '';
+        if (!senderId) {
+          otherCount++;
+          continue;
+        }
+        if (event?.message && !event.message.is_echo) {
+          standbyCount++;
+          const eventKey =
+            typeof event.message.mid === 'string' && event.message.mid.trim()
+              ? `mid:${event.message.mid.trim()}`
+              : `standby:${senderId}:${event.timestamp || ''}:${event.message.text || ''}`;
+
+          await processMessengerEvent({
+            psid: senderId,
+            eventKey,
+            channel: 'standby',
+            text: typeof event.message.text === 'string' ? event.message.text : '',
+            payload:
+              typeof event.message?.quick_reply?.payload === 'string'
+                ? event.message.quick_reply.payload
+                : undefined,
+            timestamp: typeof event.timestamp === 'number' ? event.timestamp : undefined,
+          });
+        } else if (event?.postback) {
+          standbyCount++;
+          const payloadStr =
+            typeof event.postback.payload === 'string' ? event.postback.payload : '';
+          const eventKey = `standby_postback:${senderId}:${event.timestamp || ''}:${payloadStr}`;
+
+          await processMessengerEvent({
+            psid: senderId,
+            eventKey,
+            channel: 'standby',
             text: typeof event.postback.title === 'string' ? event.postback.title : payloadStr,
             payload: payloadStr,
             timestamp: typeof event.timestamp === 'number' ? event.timestamp : undefined,
@@ -297,7 +385,7 @@ messengerWebhookRouter.post('/', async (req: Request, res: Response) => {
   }
 
   console.log(
-    `[Messenger Webhook] Verified page event received (messages=${messageCount}, postbacks=${postbackCount}, other=${otherCount}).`
+    `[Messenger Webhook] Verified page event received (messages=${messageCount}, postbacks=${postbackCount}, standby=${standbyCount}, handovers=${handoverCount}, other=${otherCount}).`
   );
 
   res.status(200).type('text/plain').send('EVENT_RECEIVED');

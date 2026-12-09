@@ -2,22 +2,36 @@ import { CELEBRE_CONFIG, ORIENTAL_SWEET_CONFIG } from '../data/defaultMeals';
 import { Booking, DrinkModification, Meal, OrientalSweetOption } from '../types';
 import { db } from './db';
 import {
+  getHandoverTargetAppId,
   MessengerQuickReply,
   OutboundMessengerMessage,
+  passThreadControl,
   sendMessengerMessage,
+  takeThreadControl,
 } from './messengerClient';
 import {
   MessengerCartItem,
   MessengerSession,
+  MessengerThreadOwner,
   messengerSessionStore,
+  resolveSessionThreadOwner,
 } from './messengerSessionStore';
 
 export interface MessengerIncomingEvent {
   psid: string;
   eventKey: string;
+  channel?: 'messaging' | 'standby';
   text?: string;
   payload?: string;
   timestamp?: number;
+}
+
+export interface MessengerHandoverNotification {
+  psid: string;
+  type: 'pass_thread_control' | 'take_thread_control';
+  newOwnerAppId?: string;
+  previousOwnerAppId?: string;
+  metadata?: string;
 }
 
 export interface PricedMessengerCartItem extends MessengerCartItem {
@@ -40,6 +54,7 @@ export interface MessengerFlowResult {
   handled: boolean;
   psid: string;
   step: MessengerSession['step'];
+  threadOwner?: MessengerThreadOwner;
   action:
     | 'GREETING'
     | 'MENU_SHOWN'
@@ -52,6 +67,9 @@ export interface MessengerFlowResult {
     | 'CONFIRMATION_REJECTED'
     | 'BOOKING_CREATED'
     | 'DUPLICATE_PREVENTED'
+    | 'HANDED_TO_AGENT'
+    | 'STANDBY_IGNORED'
+    | 'STANDBY_HANDOVER_DENIED'
     | 'DB_ERROR'
     | 'CANCELLED'
     | 'IGNORED';
@@ -63,6 +81,95 @@ export interface MessengerFlowResult {
 }
 
 const MINIMUM_ORDER_MEALS = 50;
+
+const EXPLICIT_BOOKING_PAYLOADS = new Set([
+  'GET_STARTED',
+  'START_BOOKING',
+  'CATEGORY:mix_box',
+  'CATEGORY:sandwich_box',
+  'MIX_BOX',
+  'SANDWICH_BOX',
+  'ADD_MORE_MEALS',
+  'PROCEED_CHECKOUT',
+]);
+
+/**
+ * Determines whether an incoming IDLE/CONFIRMED message is an explicit meal-booking intent.
+ * General greetings or questions ("مرحبا", "الأسعار إيه؟", "فين مكانكم؟") return false
+ * so Meta Business Agent handles general inquiries without interference.
+ */
+export function isExplicitBookingIntent(command: string, rawPayload?: string): boolean {
+  const payload = (rawPayload || '').trim();
+  if (payload && (EXPLICIT_BOOKING_PAYLOADS.has(payload) || payload.startsWith('SELECT_MEAL:'))) {
+    return true;
+  }
+
+  const normalized = normalizeArabicDigits((command || '').trim());
+  if (!normalized) return false;
+
+  if (EXPLICIT_BOOKING_PAYLOADS.has(normalized) || normalized.startsWith('SELECT_MEAL:')) {
+    return true;
+  }
+
+  if (/\bSale[-\s]?(0?[1-9]|1[0-8])\b/i.test(normalized)) {
+    return true;
+  }
+
+  if (
+    /^(بدء حجز جديد|بدء حجز|ابدأ حجز|ابدا حجز|حجز جديد|حجز وجبات|احجز وجبات|احجز الآن|احجز الان|حجز|احجز|ابدأ الطلب|ابدا الطلب|طلب جديد|طلب حجز|طلب وجبات|اطلب وجبات|أطلب وجبات|عايز احجز|عاوز احجز|عايزة احجز|اريد حجز|أريد حجز|ابغى احجز|عايز اطلب|عاوز اطلب|ميكس بوكس|سندوتش بوكس|mix\s*box|sandwich\s*box|start\s*booking|book\s*now|new\s*booking)$/i.test(
+      normalized
+    )
+  ) {
+    return true;
+  }
+
+  if (
+    /(عايز|عاوز|عايزة|اريد|أريد|محتاج|محتاجه|ممكن)\s+(احجز|أحجز|حجز|اطلب|أطلب)(\s+(وجب|بوكس|اوردر|أوردر|كاترينج|مناسب))?/i.test(
+      normalized
+    )
+  ) {
+    return true;
+  }
+
+  if (/^(احجز|أحجز|بدء حجز|عمل حجز)\s+/i.test(normalized)) {
+    return true;
+  }
+
+  return false;
+}
+
+export async function handleMessengerHandoverEvent(
+  notification: MessengerHandoverNotification
+): Promise<MessengerThreadOwner> {
+  const psid = (notification.psid || '').trim();
+  if (!psid) return 'AGENT';
+
+  const session = await messengerSessionStore.getSessionAsync(psid);
+  const agentAppId = getHandoverTargetAppId();
+  const ourAppId = (process.env.META_APP_ID || '').trim();
+
+  let nextOwner: MessengerThreadOwner = resolveSessionThreadOwner(session);
+
+  if (notification.type === 'take_thread_control') {
+    if (ourAppId && notification.newOwnerAppId === ourAppId) {
+      nextOwner = 'BOOKING_FLOW';
+    } else {
+      nextOwner = 'AGENT';
+    }
+  } else if (notification.type === 'pass_thread_control') {
+    if (notification.newOwnerAppId && notification.newOwnerAppId === agentAppId) {
+      nextOwner = 'AGENT';
+    } else if (ourAppId && notification.newOwnerAppId === ourAppId) {
+      nextOwner = 'BOOKING_FLOW';
+    } else if (notification.newOwnerAppId) {
+      nextOwner = 'AGENT';
+    }
+  }
+
+  session.threadOwner = nextOwner;
+  await messengerSessionStore.saveSessionAsync(session);
+  return nextOwner;
+}
 
 export function calculateMessengerCartPricing(
   cartItems: MessengerCartItem[],
@@ -454,38 +561,26 @@ export async function processMessengerEvent(
       handled: false,
       psid: '',
       step: 'IDLE',
+      threadOwner: 'AGENT',
       action: 'IGNORED',
       replySent: null,
     };
   }
 
-  // 1. Idempotency check on incoming Messenger event key
+  // 1. Strict Idempotency check on incoming Messenger event key (prevents double processing & double replies)
   const alreadyProcessed = eventKey ? await messengerSessionStore.getProcessedEventAsync(eventKey) : null;
   if (alreadyProcessed) {
     const existingSession = await messengerSessionStore.getSessionAsync(psid);
-    if (alreadyProcessed.bookingCode) {
-      const msg: OutboundMessengerMessage = {
-        psid,
-        text: `✅ تم تسجيل حجزك مسبقًا برقم *${alreadyProcessed.bookingCode}* (إجمالي ${alreadyProcessed.totalDistributorPrice || 0} جنيه). للمتابعة: ${CELEBRE_CONFIG.hotline}`,
-      };
-      await sendMessengerMessage(msg);
-      return {
-        handled: true,
-        psid,
-        step: existingSession.step,
-        action: 'DUPLICATE_PREVENTED',
-        bookingId: alreadyProcessed.bookingId,
-        bookingCode: alreadyProcessed.bookingCode,
-        source: 'Facebook Messenger',
-        totalDistributorPrice: alreadyProcessed.totalDistributorPrice,
-        replySent: msg,
-      };
-    }
     return {
       handled: true,
       psid,
       step: existingSession.step,
+      threadOwner: resolveSessionThreadOwner(existingSession),
       action: 'DUPLICATE_PREVENTED',
+      bookingId: alreadyProcessed.bookingId,
+      bookingCode: alreadyProcessed.bookingCode,
+      source: alreadyProcessed.bookingCode ? 'Facebook Messenger' : undefined,
+      totalDistributorPrice: alreadyProcessed.totalDistributorPrice,
       replySent: null,
     };
   }
@@ -497,6 +592,7 @@ export async function processMessengerEvent(
       handled: true,
       psid,
       step: existingSession.step,
+      threadOwner: resolveSessionThreadOwner(existingSession),
       action: 'DUPLICATE_PREVENTED',
       replySent: null,
     };
@@ -504,10 +600,96 @@ export async function processMessengerEvent(
 
   try {
     let session = await messengerSessionStore.getSessionAsync(psid);
+    const channel = event.channel === 'standby' ? 'standby' : 'messaging';
     const rawText = (event.text || '').trim();
     const rawPayload = (event.payload || '').trim();
     const command = rawPayload || rawText;
     const lowerCmd = command.toLowerCase();
+    const currentOwner = resolveSessionThreadOwner(session);
+    const bookingIntent = isExplicitBookingIntent(command, rawPayload);
+
+    // 2. Thread Control Gate (Mutual Exclusivity between Meta Business Agent & MessengerBookingFlow)
+    if (channel === 'standby') {
+      // On standby channel, Meta Business Agent / Inbox owns the thread.
+      // General inquiries MUST remain silent here so ONLY Meta Business Agent replies.
+      if (!bookingIntent && currentOwner !== 'BOOKING_FLOW') {
+        if (eventKey) {
+          await messengerSessionStore.markEventProcessedAsync({
+            eventKey,
+            psid,
+            processedAt: new Date().toISOString(),
+          });
+        }
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          threadOwner: 'AGENT',
+          action: 'STANDBY_IGNORED',
+          replySent: null,
+        };
+      }
+
+      // Booking intent detected on standby -> claim thread control before replying
+      const handover = await takeThreadControl(psid, 'booking_flow_started');
+      if (!handover.ok && (handover.permissionDenied || handover.notSupported)) {
+        console.warn(
+          `[Messenger Flow] take_thread_control refused on standby (${handover.reason || 'denied'}); avoiding competing reply.`
+        );
+        if (eventKey) {
+          await messengerSessionStore.markEventProcessedAsync({
+            eventKey,
+            psid,
+            processedAt: new Date().toISOString(),
+          });
+        }
+        return {
+          handled: false,
+          psid,
+          step: session.step,
+          threadOwner: 'AGENT',
+          action: 'STANDBY_HANDOVER_DENIED',
+          replySent: null,
+        };
+      }
+
+      session.threadOwner = 'BOOKING_FLOW';
+      session = await messengerSessionStore.saveSessionAsync(session);
+    } else if (
+      (session.step === 'IDLE' || session.step === 'CONFIRMED') &&
+      !bookingIntent &&
+      !(
+        session.step === 'CONFIRMED' &&
+        (rawPayload === 'CONFIRM_BOOKING' || /^(تأكيد الحجز|تاكيد الحجز)$/i.test(command))
+      )
+    ) {
+      // On primary messaging channel, general inquiries outside an active booking
+      // MUST NOT be answered by MessengerBookingFlow -> pass control to Meta Business Agent.
+      session.threadOwner = 'AGENT';
+      await messengerSessionStore.saveSessionAsync(session);
+      if (eventKey) {
+        await messengerSessionStore.markEventProcessedAsync({
+          eventKey,
+          psid,
+          processedAt: new Date().toISOString(),
+        });
+      }
+      await passThreadControl(psid, { metadata: 'general_inquiry_to_agent' });
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        threadOwner: 'AGENT',
+        action: 'HANDED_TO_AGENT',
+        replySent: null,
+      };
+    }
+
+    // Active booking ownership confirmed
+    if (session.threadOwner !== 'BOOKING_FLOW') {
+      session.threadOwner = 'BOOKING_FLOW';
+      session = await messengerSessionStore.saveSessionAsync(session);
+    }
 
     const meals = await getMealsFn(false);
 
@@ -532,12 +714,16 @@ export async function processMessengerEvent(
       return msg;
     };
 
-    // Explicit Cancel / Reset command
+    // Explicit Cancel / Reset / Human Handover command -> reset & return thread control to Agent
     if (
       command === 'CANCEL_BOOKING' ||
-      /^(إلغاء الحجز|الغاء الحجز|إلغاء|الغاء|بدء من جديد|reset)$/i.test(command)
+      /^(إلغاء الحجز|الغاء الحجز|إلغاء|الغاء|بدء من جديد|reset|تحدث مع الإدارة|تحدث مع الادارة|تحويل للإدارة|تحويل للادارة|تحدث مع موظف)$/i.test(
+        command
+      )
     ) {
       session = await messengerSessionStore.resetSessionAsync(psid);
+      session.threadOwner = 'AGENT';
+      await messengerSessionStore.saveSessionAsync(session);
       if (eventKey) {
         await messengerSessionStore.markEventProcessedAsync({
           eventKey,
@@ -546,17 +732,17 @@ export async function processMessengerEvent(
         });
       }
       const replySent = await dispatchReply(
-        'تم إعادة تعيين الطلب الحالي. يمكنك بدء حجز جديد في أي وقت أو تصفح منيو CÉLÈBRE.',
+        'تم إعادة تعيين طلب الحجز الحالي وتحويل المحادثة للمساعد والرد العام. يمكنك بدء حجز جديد في أي وقت بكتابة "بدء حجز جديد".',
         [
           { content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
-          { content_type: 'text', title: 'ميكس بوكس', payload: 'CATEGORY:mix_box' },
-          { content_type: 'text', title: 'سندوتش بوكس', payload: 'CATEGORY:sandwich_box' },
         ]
       );
+      await passThreadControl(psid, { metadata: 'booking_cancelled_to_agent' });
       return {
         handled: true,
         psid,
         step: session.step,
+        threadOwner: 'AGENT',
         action: 'CANCELLED',
         replySent,
       };
@@ -568,15 +754,19 @@ export async function processMessengerEvent(
       /^(تأكيد الحجز|تاكيد الحجز|تأكيد|تاكيد|موافق|نعم|نعم أؤكد|أؤكد|اؤكد)$/i.test(command);
 
     if (isConfirmCommand) {
-      // Idempotency if already confirmed on this session draft
+      // Idempotency if already confirmed on this session draft (e.g., user typed confirm a second time with new mid)
       if (session.step === 'CONFIRMED' && session.confirmedBookingCode) {
+        session.threadOwner = 'AGENT';
+        await messengerSessionStore.saveSessionAsync(session);
         const replySent = await dispatchReply(
           `✅ تم تسجيل حجزك بالفعل برقم *${session.confirmedBookingCode}*.\nرمز المتابعة: *${session.confirmedSecurityCode || ''}*`
         );
+        await passThreadControl(psid, { metadata: `already_confirmed:${session.confirmedBookingCode}` });
         return {
           handled: true,
           psid,
           step: session.step,
+          threadOwner: 'AGENT',
           action: 'DUPLICATE_PREVENTED',
           bookingId: session.confirmedBookingId,
           bookingCode: session.confirmedBookingCode,
@@ -678,6 +868,7 @@ export async function processMessengerEvent(
         }
 
         session.step = 'CONFIRMED';
+        session.threadOwner = 'AGENT';
         session.confirmedBookingId = createdBooking.id;
         session.confirmedBookingCode = createdBooking.bookingCode;
         session.confirmedSecurityCode = createdBooking.securityCode;
@@ -708,10 +899,15 @@ export async function processMessengerEvent(
             `«كل مناسبة.. أحلى مع سيليبري»`
         );
 
+        await passThreadControl(psid, {
+          metadata: `booking_completed:${createdBooking.bookingCode}`,
+        });
+
         return {
           handled: true,
           psid,
           step: session.step,
+          threadOwner: 'AGENT',
           action: 'BOOKING_CREATED',
           bookingId: createdBooking.id,
           bookingCode: createdBooking.bookingCode,
@@ -730,26 +926,28 @@ export async function processMessengerEvent(
           handled: true,
           psid,
           step: session.step,
+          threadOwner: 'BOOKING_FLOW',
           action: 'DB_ERROR',
           replySent,
         };
       }
     }
 
-    // Greeting / Start Booking
+    // If previous booking was CONFIRMED and user initiates a fresh booking intent (via command, category, or meal code), start a clean draft
+    if (session.step === 'CONFIRMED' && bookingIntent) {
+      session = await messengerSessionStore.resetSessionAsync(psid);
+      session.threadOwner = 'BOOKING_FLOW';
+      await messengerSessionStore.saveSessionAsync(session);
+    }
+
+    // Start Booking (when IDLE or explicit GET_STARTED / START_BOOKING)
     if (
       command === 'GET_STARTED' ||
       command === 'START_BOOKING' ||
-      (session.step === 'IDLE' &&
-        /^(مرحبا|اهلا|أهلا|السلام عليكم|هاي|hi|hello|ابدأ|ابدا|بدء|حجز|احجز|بدء حجز جديد)$/i.test(
-          command
-        )) ||
-      (session.step === 'CONFIRMED' && /^(بدء حجز جديد|حجز جديد|START_BOOKING)$/i.test(command))
+      (session.step === 'IDLE' && bookingIntent && !/^(ميكس بوكس|سندوتش بوكس|CATEGORY:|SELECT_MEAL:|Sale[-\s]?\d)/i.test(command))
     ) {
-      if (session.step === 'CONFIRMED') {
-        session = await messengerSessionStore.resetSessionAsync(psid);
-      }
       session.step = 'BROWSING_CATEGORY';
+      session.threadOwner = 'BOOKING_FLOW';
       await messengerSessionStore.saveSessionAsync(session);
       if (eventKey) {
         await messengerSessionStore.markEventProcessedAsync({
@@ -772,6 +970,7 @@ export async function processMessengerEvent(
         handled: true,
         psid,
         step: session.step,
+        threadOwner: 'BOOKING_FLOW',
         action: 'GREETING',
         replySent,
       };
