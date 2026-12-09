@@ -817,27 +817,31 @@ function buildCartItemEditPrompt(
 function formatFinalSummaryMessage(session: MessengerSession, summary: MessengerCartSummary): string {
   const lines = summary.items.map((it, idx) => {
     const modText = it.orientalSweetLabel ? it.orientalSweetLabel : it.drinkLabel;
-    return `${idx + 1}. ${it.mealCode} — ${it.mealName}\n   الكمية: ${it.quantity} | ${modText} | الإجمالي: ${it.lineTotalDistributorPrice} ج`;
+    return (
+      `${idx + 1}) ${it.mealCode} — ${it.mealName}\n` +
+      `   الكمية: ${it.quantity} وجبة | ${modText}\n` +
+      `   سعر الوحدة: ${it.unitDistributorPrice} ج | الإجمالي: ${it.lineTotalDistributorPrice} ج`
+    );
   });
 
   return (
-    `📋 *ملخص الحجز النهائي — CÉLÈBRE CATERING*\n` +
+    `📋 ملخص الحجز النهائي — ${CELEBRE_CONFIG.name}\n` +
     `⚠️ تنبيه هام: لا إرجاع للطلبات بعد الاستلام.\n` +
     `-------------------------------------\n` +
-    `👤 *الاسم:* ${session.customerName}\n` +
-    `📱 *الموبايل:* ${session.customerPhone}\n` +
-    `🎉 *المناسبة:* ${session.eventName}\n` +
-    `📅 *التاريخ:* ${session.eventDate}\n` +
-    `⏰ *موعد التسليم:* ${session.deliveryTime}\n` +
-    `📍 *العنوان:* ${session.deliveryGovernorate} - ${session.deliveryAddress}\n` +
-    `📝 *ملاحظات:* ${session.notes || 'لا يوجد'}\n` +
+    `👤 الاسم: ${session.customerName}\n` +
+    `📱 الموبايل: ${session.customerPhone}\n` +
+    `🎉 المناسبة: ${session.eventName}\n` +
+    `📅 التاريخ: ${session.eventDate}\n` +
+    `⏰ موعد التسليم: ${session.deliveryTime}\n` +
+    `📍 العنوان: ${session.deliveryGovernorate} - ${session.deliveryAddress}\n` +
+    `📝 ملاحظات: ${session.notes || 'لا يوجد'}\n` +
     `-------------------------------------\n` +
-    `🍽️ *الوجبات المختارة:*\n${lines.join('\n')}\n` +
+    `🍽️ الوجبات المختارة:\n${lines.join('\n')}\n` +
     `-------------------------------------\n` +
-    `📦 *إجمالي البوكسات:* ${summary.totalMealsCount} وجبة\n` +
-    `💰 *الإجمالي النهائي:* ${summary.totalDistributorPrice} جنيه مصري\n\n` +
+    `📦 إجمالي البوكسات: ${summary.totalMealsCount} وجبة\n` +
+    `💰 الإجمالي النهائي: ${summary.totalDistributorPrice} جنيه مصري\n\n` +
     `هل توافق على تأكيد وتسجيل هذا الحجز؟\n` +
-    `أرسل *تأكيد الحجز* للتسجيل النهائي أو *تعديل* للرجوع.`
+    `اختر «تأكيد الحجز» للتسجيل النهائي أو «تعديل السلة» للرجوع.`
   );
 }
 
@@ -861,55 +865,80 @@ function promptNextMissingDetail(session: MessengerSession): {
   if (!session.customerName) {
     return {
       step: 'COLLECT_NAME',
-      text: 'من فضلك أرسل *الاسم الكامل* لصاحب الحجز:',
+      text: '👤 الاسم الكامل:\nمن فضلك أرسل الاسم الكامل لصاحب الحجز:',
+      quickReplies: [{ content_type: 'text', title: 'العودة للسلة', payload: 'VIEW_CART' }],
     };
   }
   if (!session.customerPhone) {
     return {
       step: 'COLLECT_PHONE',
-      text: 'من فضلك أرسل *رقم الموبايل المصري* (11 رقم يبدأ بـ 01):',
+      text: '📱 رقم الموبايل:\nمن فضلك أرسل رقم الموبايل المصري (11 رقم يبدأ بـ 01):',
+      quickReplies: [{ content_type: 'text', title: 'العودة للسلة', payload: 'VIEW_CART' }],
     };
   }
   if (!session.eventName) {
     return {
       step: 'COLLECT_EVENT_NAME',
-      text: 'ما هو *نوع المناسبة*؟ (مثال: حفل زفاف، مؤتمر، عيد ميلاد، عزومة)',
+      text: '🎉 نوع المناسبة:\nما هو نوع المناسبة؟ يمكنك الاختيار بالأسفل أو كتابة اسم المناسبة:',
+      quickReplies: [
+        { content_type: 'text', title: 'حفل زفاف', payload: 'EVENT:حفل زفاف' },
+        { content_type: 'text', title: 'مؤتمر / شركة', payload: 'EVENT:مؤتمر / شركة' },
+        { content_type: 'text', title: 'عيد ميلاد', payload: 'EVENT:عيد ميلاد' },
+        { content_type: 'text', title: 'عزومة / إفطار', payload: 'EVENT:عزومة / إفطار' },
+        { content_type: 'text', title: 'العودة للسلة', payload: 'VIEW_CART' },
+      ],
     };
   }
   if (!session.eventDate) {
     return {
       step: 'COLLECT_EVENT_DATE',
-      text: 'من فضلك حدد *تاريخ المناسبة* بوضوح بصيغة YYYY-MM-DD أو DD/MM/YYYY (مثال: 2026-12-25):',
+      text: '📅 تاريخ المناسبة:\nمن فضلك حدد تاريخ المناسبة بوضوح بصيغة YYYY-MM-DD أو DD/MM/YYYY (مثال: 2026-12-25):',
+      quickReplies: [{ content_type: 'text', title: 'العودة للسلة', payload: 'VIEW_CART' }],
     };
   }
   if (!session.deliveryTime) {
     return {
       step: 'COLLECT_DELIVERY_TIME',
-      text: 'من فضلك حدد *ساعة التسليم* المطلوبة بوضوح (مثال: 14:00 أو 2 ظهراً):',
+      text: '⏰ موعد التسليم:\nمن فضلك حدد ساعة التسليم المطلوبة بوضوح (مثال: 14:00 أو 2 ظهراً):',
+      quickReplies: [
+        { content_type: 'text', title: '12:00 ظهراً', payload: '12:00 ظهراً' },
+        { content_type: 'text', title: '2:00 ظهراً', payload: '2:00 ظهراً' },
+        { content_type: 'text', title: '5:00 عصراً', payload: '5:00 عصراً' },
+        { content_type: 'text', title: '8:00 مساءً', payload: '8:00 مساءً' },
+        { content_type: 'text', title: 'العودة للسلة', payload: 'VIEW_CART' },
+      ],
     };
   }
   if (!session.deliveryGovernorate) {
     return {
       step: 'COLLECT_GOVERNORATE',
-      text: 'في أي *محافظة* سيتم التسليم؟',
+      text: '📍 المحافظة:\nفي أي محافظة سيتم التسليم؟',
       quickReplies: [
         { content_type: 'text', title: 'القاهرة', payload: 'GOV:القاهرة' },
         { content_type: 'text', title: 'الجيزة', payload: 'GOV:الجيزة' },
         { content_type: 'text', title: 'القليوبية', payload: 'GOV:القليوبية' },
         { content_type: 'text', title: 'الإسكندرية', payload: 'GOV:الإسكندرية' },
+        { content_type: 'text', title: 'العودة للسلة', payload: 'VIEW_CART' },
       ],
     };
   }
   if (!session.deliveryAddress) {
     return {
       step: 'COLLECT_ADDRESS',
-      text: 'من فضلك اكتب *عنوان التسليم التفصيلي*:',
+      text: '🏠 عنوان التسليم:\nمن فضلك اكتب عنوان التسليم التفصيلي:',
+      quickReplies: [{ content_type: 'text', title: 'العودة للسلة', payload: 'VIEW_CART' }],
     };
   }
   return {
     step: 'COLLECT_NOTES',
-    text: 'هل توجد أي *ملاحظات إضافية* للحجز؟ (أو اختر تخطي)',
-    quickReplies: [{ content_type: 'text', title: 'لا يوجد / تخطي', payload: 'SKIP_NOTES' }],
+    text: '📝 ملاحظات إضافية:\nهل توجد أي ملاحظات إضافية للحجز؟ (أو اختر تخطي)',
+    quickReplies: [
+      ...(session.notes
+        ? [{ content_type: 'text' as const, title: 'الإبقاء على الحالي', payload: 'KEEP_NOTES' }]
+        : []),
+      { content_type: 'text', title: 'لا يوجد / تخطي', payload: 'SKIP_NOTES' },
+      { content_type: 'text', title: 'العودة للسلة', payload: 'VIEW_CART' },
+    ],
   };
 }
 
@@ -1136,8 +1165,29 @@ export async function processMessengerEvent(
       if (session.step === 'CONFIRMED' && session.confirmedBookingCode) {
         session.threadOwner = 'AGENT';
         await messengerSessionStore.saveSessionAsync(session);
+        const alreadyTrackUrl = `${SITE_URL}/track?code=${session.confirmedBookingCode}&verify=${session.confirmedSecurityCode || ''}`;
+        const alreadyText =
+          `✅ تم تسجيل حجزك بالفعل برقم: ${session.confirmedBookingCode}\n` +
+          `🔐 رمز التحقق: ${session.confirmedSecurityCode || ''}\n` +
+          `🔗 متابعة الحجز: ${alreadyTrackUrl}`;
         const replySent = await dispatchReply(
-          `✅ تم تسجيل حجزك بالفعل برقم *${session.confirmedBookingCode}*.\nرمز المتابعة: *${session.confirmedSecurityCode || ''}*`
+          alreadyText,
+          [{ content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' }],
+          true,
+          {
+            type: 'template',
+            payload: {
+              template_type: 'button',
+              text:
+                `✅ تم تسجيل حجزك بالفعل لدى ${CELEBRE_CONFIG.name}\n` +
+                `📌 رقم الحجز: ${session.confirmedBookingCode}\n` +
+                `🔐 رمز التحقق: ${session.confirmedSecurityCode || ''}`.slice(0, 640),
+              buttons: [
+                { type: 'web_url', title: 'متابعة حالة الحجز', url: alreadyTrackUrl },
+                { type: 'postback', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+              ],
+            },
+          }
         );
         await passThreadControl(psid, { metadata: `already_confirmed:${session.confirmedBookingCode}` });
         return {
@@ -1201,8 +1251,26 @@ export async function processMessengerEvent(
             processedAt: new Date().toISOString(),
           });
         }
+        const existingTrackUrl = `${SITE_URL}/track?code=${existingInDb.bookingCode}&verify=${existingInDb.securityCode}`;
         const replySent = await dispatchReply(
-          `✅ تم تأكيد وتسجيل حجزك بالفعل برقم *${existingInDb.bookingCode}*.`
+          `✅ تم تأكيد وتسجيل حجزك بالفعل برقم ${existingInDb.bookingCode}.\n` +
+            `🔐 رمز التحقق: ${existingInDb.securityCode}\n` +
+            `🔗 متابعة الحجز: ${existingTrackUrl}`,
+          [{ content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' }],
+          true,
+          {
+            type: 'template',
+            payload: {
+              template_type: 'button',
+              text:
+                `✅ حجزك مسجل بالفعل برقم: ${existingInDb.bookingCode}\n` +
+                `🔐 رمز التحقق: ${existingInDb.securityCode}`.slice(0, 640),
+              buttons: [
+                { type: 'web_url', title: 'متابعة حالة الحجز', url: existingTrackUrl },
+                { type: 'postback', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+              ],
+            },
+          }
         );
         return {
           handled: true,
@@ -1265,16 +1333,49 @@ export async function processMessengerEvent(
           });
         }
 
-        const trackUrl = `https://www.celebre-eg.com/track?code=${createdBooking.bookingCode}&verify=${createdBooking.securityCode}`;
+        const trackUrl = `${SITE_URL}/track?code=${createdBooking.bookingCode}&verify=${createdBooking.securityCode}`;
+        const successSummaryText =
+          `🎉 تم تسجيل حجزك بنجاح لدى ${CELEBRE_CONFIG.name}!\n` +
+          `📌 رقم الحجز الفعلي: ${createdBooking.bookingCode}\n` +
+          `🔐 رمز التحقق: ${createdBooking.securityCode}\n` +
+          `🍽️ عدد الوجبات: ${createdBooking.totalMealsCount} وجبة\n` +
+          `💰 الإجمالي النهائي: ${createdBooking.totalDistributorPrice} جنيه مصري\n` +
+          `🔗 متابعة الحجز: ${trackUrl}\n` +
+          `📞 الخط الساخن: ${CELEBRE_CONFIG.hotline}\n\n` +
+          `«${CELEBRE_CONFIG.tagline}»`;
+
+        const successTemplateText =
+          `🎉 تم تسجيل حجزك بنجاح لدى ${CELEBRE_CONFIG.name}!\n` +
+          `📌 رقم الحجز: ${createdBooking.bookingCode}\n` +
+          `🔐 رمز التحقق: ${createdBooking.securityCode}\n` +
+          `🍽️ العدد: ${createdBooking.totalMealsCount} وجبة\n` +
+          `💰 الإجمالي: ${createdBooking.totalDistributorPrice} جنيه مصري\n` +
+          `📞 الخط الساخن: ${CELEBRE_CONFIG.hotline}\n` +
+          `«${CELEBRE_CONFIG.tagline}»`.slice(0, 640);
+
         const replySent = await dispatchReply(
-          `🎉 *تم تسجيل حجزك بنجاح لدى CÉLÈBRE CATERING!*\n` +
-            `📌 *رقم الحجز الفعلي:* ${createdBooking.bookingCode}\n` +
-            `🔐 *رمز التحقق:* ${createdBooking.securityCode}\n` +
-            `🍽️ *عدد الوجبات:* ${createdBooking.totalMealsCount} وجبة\n` +
-            `💰 *الإجمالي:* ${createdBooking.totalDistributorPrice} جنيه مصري\n` +
-            `🔗 *متابعة الحجز:* ${trackUrl}\n` +
-            `📞 *الخط الساخن:* ${CELEBRE_CONFIG.hotline}\n\n` +
-            `«كل مناسبة.. أحلى مع سيليبري»`
+          successSummaryText,
+          [{ content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' }],
+          true,
+          {
+            type: 'template',
+            payload: {
+              template_type: 'button',
+              text: successTemplateText,
+              buttons: [
+                {
+                  type: 'web_url',
+                  title: 'متابعة حالة الحجز',
+                  url: trackUrl,
+                },
+                {
+                  type: 'postback',
+                  title: 'بدء حجز جديد',
+                  payload: 'START_BOOKING',
+                },
+              ],
+            },
+          }
         );
 
         await passThreadControl(psid, {
@@ -1468,8 +1569,11 @@ export async function processMessengerEvent(
       return { handled: true, psid, step: session.step, action: 'MEAL_SELECTED', replySent };
     }
 
-    // Edit summary -> return to interactive cart review
-    if (session.step === 'AWAITING_CONFIRMATION' && /^(تعديل|رجوع|EDIT)$/i.test(command)) {
+    // Edit summary -> return to interactive cart review or edit customer/delivery details
+    if (
+      session.step === 'AWAITING_CONFIRMATION' &&
+      /^(تعديل|تعديل السلة|رجوع|EDIT)$/i.test(command)
+    ) {
       session.step = 'CART_REVIEW';
       session.editingCartIndex = undefined;
       await messengerSessionStore.saveSessionAsync(session);
@@ -1488,6 +1592,63 @@ export async function processMessengerEvent(
         totalDistributorPrice: cartReply.summary.totalDistributorPrice,
         replySent,
       };
+    }
+
+    if (
+      session.step === 'AWAITING_CONFIRMATION' &&
+      (command === 'EDIT_DETAILS' || /^(تعديل البيانات|تعديل بيانات التسليم)$/i.test(command))
+    ) {
+      const replySent = await dispatchReply(
+        'اختر المعلومة التي ترغب في تعديلها أو اضغط «العودة للملخص»:',
+        [
+          { content_type: 'text', title: 'تعديل الاسم', payload: 'EDIT_FIELD:name' },
+          { content_type: 'text', title: 'تعديل الموبايل', payload: 'EDIT_FIELD:phone' },
+          { content_type: 'text', title: 'تعديل التاريخ', payload: 'EDIT_FIELD:date' },
+          { content_type: 'text', title: 'تعديل الموعد', payload: 'EDIT_FIELD:time' },
+          { content_type: 'text', title: 'تعديل العنوان', payload: 'EDIT_FIELD:address' },
+          { content_type: 'text', title: 'العودة للملخص', payload: 'BACK_TO_SUMMARY' },
+        ]
+      );
+      return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
+    }
+
+    if (
+      session.step === 'AWAITING_CONFIRMATION' &&
+      (command === 'BACK_TO_SUMMARY' || /^(العودة للملخص|العوده للملخص)$/i.test(command))
+    ) {
+      const summary = calculateMessengerCartPricing(session.items, meals);
+      const replySent = await dispatchReply(formatFinalSummaryMessage(session, summary), [
+        { content_type: 'text', title: 'تأكيد الحجز', payload: 'CONFIRM_BOOKING' },
+        { content_type: 'text', title: 'تعديل السلة', payload: 'EDIT' },
+        { content_type: 'text', title: 'تعديل البيانات', payload: 'EDIT_DETAILS' },
+        { content_type: 'text', title: 'إلغاء الحجز', payload: 'CANCEL_BOOKING' },
+      ]);
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        action: 'SUMMARY_SHOWN',
+        totalDistributorPrice: summary.totalDistributorPrice,
+        replySent,
+      };
+    }
+
+    const editFieldMatch = command.match(/^EDIT_FIELD:(name|phone|date|time|address)$/);
+    if (session.step === 'AWAITING_CONFIRMATION' && editFieldMatch) {
+      const field = editFieldMatch[1];
+      if (field === 'name') session.customerName = undefined;
+      else if (field === 'phone') session.customerPhone = undefined;
+      else if (field === 'date') session.eventDate = undefined;
+      else if (field === 'time') session.deliveryTime = undefined;
+      else if (field === 'address') {
+        session.deliveryGovernorate = undefined;
+        session.deliveryAddress = undefined;
+      }
+      const next = promptNextMissingDetail(session);
+      session.step = next.step;
+      await messengerSessionStore.saveSessionAsync(session);
+      const replySent = await dispatchReply(next.text, next.quickReplies);
+      return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
     }
 
     // View interactive cart anytime
@@ -2075,11 +2236,12 @@ export async function processMessengerEvent(
     }
 
     if (session.step === 'COLLECT_EVENT_NAME') {
-      if (rawText.length < 2) {
+      const evName = command.startsWith('EVENT:') ? command.slice(6).trim() : rawText;
+      if (evName.length < 2) {
         const replySent = await dispatchReply('يرجى توضيح نوع المناسبة (مثال: مؤتمر، حفل، اجتماع).');
         return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
       }
-      session.eventName = rawText;
+      session.eventName = evName;
       const next = promptNextMissingDetail(session);
       session.step = next.step;
       await messengerSessionStore.saveSessionAsync(session);
@@ -2147,10 +2309,14 @@ export async function processMessengerEvent(
     }
 
     if (session.step === 'COLLECT_NOTES') {
-      session.notes =
-        command === 'SKIP_NOTES' || /^(لا يوجد|تخطي|لا|skip|none)$/i.test(command)
-          ? ''
-          : rawText;
+      if (command === 'KEEP_NOTES') {
+        session.notes = session.notes || '';
+      } else {
+        session.notes =
+          command === 'SKIP_NOTES' || /^(لا يوجد|تخطي|لا|skip|none)$/i.test(command)
+            ? ''
+            : rawText;
+      }
 
       const summary = calculateMessengerCartPricing(session.items, meals);
       if (!summary.meetsMinimumOrder || !hasRequiredDeliveryDetails(session)) {
@@ -2165,7 +2331,8 @@ export async function processMessengerEvent(
       await messengerSessionStore.saveSessionAsync(session);
       const replySent = await dispatchReply(formatFinalSummaryMessage(session, summary), [
         { content_type: 'text', title: 'تأكيد الحجز', payload: 'CONFIRM_BOOKING' },
-        { content_type: 'text', title: 'تعديل', payload: 'EDIT' },
+        { content_type: 'text', title: 'تعديل السلة', payload: 'EDIT' },
+        { content_type: 'text', title: 'تعديل البيانات', payload: 'EDIT_DETAILS' },
         { content_type: 'text', title: 'إلغاء الحجز', payload: 'CANCEL_BOOKING' },
       ]);
       return {
