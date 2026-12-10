@@ -466,6 +466,140 @@ export function isVerificationMatch(storedPin: string, storedPhone: string, quer
   return false;
 }
 
+const PUBLIC_TRACKING_ITEM_SELECT = {
+  mealId: true,
+  mealCode: true,
+  mealName: true,
+  category: true,
+  ingredients: true,
+  quantity: true,
+  drinkOption: true,
+  orientalSweetOption: true,
+  baseDistributorPrice: true,
+  unitDistributorPrice: true,
+  totalDistributorPrice: true,
+} as const;
+
+const PUBLIC_TRACKING_ITEM_LEGACY_SELECT = {
+  mealId: true,
+  mealCode: true,
+  mealName: true,
+  category: true,
+  ingredients: true,
+  quantity: true,
+  drinkOption: true,
+  baseDistributorPrice: true,
+  unitDistributorPrice: true,
+  totalDistributorPrice: true,
+} as const;
+
+const PUBLIC_TRACKING_PAYMENT_SELECT = {
+  id: true,
+  bookingId: true,
+  amount: true,
+  method: true,
+  date: true,
+  createdAt: true,
+} as const;
+
+const PUBLIC_TRACKING_BOOKING_BASE_SELECT = {
+  id: true,
+  bookingCode: true,
+  securityCode: true,
+  customerName: true,
+  customerPhone: true,
+  customerWhatsapp: true,
+  preferredContact: true,
+  eventName: true,
+  eventDate: true,
+  deliveryTime: true,
+  deliveryGovernorate: true,
+  deliveryAddress: true,
+  notes: true,
+  totalMealsCount: true,
+  totalDistributorPrice: true,
+  paidAmount: true,
+  remainingAmount: true,
+  status: true,
+  statusNotes: true,
+  version: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+function maskPhoneForPublicTracking(phone: string): string {
+  return (phone || '').replace(/(\d{3})\d+(\d{3})/, '$1*****$2');
+}
+
+function getOrientalSweetCustomerLabel(sweetOpt: OrientalSweetOption): string | undefined {
+  if (sweetOpt === 'add_with_juice') return 'إضافة قطعة شرقي مع العصير (+20 ج)';
+  if (sweetOpt === 'replace_juice') return 'استبدال العصير بقطعة شرقي (+15 ج)';
+  return undefined;
+}
+
+function buildPublicTrackedBooking(raw: any, payments: any[], hasVerify: boolean): Booking {
+  const maskedPhone = maskPhoneForPublicTracking(raw.customerPhone || '');
+  const rawWhatsapp = raw.customerWhatsapp || raw.customerPhone || '';
+  const createdAtIso = raw.createdAt instanceof Date ? raw.createdAt.toISOString() : String(raw.createdAt || '');
+  const updatedAtIso = raw.updatedAt instanceof Date ? raw.updatedAt.toISOString() : String(raw.updatedAt || '');
+
+  return {
+    id: raw.id,
+    bookingCode: raw.bookingCode,
+    securityCode: hasVerify ? raw.securityCode : '****',
+    customerName: raw.customerName,
+    customerPhone: hasVerify ? raw.customerPhone : maskedPhone,
+    customerWhatsapp: hasVerify ? rawWhatsapp : maskPhoneForPublicTracking(rawWhatsapp),
+    preferredContact: (raw.preferredContact === 'phone' ? 'phone' : 'whatsapp'),
+    eventName: raw.eventName,
+    eventDate: raw.eventDate,
+    deliveryTime: raw.deliveryTime,
+    deliveryGovernorate: raw.deliveryGovernorate,
+    deliveryAddress: raw.deliveryAddress,
+    notes: raw.notes || '',
+    totalMealsCount: raw.totalMealsCount,
+    totalDistributorPrice: raw.totalDistributorPrice,
+    paidAmount: raw.paidAmount,
+    remainingAmount: raw.remainingAmount,
+    status: (raw.status || 'INITIAL') as any,
+    statusNotes: raw.statusNotes || '',
+    version: raw.version,
+    createdAt: createdAtIso,
+    updatedAt: updatedAtIso,
+    items: (Array.isArray(raw.items) ? raw.items : []).map((it: any) => {
+      const sweetOpt: OrientalSweetOption =
+        it.orientalSweetOption === 'add_with_juice' || it.orientalSweetOption === 'replace_juice'
+          ? it.orientalSweetOption
+          : 'none';
+      const sweetLabel = it.orientalSweetLabel || getOrientalSweetCustomerLabel(sweetOpt);
+      return {
+        mealId: it.mealId || it.mealCode,
+        mealCode: it.mealCode,
+        mealName: it.mealName,
+        category: it.category,
+        ingredients: it.ingredients,
+        quantity: it.quantity,
+        drinkOption: (it.drinkOption || 'standard') as DrinkModification,
+        orientalSweetOption: sweetOpt,
+        ...(sweetLabel ? { orientalSweetLabel: sweetLabel } : {}),
+        baseDistributorPrice: it.baseDistributorPrice,
+        unitDistributorPrice: it.unitDistributorPrice,
+        totalDistributorPrice: it.totalDistributorPrice,
+      };
+    }),
+    payments: (Array.isArray(payments) ? payments : []).map((p: any) => ({
+      id: p.id,
+      bookingId: p.bookingId,
+      amount: p.amount,
+      method: p.method,
+      date: p.date,
+      createdAt: p.createdAt instanceof Date ? p.createdAt.toISOString() : String(p.createdAt || ''),
+    })),
+    factoryOrders: [],
+    auditLogs: [],
+  };
+}
+
 // Database API
 export const db = {
   isPostgres(): boolean {
@@ -1506,76 +1640,47 @@ export const db = {
     const cleanCode = bookingCode.trim();
     const cleanVerify = (verificationCode || '').trim();
 
-    // 1. Check PostgreSQL via Prisma ORM if databaseUrl is present
+    // 1. Check PostgreSQL via Prisma ORM using strict public allow-list SELECT only (never reads factory cost or internal fields)
     if (databaseUrl) {
       try {
         const client = getPrismaClient();
         if (client) {
-          const dbBookings = await client.booking.findMany({
-            where: {
-              OR: [
-                { bookingCode: { equals: cleanCode, mode: 'insensitive' } },
-                { bookingCode: { contains: cleanCode, mode: 'insensitive' } },
-                { id: cleanCode },
-              ],
-            },
-            select: {
-              ...LEGACY_BOOKING_SELECT,
-              items: true,
-              payments: true,
-            },
-            take: 10,
-          });
+          const whereClause = {
+            OR: [
+              { bookingCode: { equals: cleanCode, mode: 'insensitive' as const } },
+              { bookingCode: { contains: cleanCode, mode: 'insensitive' as const } },
+              { id: cleanCode },
+            ],
+          };
+
+          let dbBookings: any[];
+          try {
+            dbBookings = await client.booking.findMany({
+              where: whereClause,
+              select: {
+                ...PUBLIC_TRACKING_BOOKING_BASE_SELECT,
+                items: { select: PUBLIC_TRACKING_ITEM_SELECT },
+                payments: { select: PUBLIC_TRACKING_PAYMENT_SELECT },
+              },
+              take: 10,
+            });
+          } catch (selectErr: any) {
+            if (!isSchemaMismatchError(selectErr)) throw selectErr;
+            dbBookings = await client.booking.findMany({
+              where: whereClause,
+              select: {
+                ...PUBLIC_TRACKING_BOOKING_BASE_SELECT,
+                items: { select: PUBLIC_TRACKING_ITEM_LEGACY_SELECT },
+                payments: { select: PUBLIC_TRACKING_PAYMENT_SELECT },
+              },
+              take: 10,
+            });
+          }
 
           const matched = dbBookings.find((b: any) => isBookingCodeMatch(b.bookingCode, cleanCode));
           if (matched && isVerificationMatch(matched.securityCode, matched.customerPhone, cleanVerify)) {
             const hasVerify = Boolean(cleanVerify);
-            return {
-              id: matched.id,
-              bookingCode: matched.bookingCode,
-              securityCode: hasVerify ? matched.securityCode : '****',
-              customerName: matched.customerName,
-              customerPhone: hasVerify ? matched.customerPhone : matched.customerPhone.replace(/(\d{3})\d+(\d{3})/, '$1*****$2'),
-              customerWhatsapp: matched.customerWhatsapp || matched.customerPhone,
-              preferredContact: (matched.preferredContact || 'whatsapp') as any,
-              eventName: matched.eventName,
-              eventDate: matched.eventDate,
-              deliveryTime: matched.deliveryTime,
-              deliveryGovernorate: matched.deliveryGovernorate,
-              deliveryAddress: matched.deliveryAddress,
-              notes: matched.notes || '',
-              totalMealsCount: matched.totalMealsCount,
-              totalDistributorPrice: matched.totalDistributorPrice,
-              paidAmount: matched.paidAmount,
-              remainingAmount: matched.remainingAmount,
-              status: (matched.status || 'INITIAL') as any,
-              statusNotes: matched.statusNotes || '',
-              version: matched.version,
-              createdAt: matched.createdAt.toISOString(),
-              updatedAt: matched.updatedAt.toISOString(),
-              items: matched.items.map(it => ({
-                mealId: it.mealId || it.mealCode,
-                mealCode: it.mealCode,
-                mealName: it.mealName,
-                category: it.category as any,
-                ingredients: it.ingredients,
-                quantity: it.quantity,
-                drinkOption: (it.drinkOption || 'standard') as any,
-                baseDistributorPrice: it.baseDistributorPrice,
-                unitDistributorPrice: it.unitDistributorPrice,
-                totalDistributorPrice: it.totalDistributorPrice,
-              })),
-              payments: matched.payments.map(p => ({
-                id: p.id,
-                bookingId: p.bookingId,
-                amount: p.amount,
-                method: p.method as any,
-                date: p.date,
-                createdAt: p.createdAt.toISOString(),
-              })),
-              factoryOrders: [],
-              auditLogs: [],
-            };
+            return buildPublicTrackedBooking(matched, matched.payments || [], hasVerify);
           }
         }
       } catch (err: any) {
@@ -1583,9 +1688,9 @@ export const db = {
       }
     }
 
-    // 2. Check local database (memoryDB loaded from data/db.json)
+    // 2. Check local database (memoryDB loaded from data/db.json) using the same strict allow-list DTO
     memoryDB = loadLocalDB();
-    const b = memoryDB.bookings.find(item => 
+    const b = memoryDB.bookings.find(item =>
       isBookingCodeMatch(item.bookingCode, cleanCode) &&
       isVerificationMatch(item.securityCode, item.customerPhone, cleanVerify)
     );
@@ -1593,28 +1698,8 @@ export const db = {
     if (!b) return null;
 
     const hasVerify = Boolean(cleanVerify);
-    const { totalFactoryPrice, profitMargin, items, ...publicBooking } = b;
-    const publicItems = items.map(item => {
-      const { baseFactoryPrice, unitFactoryPrice, totalFactoryPrice: itemFactPrice, ...publicItem } = item;
-      return publicItem;
-    });
-
-    return {
-      ...publicBooking,
-      securityCode: hasVerify ? b.securityCode : '****',
-      customerPhone: hasVerify ? b.customerPhone : b.customerPhone.replace(/(\d{3})\d+(\d{3})/, '$1*****$2'),
-      items: publicItems as any,
-      payments: memoryDB.payments.filter(p => p.bookingId === b.id).map(p => ({
-        id: p.id,
-        bookingId: p.bookingId,
-        amount: p.amount,
-        method: p.method,
-        date: p.date,
-        createdAt: p.createdAt,
-      })),
-      factoryOrders: [],
-      auditLogs: [],
-    } as Booking;
+    const publicPayments = memoryDB.payments.filter(p => p.bookingId === b.id);
+    return buildPublicTrackedBooking(b, publicPayments, hasVerify);
   },
 
   async updateBooking(id: string, updates: Partial<Booking>, performedBy = 'الإدارة'): Promise<Booking | null> {

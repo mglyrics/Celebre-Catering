@@ -395,7 +395,54 @@ apiRouter.get('/bookings/track', async (req, res) => {
       return;
     }
 
-    res.json({ success: true, booking });
+    const publicBooking = {
+      id: booking.id,
+      bookingCode: booking.bookingCode,
+      securityCode: booking.securityCode,
+      customerName: booking.customerName,
+      customerPhone: booking.customerPhone,
+      customerWhatsapp: booking.customerWhatsapp,
+      preferredContact: booking.preferredContact,
+      eventName: booking.eventName,
+      eventDate: booking.eventDate,
+      deliveryTime: booking.deliveryTime,
+      deliveryGovernorate: booking.deliveryGovernorate,
+      deliveryAddress: booking.deliveryAddress,
+      notes: booking.notes || '',
+      totalMealsCount: booking.totalMealsCount,
+      totalDistributorPrice: booking.totalDistributorPrice,
+      paidAmount: booking.paidAmount,
+      remainingAmount: booking.remainingAmount,
+      status: booking.status,
+      statusNotes: booking.statusNotes || '',
+      version: booking.version,
+      createdAt: booking.createdAt,
+      updatedAt: booking.updatedAt,
+      items: (booking.items || []).map((it) => ({
+        mealId: it.mealId,
+        mealCode: it.mealCode,
+        mealName: it.mealName,
+        category: it.category,
+        ingredients: it.ingredients,
+        quantity: it.quantity,
+        drinkOption: it.drinkOption,
+        orientalSweetOption: it.orientalSweetOption || 'none',
+        ...(it.orientalSweetLabel ? { orientalSweetLabel: it.orientalSweetLabel } : {}),
+        baseDistributorPrice: it.baseDistributorPrice,
+        unitDistributorPrice: it.unitDistributorPrice,
+        totalDistributorPrice: it.totalDistributorPrice,
+      })),
+      payments: (booking.payments || []).map((p) => ({
+        id: p.id,
+        bookingId: p.bookingId,
+        amount: p.amount,
+        method: p.method,
+        date: p.date,
+        createdAt: p.createdAt,
+      })),
+    };
+
+    res.json({ success: true, booking: publicBooking });
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'خطأ أثناء الاستعلام عن الحجز' });
   }
