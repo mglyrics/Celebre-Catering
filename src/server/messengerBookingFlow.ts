@@ -1,6 +1,6 @@
 import { CELEBRE_CONFIG, ORIENTAL_SWEET_CONFIG } from '../data/defaultMeals';
 import { getMealCanonicalUrl, SITE_URL } from '../data/seoCatalog';
-import { Booking, DrinkModification, Meal, OrientalSweetOption } from '../types';
+import { Booking, BookingStatus, DrinkModification, Meal, OrientalSweetOption } from '../types';
 import { db } from './db';
 import {
   getHandoverTargetAppId,
@@ -13,6 +13,7 @@ import {
   takeThreadControl,
 } from './messengerClient';
 import {
+  isSessionExpired,
   MessengerCartItem,
   MessengerSession,
   MessengerThreadOwner,
@@ -70,6 +71,8 @@ export interface MessengerFlowResult {
     | 'CONFIRMATION_REJECTED'
     | 'BOOKING_CREATED'
     | 'DUPLICATE_PREVENTED'
+    | 'TRACKING_SHOWN'
+    | 'SESSION_EXPIRED'
     | 'HANDED_TO_AGENT'
     | 'STANDBY_IGNORED'
     | 'STANDBY_HANDOVER_DENIED'
@@ -80,6 +83,7 @@ export interface MessengerFlowResult {
   bookingCode?: string;
   source?: Booking['source'];
   totalDistributorPrice?: number;
+  deliveryFailed?: boolean;
   replySent: OutboundMessengerMessage | null;
 }
 
@@ -100,12 +104,103 @@ const EXPLICIT_BOOKING_PAYLOADS = new Set([
   'CART_CLEAR',
   'CART_MANAGE_LIST',
   'PROCEED_CHECKOUT',
+  'TRACK_BOOKING',
+  'TRACK_ANOTHER_BOOKING',
+  'EDIT_DETAILS',
+  'BACK_TO_SUMMARY',
 ]);
 
+function isStaleDraftAction(command: string, rawPayload?: string): boolean {
+  const value = (rawPayload || command || '').trim();
+  if (!value) return false;
+  if (
+    value === 'PROCEED_CHECKOUT' ||
+    value === 'CART_CLEAR' ||
+    value === 'CART_MANAGE_LIST' ||
+    value === 'EDIT_DETAILS' ||
+    value === 'BACK_TO_SUMMARY' ||
+    value === 'SKIP_NOTES' ||
+    value === 'KEEP_NOTES' ||
+    value === 'EDIT'
+  ) {
+    return true;
+  }
+  return (
+    value.startsWith('SELECT_QTY:') ||
+    value.startsWith('DRINK:') ||
+    value.startsWith('SWEET:') ||
+    value.startsWith('CART_INC_10:') ||
+    value.startsWith('CART_REMOVE:') ||
+    value.startsWith('CART_EDIT_QTY:') ||
+    value.startsWith('CART_DELTA:') ||
+    value.startsWith('CART_SET_QTY:') ||
+    value.startsWith('EDIT_FIELD:') ||
+    value.startsWith('GOV:') ||
+    value.startsWith('EVENT:')
+  );
+}
+
+function isOutOfStepStalePayload(
+  command: string,
+  rawPayload: string,
+  session: MessengerSession
+): boolean {
+  const token = (rawPayload || command || '').trim();
+  if (!token) return false;
+  if (token.startsWith('SELECT_QTY:')) {
+    return session.step !== 'SELECTING_QTY' || !session.pendingMealCode;
+  }
+  if (token.startsWith('DRINK:')) {
+    return session.step !== 'SELECTING_DRINK' || !session.pendingMealCode || !session.pendingQuantity;
+  }
+  if (token.startsWith('SWEET:')) {
+    return session.step !== 'SELECTING_SWEET' || !session.pendingMealCode || !session.pendingQuantity;
+  }
+  if (token.startsWith('CART_DELTA:') || token.startsWith('CART_SET_QTY:')) {
+    return session.step !== 'CART_EDIT_ITEM';
+  }
+  if (
+    token.startsWith('EDIT_FIELD:') ||
+    token === 'EDIT_DETAILS' ||
+    token === 'BACK_TO_SUMMARY'
+  ) {
+    return session.step !== 'AWAITING_CONFIRMATION';
+  }
+  if (token === 'SKIP_NOTES' || token === 'KEEP_NOTES') {
+    return session.step !== 'COLLECT_NOTES';
+  }
+  if (token.startsWith('GOV:')) {
+    return session.step !== 'COLLECT_GOVERNORATE';
+  }
+  if (token.startsWith('EVENT:')) {
+    return session.step !== 'COLLECT_EVENT_NAME';
+  }
+  return false;
+}
+
+const psidSerializationTails = new Map<string, Promise<unknown>>();
+
+async function runSerializedByPsid<T>(psid: string, task: () => Promise<T>): Promise<T> {
+  const previous = psidSerializationTails.get(psid) || Promise.resolve();
+  const current = previous.catch(() => undefined).then(task);
+  const trackedTail = current.then(
+    () => undefined,
+    () => undefined
+  );
+  psidSerializationTails.set(psid, trackedTail);
+  try {
+    return await current;
+  } finally {
+    if (psidSerializationTails.get(psid) === trackedTail) {
+      psidSerializationTails.delete(psid);
+    }
+  }
+}
+
 /**
- * Determines whether an incoming IDLE/CONFIRMED message is an explicit meal-booking intent.
- * General greetings or questions ("مرحبا", "الأسعار إيه؟", "فين مكانكم؟") return false
- * so Meta Business Agent handles general inquiries without interference.
+ * Determines whether an incoming IDLE/CONFIRMED message is an explicit meal-booking
+ * or post-booking tracking intent. General greetings or questions return false so
+ * Meta Business Agent handles general inquiries without interference.
  */
 export function isExplicitBookingIntent(command: string, rawPayload?: string): boolean {
   const payload = (rawPayload || '').trim();
@@ -116,6 +211,14 @@ export function isExplicitBookingIntent(command: string, rawPayload?: string): b
       payload.startsWith('MEAL_DETAILS:') ||
       payload.startsWith('MENU_PAGE:') ||
       payload.startsWith('SELECT_QTY:') ||
+      payload.startsWith('DRINK:') ||
+      payload.startsWith('SWEET:') ||
+      payload.startsWith('EDIT_FIELD:') ||
+      payload.startsWith('GOV:') ||
+      payload.startsWith('EVENT:') ||
+      payload === 'SKIP_NOTES' ||
+      payload === 'KEEP_NOTES' ||
+      payload.startsWith('TRACK_BOOKING:') ||
       payload.startsWith('CART_'))
   ) {
     return true;
@@ -130,6 +233,10 @@ export function isExplicitBookingIntent(command: string, rawPayload?: string): b
     normalized.startsWith('MEAL_DETAILS:') ||
     normalized.startsWith('MENU_PAGE:') ||
     normalized.startsWith('SELECT_QTY:') ||
+    normalized.startsWith('DRINK:') ||
+    normalized.startsWith('SWEET:') ||
+    normalized.startsWith('EDIT_FIELD:') ||
+    normalized.startsWith('TRACK_BOOKING:') ||
     normalized.startsWith('CART_')
   ) {
     return true;
@@ -140,7 +247,7 @@ export function isExplicitBookingIntent(command: string, rawPayload?: string): b
   }
 
   if (
-    /^(بدء حجز جديد|بدء حجز|ابدأ حجز|ابدا حجز|حجز جديد|حجز وجبات|احجز وجبات|احجز الآن|احجز الان|حجز|احجز|ابدأ الطلب|ابدا الطلب|طلب جديد|طلب حجز|طلب وجبات|اطلب وجبات|أطلب وجبات|عايز احجز|عاوز احجز|عايزة احجز|اريد حجز|أريد حجز|ابغى احجز|عايز اطلب|عاوز اطلب|ميكس بوكس|سندوتش بوكس|ساندوتش بوكس|mix\s*box|sandwich\s*box|start\s*booking|book\s*now|new\s*booking)$/i.test(
+    /^(بدء حجز جديد|بدء حجز|ابدأ حجز|ابدا حجز|حجز جديد|حجز وجبات|احجز وجبات|احجز الآن|احجز الان|حجز|احجز|ابدأ الطلب|ابدا الطلب|طلب جديد|طلب حجز|طلب وجبات|اطلب وجبات|أطلب وجبات|عايز احجز|عاوز احجز|عايزة احجز|اريد حجز|أريد حجز|ابغى احجز|عايز اطلب|عاوز اطلب|ميكس بوكس|سندوتش بوكس|ساندوتش بوكس|متابعة الحجز|متابعة حالة الحجز|تتبع الحجز|متابعة الطلب|حالة الحجز|متابعة حجز آخر|ادخال رقم حجز آخر|إدخال رقم حجز آخر|العودة للقائمة الرئيسية|القائمة الرئيسية|العودة للأقسام|العوده للاقسام|mix\s*box|sandwich\s*box|start\s*booking|book\s*now|new\s*booking|track\s*booking)$/i.test(
       normalized
     )
   ) {
@@ -148,14 +255,14 @@ export function isExplicitBookingIntent(command: string, rawPayload?: string): b
   }
 
   if (
-    /(عايز|عاوز|عايزة|اريد|أريد|محتاج|محتاجه|ممكن)\s+(احجز|أحجز|حجز|اطلب|أطلب)(\s+(وجب|بوكس|اوردر|أوردر|كاترينج|مناسب))?/i.test(
+    /(عايز|عاوز|عايزة|اريد|أريد|محتاج|محتاجه|ممكن)\s+(احجز|أحجز|حجز|اطلب|أطلب|اتابع|أتابع)(\s+(وجب|بوكس|اوردر|أوردر|كاترينج|مناسب|حجز|طلب))?/i.test(
       normalized
     )
   ) {
     return true;
   }
 
-  if (/^(احجز|أحجز|بدء حجز|عمل حجز)\s+/i.test(normalized)) {
+  if (/^(احجز|أحجز|بدء حجز|عمل حجز|متابعة حجز)\s+/i.test(normalized)) {
     return true;
   }
 
@@ -942,12 +1049,313 @@ function promptNextMissingDetail(session: MessengerSession): {
   };
 }
 
+export const BOOKING_STATUS_CUSTOMER_MAP: Record<
+  BookingStatus,
+  { icon: string; title: string; detail: string }
+> = {
+  INITIAL: {
+    icon: '📝',
+    title: 'حجز مبدئي',
+    detail: 'تم استلام طلبك وتسجيله بنجاح في النظام.',
+  },
+  PENDING_CONFIRMATION: {
+    icon: '⏳',
+    title: 'قيد المراجعة والتأكيد',
+    detail: 'فريقنا يراجع تفاصيل وموعد الحجز للتأكيد النهائي معك.',
+  },
+  CONFIRMED: {
+    icon: '✅',
+    title: 'حجز مؤكد',
+    detail: 'تم اعتماد وتأكيد حجزك بالكامل وفق التفاصيل المسجلة.',
+  },
+  IN_PRODUCTION: {
+    icon: '👨‍🍳',
+    title: 'جاري التجهيز والتعبئة',
+    detail: 'يتم حالياً تحضير الوجبات وتعبئتها في العلبة البيضاء الرسمية.',
+  },
+  READY_FOR_DELIVERY: {
+    icon: '📦',
+    title: 'جاهز للتسليم',
+    detail: 'تم تجهيز طلبك بالكامل وبانتظار التسليم في الموعد المحدد.',
+  },
+  DELIVERED: {
+    icon: '🎉',
+    title: 'تم التسليم',
+    detail: 'تم تسليم الطلب بنجاح. نتمنى لك مناسبة سعيدة!',
+  },
+  CANCELLED: {
+    icon: '❌',
+    title: 'حجز ملغي',
+    detail: 'تم إلغاء هذا الحجز. يمكنك بدء حجز جديد أو التواصل معنا لأي استفسار.',
+  },
+};
+
+function buildBudgetedTemplateText(
+  headerLine: string,
+  coreLines: string,
+  locationLabel: string,
+  fixedFooter: string
+): string {
+  const safeLocPrefix = '📍 المكان: ';
+  const overhead =
+    headerLine.length + coreLines.length + fixedFooter.length + safeLocPrefix.length + 6;
+  const maxLocationLen = Math.max(20, 635 - overhead);
+  const cleanLocation = (locationLabel || 'سيتم التنسيق').trim();
+  const truncatedLocation =
+    cleanLocation.length > maxLocationLen
+      ? `${cleanLocation.slice(0, Math.max(0, maxLocationLen - 3)).trim()}...`
+      : cleanLocation;
+  return `${headerLine}\n${coreLines}\n${safeLocPrefix}${truncatedLocation}\n${fixedFooter}`.slice(
+    0,
+    640
+  );
+}
+
+export function buildBookingConfirmationReply(params: {
+  bookingCode: string;
+  securityCode: string;
+  totalMealsCount?: number;
+  totalDistributorPrice?: number;
+  eventDate?: string;
+  deliveryTime?: string;
+  deliveryAddress?: string;
+  isAlreadyRecorded?: boolean;
+}): {
+  text: string;
+  attachment: MessengerAttachment;
+  quickReplies: MessengerQuickReply[];
+} {
+  const trackUrl = `${SITE_URL}/track?code=${params.bookingCode}&verify=${params.securityCode || ''}`;
+  const mealsCountText =
+    typeof params.totalMealsCount === 'number' && params.totalMealsCount > 0
+      ? `${params.totalMealsCount} وجبة`
+      : 'مسجل بالحجز';
+  const totalPriceText =
+    typeof params.totalDistributorPrice === 'number'
+      ? `${params.totalDistributorPrice} جنيه مصري`
+      : 'وفق ملخص الحجز';
+  const scheduleText =
+    [params.eventDate, params.deliveryTime].filter(Boolean).join(' • ') || 'وفق الموعد المسجل';
+  const locationText = (params.deliveryAddress || '').trim() || 'وفق العنوان المسجل';
+
+  const titleBanner = params.isAlreadyRecorded
+    ? `✅ تم تسجيل حجزك بالفعل — ${CELEBRE_CONFIG.name}`
+    : `✨ تم تأكيد حجزك بنجاح — ${CELEBRE_CONFIG.name}`;
+
+  const text =
+    `${titleBanner}\n` +
+    `«${CELEBRE_CONFIG.tagline}»\n` +
+    `-------------------------------------\n` +
+    `📌 رقم الحجز: ${params.bookingCode}\n` +
+    `🔐 رمز التحقق: ${params.securityCode}\n` +
+    `🍽️ عدد الوجبات: ${mealsCountText}\n` +
+    `💰 الإجمالي النهائي: ${totalPriceText}\n` +
+    `📅 موعد التسليم: ${scheduleText}\n` +
+    `📍 مكان التسليم: ${locationText}\n` +
+    `🔗 رابط متابعة الحجز الرسمي:\n${trackUrl}\n` +
+    `-------------------------------------\n` +
+    `📞 الخط الساخن: ${CELEBRE_CONFIG.hotline}\n` +
+    `يمكنك متابعة حالة حجزك مباشرة أو بدء طلب جديد من الأزرار أدناه:`;
+
+  const templateHeader = params.isAlreadyRecorded
+    ? `✅ حجز مسجل بالفعل — ${CELEBRE_CONFIG.name}`
+    : `✨ تم تأكيد الحجز — ${CELEBRE_CONFIG.name}`;
+  const templateCore =
+    `📌 الحجز: ${params.bookingCode} | 🔐 التحقق: ${params.securityCode}\n` +
+    `🍽️ العدد: ${mealsCountText} | 💰 الإجمالي: ${totalPriceText}\n` +
+    `📅 التسليم: ${scheduleText}`;
+  const templateFooter = `🔗 المتابعة: ${trackUrl}`;
+
+  const attachment: MessengerAttachment = {
+    type: 'template',
+    payload: {
+      template_type: 'button',
+      text: buildBudgetedTemplateText(templateHeader, templateCore, locationText, templateFooter),
+      buttons: [
+        {
+          type: 'postback',
+          title: 'متابعة الحجز',
+          payload: `TRACK_BOOKING:${params.bookingCode}`,
+        },
+        {
+          type: 'postback',
+          title: 'بدء حجز جديد',
+          payload: 'START_BOOKING',
+        },
+        {
+          type: 'postback',
+          title: 'القائمة الرئيسية',
+          payload: 'BACK_TO_CATEGORIES',
+        },
+      ],
+    },
+  };
+
+  const quickReplies: MessengerQuickReply[] = [
+    {
+      content_type: 'text',
+      title: 'متابعة الحجز',
+      payload: `TRACK_BOOKING:${params.bookingCode}`,
+    },
+    { content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+    { content_type: 'text', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
+  ];
+
+  return { text, attachment, quickReplies };
+}
+
+export function buildBookingTrackingStatusReply(booking: Booking): {
+  text: string;
+  attachment: MessengerAttachment;
+  quickReplies: MessengerQuickReply[];
+} {
+  const statusMeta =
+    BOOKING_STATUS_CUSTOMER_MAP[booking.status] || BOOKING_STATUS_CUSTOMER_MAP.INITIAL;
+  const officialTrackUrl = `${SITE_URL}/track?code=${booking.bookingCode}&verify=${booking.securityCode || ''}`;
+  const scheduleText = [booking.eventDate, booking.deliveryTime].filter(Boolean).join(' • ');
+  const locationText = [booking.deliveryGovernorate, booking.deliveryAddress]
+    .filter(Boolean)
+    .join(' - ');
+
+  const text =
+    `📦 متابعة حالة الحجز — ${CELEBRE_CONFIG.name}\n` +
+    `-------------------------------------\n` +
+    `📌 رقم الحجز: ${booking.bookingCode}\n` +
+    `${statusMeta.icon} الحالة الحالية: ${statusMeta.title}\n` +
+    `${statusMeta.detail}\n` +
+    `-------------------------------------\n` +
+    `🍽️ عدد الوجبات: ${booking.totalMealsCount} وجبة\n` +
+    `💰 الإجمالي النهائي: ${booking.totalDistributorPrice} جنيه مصري\n` +
+    `💳 المدفوع: ${booking.paidAmount} ج | المتبقي: ${booking.remainingAmount} ج\n` +
+    `📅 موعد التسليم: ${scheduleText}\n` +
+    `📍 مكان التسليم: ${locationText}\n` +
+    `🔗 رابط المتابعة الرسمي:\n${officialTrackUrl}`;
+
+  const templateHeader = `📦 حالة الحجز ${booking.bookingCode} — ${CELEBRE_CONFIG.name}`;
+  const templateCore =
+    `${statusMeta.icon} الحالة: ${statusMeta.title}\n` +
+    `${statusMeta.detail}\n` +
+    `🍽️ العدد: ${booking.totalMealsCount} وجبة | 💰 الإجمالي: ${booking.totalDistributorPrice} ج\n` +
+    `📅 التسليم: ${scheduleText}`;
+  const templateFooter = `🔗 المتابعة: ${officialTrackUrl}`;
+
+  const attachment: MessengerAttachment = {
+    type: 'template',
+    payload: {
+      template_type: 'button',
+      text: buildBudgetedTemplateText(templateHeader, templateCore, locationText, templateFooter),
+      buttons: [
+        {
+          type: 'web_url',
+          title: 'عرض بالموقع الرسمي',
+          url: officialTrackUrl,
+        },
+        {
+          type: 'postback',
+          title: 'بدء حجز جديد',
+          payload: 'START_BOOKING',
+        },
+        {
+          type: 'postback',
+          title: 'القائمة الرئيسية',
+          payload: 'BACK_TO_CATEGORIES',
+        },
+      ],
+    },
+  };
+
+  const quickReplies: MessengerQuickReply[] = [
+    { content_type: 'text', title: 'متابعة حجز آخر', payload: 'TRACK_ANOTHER_BOOKING' },
+    { content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+    { content_type: 'text', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
+  ];
+
+  return { text, attachment, quickReplies };
+}
+
+function buildSessionExpiredReply(): {
+  text: string;
+  attachment: MessengerAttachment;
+  quickReplies: MessengerQuickReply[];
+} {
+  const text =
+    `⏳ انتهت صلاحية جلسة الحجز السابقة لعدم النشاط أو انتهاء الجلسة.\n` +
+    `لحرصنا على دقة الأسعار وتوافر المواعيد، يمكنك بدء حجز جديد أو العودة للقائمة الرئيسية من الأزرار أدناه:`;
+
+  const attachment: MessengerAttachment = {
+    type: 'template',
+    payload: {
+      template_type: 'button',
+      text: text.slice(0, 640),
+      buttons: [
+        { type: 'postback', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+        { type: 'postback', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
+        { type: 'postback', title: 'متابعة الحجز', payload: 'TRACK_BOOKING' },
+      ],
+    },
+  };
+
+  const quickReplies: MessengerQuickReply[] = [
+    { content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+    { content_type: 'text', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
+    { content_type: 'text', title: 'متابعة الحجز', payload: 'TRACK_BOOKING' },
+  ];
+
+  return { text, attachment, quickReplies };
+}
+
+function buildTemporarySystemErrorReply(customDetail?: string): {
+  text: string;
+  attachment: MessengerAttachment;
+  quickReplies: MessengerQuickReply[];
+} {
+  const detailLine =
+    customDetail ||
+    'يرجى المحاولة مرة أخرى بعد قليل أو التواصل معنا مباشرة عبر الخط الساخن.';
+  const text =
+    `⚠️ عذرًا، تعذر تنفيذ الطلب مؤقتًا بسبب مشكلة تقنية في النظام.\n` +
+    `${detailLine}\n` +
+    `📞 الخط الساخن: ${CELEBRE_CONFIG.hotline}`;
+
+  const attachment: MessengerAttachment = {
+    type: 'template',
+    payload: {
+      template_type: 'button',
+      text: text.slice(0, 640),
+      buttons: [
+        { type: 'postback', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
+        { type: 'postback', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+        { type: 'postback', title: 'متابعة الحجز', payload: 'TRACK_BOOKING' },
+      ],
+    },
+  };
+
+  const quickReplies: MessengerQuickReply[] = [
+    { content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+    { content_type: 'text', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
+    { content_type: 'text', title: 'متابعة الحجز', payload: 'TRACK_BOOKING' },
+  ];
+
+  return { text, attachment, quickReplies };
+}
+
+function normalizeTrackingCodeCandidate(raw: string): string | null {
+  const cleaned = normalizeArabicDigits(raw).trim().toUpperCase();
+  if (!cleaned) return null;
+  const fullCode = cleaned.match(/CLB-\d{4}-[A-Z0-9]{3,8}/i);
+  if (fullCode) return fullCode[0].toUpperCase();
+  const alnum = cleaned.replace(/[^A-Z0-9-]/g, '');
+  if (alnum.length < 4) return null;
+  return alnum;
+}
+
 export async function processMessengerEvent(
   event: MessengerIncomingEvent,
   deps?: {
     createBooking?: typeof db.createBooking;
     getMeals?: typeof db.getMeals;
     findBookingByIdempotencyKey?: typeof db.findBookingByIdempotencyKey;
+    trackBooking?: typeof db.trackBooking;
   }
 ): Promise<MessengerFlowResult> {
   const psid = (event.psid || '').trim();
@@ -956,6 +1364,8 @@ export async function processMessengerEvent(
   const getMealsFn = deps?.getMeals || ((includeInactive?: boolean) => db.getMeals(includeInactive));
   const findByIdempotencyFn =
     deps?.findBookingByIdempotencyKey || ((key: string) => db.findBookingByIdempotencyKey(key));
+  const trackBookingFn =
+    deps?.trackBooking || ((code: string, verify?: string) => db.trackBooking(code, verify));
 
   if (!psid) {
     return {
@@ -968,8 +1378,10 @@ export async function processMessengerEvent(
     };
   }
 
-  // 1. Strict Idempotency check on incoming Messenger event key (prevents double processing & double replies)
-  const alreadyProcessed = eventKey ? await messengerSessionStore.getProcessedEventAsync(eventKey) : null;
+  // 1. Fast Idempotency pre-check on (psid, eventKey) (prevents double processing & double replies)
+  const alreadyProcessed = eventKey
+    ? await messengerSessionStore.getProcessedEventAsync(eventKey, psid)
+    : null;
   if (alreadyProcessed) {
     const existingSession = await messengerSessionStore.getSessionAsync(psid);
     return {
@@ -986,20 +1398,42 @@ export async function processMessengerEvent(
     };
   }
 
-  const lockKey = eventKey || `psid:${psid}`;
-  if (!messengerSessionStore.acquireLock(lockKey)) {
-    const existingSession = await messengerSessionStore.getSessionAsync(psid);
-    return {
-      handled: true,
-      psid,
-      step: existingSession.step,
-      threadOwner: resolveSessionThreadOwner(existingSession),
-      action: 'DUPLICATE_PREVENTED',
-      replySent: null,
-    };
-  }
+  return runSerializedByPsid(psid, async () => {
+    const psidLock = await messengerSessionStore.acquirePsidLockAsync(psid);
+    if (!psidLock.acquired) {
+      const existingSession = await messengerSessionStore.getSessionAsync(psid);
+      return {
+        handled: true,
+        psid,
+        step: existingSession.step,
+        threadOwner: resolveSessionThreadOwner(existingSession),
+        action: 'DUPLICATE_PREVENTED',
+        replySent: null,
+      };
+    }
 
-  try {
+    let eventClaimed = false;
+    try {
+      if (eventKey) {
+        const claim = await messengerSessionStore.tryAcquireEventClaimAsync(psid, eventKey);
+        if (!claim.acquired) {
+          const existingSession = await messengerSessionStore.getSessionAsync(psid);
+          return {
+            handled: true,
+            psid,
+            step: existingSession.step,
+            threadOwner: resolveSessionThreadOwner(existingSession),
+            action: 'DUPLICATE_PREVENTED',
+            bookingId: claim.existing?.bookingId,
+            bookingCode: claim.existing?.bookingCode,
+            source: claim.existing?.bookingCode ? 'Facebook Messenger' : undefined,
+            totalDistributorPrice: claim.existing?.totalDistributorPrice,
+            replySent: null,
+          };
+        }
+        eventClaimed = true;
+      }
+
     let session = await messengerSessionStore.getSessionAsync(psid);
     const channel = event.channel === 'standby' ? 'standby' : 'messaging';
     const rawText = (event.text || '').trim();
@@ -1055,7 +1489,7 @@ export async function processMessengerEvent(
       }
 
       session.threadOwner = 'BOOKING_FLOW';
-      session = await messengerSessionStore.saveSessionAsync(session);
+      session = await messengerSessionStore.saveSessionAsync(session, { preserveUpdatedAt: true });
     } else if (
       (session.step === 'IDLE' || session.step === 'CONFIRMED') &&
       !bookingIntent &&
@@ -1067,7 +1501,7 @@ export async function processMessengerEvent(
       // On primary messaging channel, general inquiries outside an active booking
       // MUST NOT be answered by MessengerBookingFlow -> pass control to Meta Business Agent.
       session.threadOwner = 'AGENT';
-      await messengerSessionStore.saveSessionAsync(session);
+      await messengerSessionStore.saveSessionAsync(session, { preserveUpdatedAt: true });
       if (eventKey) {
         await messengerSessionStore.markEventProcessedAsync({
           eventKey,
@@ -1089,11 +1523,10 @@ export async function processMessengerEvent(
     // Active booking ownership confirmed
     if (session.threadOwner !== 'BOOKING_FLOW') {
       session.threadOwner = 'BOOKING_FLOW';
-      session = await messengerSessionStore.saveSessionAsync(session);
+      session = await messengerSessionStore.saveSessionAsync(session, { preserveUpdatedAt: true });
     }
 
-    const meals = await getMealsFn(false);
-
+    let lastDeliveryFailed = false;
     const dispatchReply = async (
       text: string,
       quickReplies?: MessengerQuickReply[],
@@ -1106,7 +1539,15 @@ export async function processMessengerEvent(
         ...(attachment ? { attachment } : {}),
         quickReplies,
       };
-      await sendMessengerMessage(msg);
+      try {
+        const sendResult = await sendMessengerMessage(msg);
+        if (sendResult && sendResult.sent === false && !sendResult.skipped) {
+          lastDeliveryFailed = true;
+        }
+      } catch (sendErr: any) {
+        lastDeliveryFailed = true;
+        console.warn('[Messenger Flow] Outbound send threw error:', sendErr?.message || sendErr);
+      }
       if (markProcessed && eventKey) {
         await messengerSessionStore.markEventProcessedAsync({
           eventKey,
@@ -1120,6 +1561,94 @@ export async function processMessengerEvent(
       }
       return msg;
     };
+
+    const flowResult = await (async (): Promise<MessengerFlowResult> => {
+    const sessionAgeExpired = isSessionExpired(session);
+    const staleIdleOrConfirmedClick =
+      (session.step === 'IDLE' || session.step === 'CONFIRMED') &&
+      isStaleDraftAction(command, rawPayload);
+    const isFreshStartOrTrack =
+      command === 'GET_STARTED' ||
+      command === 'START_BOOKING' ||
+      command === 'BACK_TO_CATEGORIES' ||
+      command === 'TRACK_BOOKING' ||
+      command === 'TRACK_ANOTHER_BOOKING' ||
+      command.startsWith('TRACK_BOOKING:') ||
+      command === 'CANCEL_BOOKING';
+
+    if (staleIdleOrConfirmedClick || (sessionAgeExpired && !isFreshStartOrTrack)) {
+      if (session.step === 'CONFIRMED' && session.confirmedBookingCode) {
+        session.threadOwner = 'AGENT';
+        await messengerSessionStore.saveSessionAsync(session);
+        const replySent = await dispatchReply(
+          `⏳ هذا الزر يخص جلسة حجز سابقة تم تأكيدها بالفعل برقم (${session.confirmedBookingCode}).\nيمكنك متابعة حجزك الحالي أو بدء حجز جديد من الأزرار أدناه:`,
+          [
+            {
+              content_type: 'text',
+              title: 'متابعة الحجز',
+              payload: `TRACK_BOOKING:${session.confirmedBookingCode}`,
+            },
+            { content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+            { content_type: 'text', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
+          ]
+        );
+        await passThreadControl(psid, { metadata: 'stale_button_on_confirmed' });
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          threadOwner: 'AGENT',
+          action: 'SESSION_EXPIRED',
+          bookingCode: session.confirmedBookingCode,
+          deliveryFailed: lastDeliveryFailed || undefined,
+          replySent,
+        };
+      }
+
+      session = await messengerSessionStore.resetSessionAsync(psid);
+      session.threadOwner = 'AGENT';
+      await messengerSessionStore.saveSessionAsync(session);
+      const expiredReply = buildSessionExpiredReply();
+      const replySent = await dispatchReply(
+        expiredReply.text,
+        expiredReply.quickReplies,
+        true,
+        expiredReply.attachment
+      );
+      await passThreadControl(psid, { metadata: 'booking_session_expired' });
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        threadOwner: 'AGENT',
+        action: 'SESSION_EXPIRED',
+        deliveryFailed: lastDeliveryFailed || undefined,
+        replySent,
+      };
+    }
+
+    if (isOutOfStepStalePayload(command, rawPayload, session)) {
+      const fallbackReplies: MessengerQuickReply[] = [
+        ...(session.items.length > 0
+          ? [{ content_type: 'text' as const, title: 'العودة للسلة', payload: 'VIEW_CART' }]
+          : []),
+        { content_type: 'text', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
+        { content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+      ];
+      const replySent = await dispatchReply(
+        '⚠️ هذا الزر يخص خطوة سابقة وقد تغيرت حالة الطلب الحالية.\nيرجى استكمال الخطوة الحالية أو العودة للسلة أو القائمة الرئيسية:',
+        fallbackReplies
+      );
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        threadOwner: 'BOOKING_FLOW',
+        action: 'VALIDATION_ERROR',
+        deliveryFailed: lastDeliveryFailed || undefined,
+        replySent,
+      };
+    }
 
     // Explicit Cancel / Reset / Human Handover command -> reset & return thread control to Agent
     if (
@@ -1142,6 +1671,7 @@ export async function processMessengerEvent(
         'تم إعادة تعيين طلب الحجز الحالي وتحويل المحادثة للمساعد والرد العام. يمكنك بدء حجز جديد في أي وقت بكتابة "بدء حجز جديد".',
         [
           { content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+          { content_type: 'text', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
         ]
       );
       await passThreadControl(psid, { metadata: 'booking_cancelled_to_agent' });
@@ -1151,6 +1681,479 @@ export async function processMessengerEvent(
         step: session.step,
         threadOwner: 'AGENT',
         action: 'CANCELLED',
+        replySent,
+      };
+    }
+
+    // In-Messenger Booking Tracking entry points (TRACK_BOOKING, TRACK_BOOKING:CLB-..., TRACK_ANOTHER_BOOKING)
+    const isTrackAnotherCmd =
+      command === 'TRACK_ANOTHER_BOOKING' ||
+      /^(متابعة حجز آخر|ادخال رقم حجز آخر|إدخال رقم حجز آخر)$/i.test(command);
+    const isTrackCmd =
+      command === 'TRACK_BOOKING' ||
+      command.startsWith('TRACK_BOOKING:') ||
+      /^(متابعة الحجز|متابعة حالة الحجز|تتبع الحجز|متابعة الطلب|حالة الحجز|track\s*booking)$/i.test(
+        command
+      );
+
+    if (isTrackAnotherCmd || isTrackCmd) {
+      const requestedCodeRaw = command.startsWith('TRACK_BOOKING:')
+        ? command.slice('TRACK_BOOKING:'.length).trim()
+        : '';
+
+      // 1-tap instant live tracking when customer taps "متابعة الحجز" on their own just-confirmed booking
+      const canQuickTrackConfirmed =
+        !isTrackAnotherCmd &&
+        Boolean(session.confirmedBookingCode && session.confirmedSecurityCode) &&
+        (!requestedCodeRaw ||
+          requestedCodeRaw.toUpperCase() === session.confirmedBookingCode?.toUpperCase());
+
+      if (canQuickTrackConfirmed && session.confirmedBookingCode && session.confirmedSecurityCode) {
+        try {
+          const liveBooking = await trackBookingFn(
+            session.confirmedBookingCode,
+            session.confirmedSecurityCode
+          );
+          if (!liveBooking) {
+            const returnStep: MessengerSession['step'] = session.confirmedBookingCode ? 'CONFIRMED' : 'IDLE';
+            session.step = returnStep;
+            session.trackingBookingCode = undefined;
+            session.threadOwner = 'AGENT';
+            await messengerSessionStore.saveSessionAsync(session);
+            const replySent = await dispatchReply(
+              `⚠️ رقم الحجز غير صحيح أو غير متاح حالياً (${session.confirmedBookingCode}).\nيمكنك إدخال رقم حجز آخر أو بدء حجز جديد:`,
+              [
+                { content_type: 'text', title: 'متابعة حجز آخر', payload: 'TRACK_ANOTHER_BOOKING' },
+                { content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+                { content_type: 'text', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
+              ]
+            );
+            await passThreadControl(psid, { metadata: 'tracking_code_not_found' });
+            return {
+              handled: true,
+              psid,
+              step: session.step,
+              threadOwner: 'AGENT',
+              action: 'VALIDATION_ERROR',
+              replySent,
+            };
+          }
+
+          const statusReply = buildBookingTrackingStatusReply(liveBooking);
+          session.step = 'CONFIRMED';
+          session.trackingBookingCode = undefined;
+          session.threadOwner = 'AGENT';
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent = await dispatchReply(
+            statusReply.text,
+            statusReply.quickReplies,
+            true,
+            statusReply.attachment
+          );
+          await passThreadControl(psid, { metadata: `tracking_shown:${liveBooking.bookingCode}` });
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            threadOwner: 'AGENT',
+            action: 'TRACKING_SHOWN',
+            bookingId: liveBooking.id,
+            bookingCode: liveBooking.bookingCode,
+            totalDistributorPrice: liveBooking.totalDistributorPrice,
+            replySent,
+          };
+        } catch (trackErr: any) {
+          console.warn('[Messenger Tracking] Quick track failed:', trackErr?.message || trackErr);
+          const errReply = buildTemporarySystemErrorReply(
+            'تعذر جلب حالة الحجز من قاعدة البيانات مؤقتاً. يرجى المحاولة مرة أخرى بعد قليل.'
+          );
+          const replySent = await dispatchReply(
+            errReply.text,
+            errReply.quickReplies,
+            false,
+            errReply.attachment
+          );
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            threadOwner: 'BOOKING_FLOW',
+            action: 'DB_ERROR',
+            replySent,
+          };
+        }
+      }
+
+      if (requestedCodeRaw) {
+        const candidate = normalizeTrackingCodeCandidate(requestedCodeRaw);
+        if (!candidate) {
+          session.step = 'TRACKING_CODE';
+          session.trackingBookingCode = undefined;
+          session.threadOwner = 'BOOKING_FLOW';
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent = await dispatchReply(
+            `⚠️ رقم الحجز غير صحيح.\nيرجى كتابة رقم الحجز الصحيح (مثال: CLB-2026-1234):`,
+            [
+              { content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+              { content_type: 'text', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
+            ]
+          );
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            threadOwner: 'BOOKING_FLOW',
+            action: 'VALIDATION_ERROR',
+            replySent,
+          };
+        }
+
+        try {
+          const found = await trackBookingFn(candidate);
+          if (!found) {
+            session.step = 'TRACKING_CODE';
+            session.trackingBookingCode = undefined;
+            session.threadOwner = 'BOOKING_FLOW';
+            await messengerSessionStore.saveSessionAsync(session);
+            const replySent = await dispatchReply(
+              `⚠️ رقم الحجز غير صحيح أو غير مسجل لدينا (${candidate}).\nتأكد من الرقم وأعد كتابته (مثال: CLB-2026-1234):`,
+              [
+                { content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+                { content_type: 'text', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
+              ]
+            );
+            return {
+              handled: true,
+              psid,
+              step: session.step,
+              threadOwner: 'BOOKING_FLOW',
+              action: 'VALIDATION_ERROR',
+              replySent,
+            };
+          }
+
+          session.step = 'TRACKING_VERIFY';
+          session.trackingBookingCode = found.bookingCode;
+          session.threadOwner = 'BOOKING_FLOW';
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent = await dispatchReply(
+            `🔍 تم العثور على الحجز رقم: ${found.bookingCode}\n🔐 للتحقق والأمان، يرجى إدخال رمز التحقق (4 أرقام) أو رقم الموبايل المسجل بالطلب:`,
+            [
+              { content_type: 'text', title: 'متابعة حجز آخر', payload: 'TRACK_ANOTHER_BOOKING' },
+              { content_type: 'text', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
+            ]
+          );
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            threadOwner: 'BOOKING_FLOW',
+            action: 'DATA_COLLECTED',
+            replySent,
+          };
+        } catch (trackErr: any) {
+          console.warn('[Messenger Tracking] Lookup failed:', trackErr?.message || trackErr);
+          const errReply = buildTemporarySystemErrorReply(
+            'تعذر التحقق من رقم الحجز مؤقتاً بسبب عطل في الاتصال بالنظام.'
+          );
+          const replySent = await dispatchReply(
+            errReply.text,
+            errReply.quickReplies,
+            false,
+            errReply.attachment
+          );
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            threadOwner: 'BOOKING_FLOW',
+            action: 'DB_ERROR',
+            replySent,
+          };
+        }
+      }
+
+      session.step = 'TRACKING_CODE';
+      session.trackingBookingCode = undefined;
+      session.threadOwner = 'BOOKING_FLOW';
+      await messengerSessionStore.saveSessionAsync(session);
+      const replySent = await dispatchReply(
+        `📦 متابعة حالة الحجز — ${CELEBRE_CONFIG.name}\nمن فضلك أرسل رقم الحجز الخاص بك (مثال: CLB-2026-1234):`,
+        [
+          { content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+          { content_type: 'text', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
+        ]
+      );
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        threadOwner: 'BOOKING_FLOW',
+        action: 'DATA_COLLECTED',
+        replySent,
+      };
+    }
+
+    // Start Booking / Welcome / Back to Categories (before meals lookup to keep welcome snappy & handle resetting tracking state cleanly)
+    if (
+      command === 'GET_STARTED' ||
+      command === 'START_BOOKING' ||
+      command === 'BACK_TO_CATEGORIES' ||
+      /^(العودة للأقسام|العوده للاقسام|الأقسام|الاقسام|القائمة الرئيسية|العودة للقائمة الرئيسية)$/i.test(
+        command
+      ) ||
+      (session.step === 'IDLE' &&
+        bookingIntent &&
+        !/^(ميكس بوكس|سندوتش بوكس|ساندوتش بوكس|CATEGORY:|MENU_PAGE:|MEAL_DETAILS:|SELECT_MEAL:|Sale[-\s]?\d)/i.test(
+          command
+        ))
+    ) {
+      if (session.step === 'CONFIRMED') {
+        session = await messengerSessionStore.resetSessionAsync(psid);
+      } else {
+        session.trackingBookingCode = undefined;
+      }
+      session.step = 'BROWSING_CATEGORY';
+      session.threadOwner = 'BOOKING_FLOW';
+      session.pendingMealCode = undefined;
+      session.pendingQuantity = undefined;
+      session.pendingDrinkOption = undefined;
+      await messengerSessionStore.saveSessionAsync(session);
+      if (eventKey) {
+        await messengerSessionStore.markEventProcessedAsync({
+          eventKey,
+          psid,
+          processedAt: new Date().toISOString(),
+        });
+      }
+      const welcome = buildWelcomeCategoryReply();
+      const replySent = await dispatchReply(
+        welcome.text,
+        welcome.quickReplies,
+        true,
+        welcome.attachment
+      );
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        threadOwner: 'BOOKING_FLOW',
+        action: 'GREETING',
+        replySent,
+      };
+    }
+
+    // Handle active In-Messenger Tracking input (TRACKING_CODE -> TRACKING_VERIFY -> Status Card)
+    if (session.step === 'TRACKING_CODE') {
+      const candidate = normalizeTrackingCodeCandidate(rawText);
+      if (!candidate) {
+        const replySent = await dispatchReply(
+          `⚠️ رقم الحجز غير صحيح.\nيرجى كتابة رقم الحجز الصحيح (مثال: CLB-2026-1234 أو آخر 4 أرقام من الكود):`,
+          [
+            { content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+            { content_type: 'text', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
+          ]
+        );
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          threadOwner: 'BOOKING_FLOW',
+          action: 'VALIDATION_ERROR',
+          replySent,
+        };
+      }
+
+      try {
+        const found = await trackBookingFn(candidate);
+        if (!found) {
+          const replySent = await dispatchReply(
+            `⚠️ رقم الحجز غير صحيح أو غير مسجل لدينا (${candidate}).\nتأكد من صحة رقم الحجز وأعد إرساله، أو اضغط على «بدء حجز جديد»:`,
+            [
+              { content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+              { content_type: 'text', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
+            ]
+          );
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            threadOwner: 'BOOKING_FLOW',
+            action: 'VALIDATION_ERROR',
+            replySent,
+          };
+        }
+
+        session.step = 'TRACKING_VERIFY';
+        session.trackingBookingCode = found.bookingCode;
+        await messengerSessionStore.saveSessionAsync(session);
+        const replySent = await dispatchReply(
+          `🔍 تم العثور على الحجز رقم: ${found.bookingCode}\n🔐 من فضلك أدخل رمز التحقق (4 أرقام) أو رقم الموبايل المسجل بالطلب:`,
+          [
+            { content_type: 'text', title: 'متابعة حجز آخر', payload: 'TRACK_ANOTHER_BOOKING' },
+            { content_type: 'text', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
+          ]
+        );
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          threadOwner: 'BOOKING_FLOW',
+          action: 'DATA_COLLECTED',
+          replySent,
+        };
+      } catch (trackErr: any) {
+        console.warn('[Messenger Tracking] Code lookup error:', trackErr?.message || trackErr);
+        const errReply = buildTemporarySystemErrorReply(
+          'تعذر تنفيذ طلب متابعة الحجز مؤقتاً بسبب عطل في الاتصال بالنظام.'
+        );
+        const replySent = await dispatchReply(
+          errReply.text,
+          errReply.quickReplies,
+          false,
+          errReply.attachment
+        );
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          threadOwner: 'BOOKING_FLOW',
+          action: 'DB_ERROR',
+          replySent,
+        };
+      }
+    }
+
+    if (session.step === 'TRACKING_VERIFY') {
+      const targetCode = session.trackingBookingCode || '';
+      const cleanVerify = normalizeArabicDigits(rawText).trim();
+      if (!targetCode) {
+        session.step = 'TRACKING_CODE';
+        await messengerSessionStore.saveSessionAsync(session);
+        const replySent = await dispatchReply(
+          `📦 يرجى إدخال رقم الحجز أولاً (مثال: CLB-2026-1234):`,
+          [
+            { content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+            { content_type: 'text', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
+          ]
+        );
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          threadOwner: 'BOOKING_FLOW',
+          action: 'VALIDATION_ERROR',
+          replySent,
+        };
+      }
+
+      if (cleanVerify.length < 4) {
+        const replySent = await dispatchReply(
+          `🔐 رمز التحقق غير صحيح.\nيرجى إدخال رمز التحقق المكوّن من 4 أرقام أو رقم الموبايل المسجل بالطلب:`,
+          [
+            { content_type: 'text', title: 'متابعة حجز آخر', payload: 'TRACK_ANOTHER_BOOKING' },
+            { content_type: 'text', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
+          ]
+        );
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          threadOwner: 'BOOKING_FLOW',
+          action: 'VALIDATION_ERROR',
+          replySent,
+        };
+      }
+
+      try {
+        const verifiedBooking = await trackBookingFn(targetCode, cleanVerify);
+        if (!verifiedBooking) {
+          const replySent = await dispatchReply(
+            `🔐 رمز التحقق غير صحيح للحجز ${targetCode}.\nتأكد من رمز التحقق (4 أرقام) أو رقم الموبايل المسجل وأعد المحاولة:`,
+            [
+              { content_type: 'text', title: 'متابعة حجز آخر', payload: 'TRACK_ANOTHER_BOOKING' },
+              { content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
+              { content_type: 'text', title: 'القائمة الرئيسية', payload: 'BACK_TO_CATEGORIES' },
+            ]
+          );
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            threadOwner: 'BOOKING_FLOW',
+            action: 'VALIDATION_ERROR',
+            replySent,
+          };
+        }
+
+        const statusReply = buildBookingTrackingStatusReply(verifiedBooking);
+        session.trackingBookingCode = undefined;
+        session.step = session.confirmedBookingCode ? 'CONFIRMED' : 'IDLE';
+        session.threadOwner = 'AGENT';
+        await messengerSessionStore.saveSessionAsync(session);
+        const replySent = await dispatchReply(
+          statusReply.text,
+          statusReply.quickReplies,
+          true,
+          statusReply.attachment
+        );
+        await passThreadControl(psid, {
+          metadata: `tracking_shown:${verifiedBooking.bookingCode}`,
+        });
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          threadOwner: 'AGENT',
+          action: 'TRACKING_SHOWN',
+          bookingId: verifiedBooking.id,
+          bookingCode: verifiedBooking.bookingCode,
+          totalDistributorPrice: verifiedBooking.totalDistributorPrice,
+          replySent,
+        };
+      } catch (verifyErr: any) {
+        console.warn('[Messenger Tracking] Verify error:', verifyErr?.message || verifyErr);
+        const errReply = buildTemporarySystemErrorReply(
+          'تعذر تنفيذ طلب التحقق مؤقتاً بسبب عطل في الاتصال بقاعدة البيانات.'
+        );
+        const replySent = await dispatchReply(
+          errReply.text,
+          errReply.quickReplies,
+          false,
+          errReply.attachment
+        );
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          threadOwner: 'BOOKING_FLOW',
+          action: 'DB_ERROR',
+          replySent,
+        };
+      }
+    }
+
+    // Load menu catalog cleanly inside try/catch so temporary DB issues return a friendly error
+    let meals: Meal[];
+    try {
+      meals = await getMealsFn(false);
+    } catch (mealsErr: any) {
+      console.warn('[Messenger Booking] getMeals failed:', mealsErr?.message || mealsErr);
+      const errReply = buildTemporarySystemErrorReply(
+        'تعذر تحميل قائمة الوجبات مؤقتاً بسبب عطل في الاتصال بقاعدة البيانات.'
+      );
+      const replySent = await dispatchReply(
+        errReply.text,
+        errReply.quickReplies,
+        false,
+        errReply.attachment
+      );
+      return {
+        handled: true,
+        psid,
+        step: session.step,
+        threadOwner: 'BOOKING_FLOW',
+        action: 'DB_ERROR',
         replySent,
       };
     }
@@ -1165,29 +2168,21 @@ export async function processMessengerEvent(
       if (session.step === 'CONFIRMED' && session.confirmedBookingCode) {
         session.threadOwner = 'AGENT';
         await messengerSessionStore.saveSessionAsync(session);
-        const alreadyTrackUrl = `${SITE_URL}/track?code=${session.confirmedBookingCode}&verify=${session.confirmedSecurityCode || ''}`;
-        const alreadyText =
-          `✅ تم تسجيل حجزك بالفعل برقم: ${session.confirmedBookingCode}\n` +
-          `🔐 رمز التحقق: ${session.confirmedSecurityCode || ''}\n` +
-          `🔗 متابعة الحجز: ${alreadyTrackUrl}`;
+        const alreadyReply = buildBookingConfirmationReply({
+          bookingCode: session.confirmedBookingCode,
+          securityCode: session.confirmedSecurityCode || '',
+          totalMealsCount: session.confirmedTotalMealsCount,
+          totalDistributorPrice: session.confirmedTotalDistributorPrice,
+          eventDate: session.confirmedEventDate,
+          deliveryTime: session.confirmedDeliveryTime,
+          deliveryAddress: session.confirmedDeliveryAddress,
+          isAlreadyRecorded: true,
+        });
         const replySent = await dispatchReply(
-          alreadyText,
-          [{ content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' }],
+          alreadyReply.text,
+          alreadyReply.quickReplies,
           true,
-          {
-            type: 'template',
-            payload: {
-              template_type: 'button',
-              text:
-                `✅ تم تسجيل حجزك بالفعل لدى ${CELEBRE_CONFIG.name}\n` +
-                `📌 رقم الحجز: ${session.confirmedBookingCode}\n` +
-                `🔐 رمز التحقق: ${session.confirmedSecurityCode || ''}`.slice(0, 640),
-              buttons: [
-                { type: 'web_url', title: 'متابعة حالة الحجز', url: alreadyTrackUrl },
-                { type: 'postback', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
-              ],
-            },
-          }
+          alreadyReply.attachment
         );
         await passThreadControl(psid, { metadata: `already_confirmed:${session.confirmedBookingCode}` });
         return {
@@ -1231,62 +2226,66 @@ export async function processMessengerEvent(
         };
       }
 
-      // Check persistent DB idempotency before calling createBooking
-      const existingInDb = await findByIdempotencyFn(session.draftId);
-      if (existingInDb) {
-        session.step = 'CONFIRMED';
-        session.confirmedBookingId = existingInDb.id;
-        session.confirmedBookingCode = existingInDb.bookingCode;
-        session.confirmedSecurityCode = existingInDb.securityCode;
-        session.confirmedTotalDistributorPrice = existingInDb.totalDistributorPrice;
-        await messengerSessionStore.saveSessionAsync(session);
-        if (eventKey) {
-          await messengerSessionStore.markEventProcessedAsync({
-            eventKey,
-            psid,
-            bookingId: existingInDb.id,
+      // Check persistent DB idempotency & create real booking inside try/catch for temporary DB safety
+      try {
+        const existingInDb = await findByIdempotencyFn(session.draftId);
+        if (existingInDb) {
+          const fullAddress = [existingInDb.deliveryGovernorate, existingInDb.deliveryAddress]
+            .filter(Boolean)
+            .join(' - ');
+          session.step = 'CONFIRMED';
+          session.threadOwner = 'AGENT';
+          session.confirmedBookingId = existingInDb.id;
+          session.confirmedBookingCode = existingInDb.bookingCode;
+          session.confirmedSecurityCode = existingInDb.securityCode;
+          session.confirmedTotalMealsCount = existingInDb.totalMealsCount;
+          session.confirmedTotalDistributorPrice = existingInDb.totalDistributorPrice;
+          session.confirmedEventDate = existingInDb.eventDate;
+          session.confirmedDeliveryTime = existingInDb.deliveryTime;
+          session.confirmedDeliveryAddress = fullAddress;
+          await messengerSessionStore.saveSessionAsync(session);
+          if (eventKey) {
+            await messengerSessionStore.markEventProcessedAsync({
+              eventKey,
+              psid,
+              bookingId: existingInDb.id,
+              bookingCode: existingInDb.bookingCode,
+              securityCode: existingInDb.securityCode,
+              totalDistributorPrice: existingInDb.totalDistributorPrice,
+              processedAt: new Date().toISOString(),
+            });
+          }
+          const existingReply = buildBookingConfirmationReply({
             bookingCode: existingInDb.bookingCode,
             securityCode: existingInDb.securityCode,
+            totalMealsCount: existingInDb.totalMealsCount,
             totalDistributorPrice: existingInDb.totalDistributorPrice,
-            processedAt: new Date().toISOString(),
+            eventDate: existingInDb.eventDate,
+            deliveryTime: existingInDb.deliveryTime,
+            deliveryAddress: fullAddress,
+            isAlreadyRecorded: true,
           });
+          const replySent = await dispatchReply(
+            existingReply.text,
+            existingReply.quickReplies,
+            true,
+            existingReply.attachment
+          );
+          await passThreadControl(psid, { metadata: `already_confirmed:${existingInDb.bookingCode}` });
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            threadOwner: 'AGENT',
+            action: 'DUPLICATE_PREVENTED',
+            bookingId: existingInDb.id,
+            bookingCode: existingInDb.bookingCode,
+            source: existingInDb.source || 'Facebook Messenger',
+            totalDistributorPrice: existingInDb.totalDistributorPrice,
+            replySent,
+          };
         }
-        const existingTrackUrl = `${SITE_URL}/track?code=${existingInDb.bookingCode}&verify=${existingInDb.securityCode}`;
-        const replySent = await dispatchReply(
-          `✅ تم تأكيد وتسجيل حجزك بالفعل برقم ${existingInDb.bookingCode}.\n` +
-            `🔐 رمز التحقق: ${existingInDb.securityCode}\n` +
-            `🔗 متابعة الحجز: ${existingTrackUrl}`,
-          [{ content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' }],
-          true,
-          {
-            type: 'template',
-            payload: {
-              template_type: 'button',
-              text:
-                `✅ حجزك مسجل بالفعل برقم: ${existingInDb.bookingCode}\n` +
-                `🔐 رمز التحقق: ${existingInDb.securityCode}`.slice(0, 640),
-              buttons: [
-                { type: 'web_url', title: 'متابعة حالة الحجز', url: existingTrackUrl },
-                { type: 'postback', title: 'بدء حجز جديد', payload: 'START_BOOKING' },
-              ],
-            },
-          }
-        );
-        return {
-          handled: true,
-          psid,
-          step: session.step,
-          action: 'DUPLICATE_PREVENTED',
-          bookingId: existingInDb.id,
-          bookingCode: existingInDb.bookingCode,
-          source: existingInDb.source || 'Facebook Messenger',
-          totalDistributorPrice: existingInDb.totalDistributorPrice,
-          replySent,
-        };
-      }
 
-      // Call the ACTUAL production booking service (db.createBooking)
-      try {
         const createdBooking = await createBookingFn({
           customerName: session.customerName!,
           customerPhone: session.customerPhone!,
@@ -1313,12 +2312,23 @@ export async function processMessengerEvent(
           throw new Error('BOOKING_CREATION_RETURNED_EMPTY');
         }
 
+        const fullAddress = [
+          createdBooking.deliveryGovernorate,
+          createdBooking.deliveryAddress,
+        ]
+          .filter(Boolean)
+          .join(' - ');
+
         session.step = 'CONFIRMED';
         session.threadOwner = 'AGENT';
         session.confirmedBookingId = createdBooking.id;
         session.confirmedBookingCode = createdBooking.bookingCode;
         session.confirmedSecurityCode = createdBooking.securityCode;
+        session.confirmedTotalMealsCount = createdBooking.totalMealsCount;
         session.confirmedTotalDistributorPrice = createdBooking.totalDistributorPrice;
+        session.confirmedEventDate = createdBooking.eventDate;
+        session.confirmedDeliveryTime = createdBooking.deliveryTime;
+        session.confirmedDeliveryAddress = fullAddress;
         await messengerSessionStore.saveSessionAsync(session);
 
         if (eventKey) {
@@ -1333,49 +2343,22 @@ export async function processMessengerEvent(
           });
         }
 
-        const trackUrl = `${SITE_URL}/track?code=${createdBooking.bookingCode}&verify=${createdBooking.securityCode}`;
-        const successSummaryText =
-          `🎉 تم تسجيل حجزك بنجاح لدى ${CELEBRE_CONFIG.name}!\n` +
-          `📌 رقم الحجز الفعلي: ${createdBooking.bookingCode}\n` +
-          `🔐 رمز التحقق: ${createdBooking.securityCode}\n` +
-          `🍽️ عدد الوجبات: ${createdBooking.totalMealsCount} وجبة\n` +
-          `💰 الإجمالي النهائي: ${createdBooking.totalDistributorPrice} جنيه مصري\n` +
-          `🔗 متابعة الحجز: ${trackUrl}\n` +
-          `📞 الخط الساخن: ${CELEBRE_CONFIG.hotline}\n\n` +
-          `«${CELEBRE_CONFIG.tagline}»`;
-
-        const successTemplateText =
-          `🎉 تم تسجيل حجزك بنجاح لدى ${CELEBRE_CONFIG.name}!\n` +
-          `📌 رقم الحجز: ${createdBooking.bookingCode}\n` +
-          `🔐 رمز التحقق: ${createdBooking.securityCode}\n` +
-          `🍽️ العدد: ${createdBooking.totalMealsCount} وجبة\n` +
-          `💰 الإجمالي: ${createdBooking.totalDistributorPrice} جنيه مصري\n` +
-          `📞 الخط الساخن: ${CELEBRE_CONFIG.hotline}\n` +
-          `«${CELEBRE_CONFIG.tagline}»`.slice(0, 640);
+        const confirmReply = buildBookingConfirmationReply({
+          bookingCode: createdBooking.bookingCode,
+          securityCode: createdBooking.securityCode,
+          totalMealsCount: createdBooking.totalMealsCount,
+          totalDistributorPrice: createdBooking.totalDistributorPrice,
+          eventDate: createdBooking.eventDate,
+          deliveryTime: createdBooking.deliveryTime,
+          deliveryAddress: fullAddress,
+          isAlreadyRecorded: false,
+        });
 
         const replySent = await dispatchReply(
-          successSummaryText,
-          [{ content_type: 'text', title: 'بدء حجز جديد', payload: 'START_BOOKING' }],
+          confirmReply.text,
+          confirmReply.quickReplies,
           true,
-          {
-            type: 'template',
-            payload: {
-              template_type: 'button',
-              text: successTemplateText,
-              buttons: [
-                {
-                  type: 'web_url',
-                  title: 'متابعة حالة الحجز',
-                  url: trackUrl,
-                },
-                {
-                  type: 'postback',
-                  title: 'بدء حجز جديد',
-                  payload: 'START_BOOKING',
-                },
-              ],
-            },
-          }
+          confirmReply.attachment
         );
 
         await passThreadControl(psid, {
@@ -1396,10 +2379,17 @@ export async function processMessengerEvent(
         };
       } catch (err: any) {
         console.warn('[Messenger Booking] DB creation failed; refusing fake confirmation:', err?.message || err);
+        const errReply = buildTemporarySystemErrorReply(
+          'تعذر تنفيذ الطلب مؤقتاً؛ تعذر حفظ الحجز في قاعدة البيانات حاليًا ولم يتم تسجيل أي حجز. يرجى إعادة إرسال "تأكيد الحجز" بعد قليل.'
+        );
         const replySent = await dispatchReply(
-          `⚠️ عذرًا، تعذر حفظ الحجز في قاعدة البيانات حاليًا ولم يتم تسجيل أي حجز.\nيرجى إعادة إرسال "تأكيد الحجز" بعد قليل أو التواصل معنا مباشرة على ${CELEBRE_CONFIG.hotline}.`,
-          undefined,
-          false
+          errReply.text,
+          [
+            { content_type: 'text', title: 'إعادة التأكيد', payload: 'CONFIRM_BOOKING' },
+            ...errReply.quickReplies,
+          ],
+          false,
+          errReply.attachment
         );
         return {
           handled: true,
@@ -1412,53 +2402,11 @@ export async function processMessengerEvent(
       }
     }
 
-    // If previous booking was CONFIRMED and user initiates a fresh booking intent (via command, category, or meal code), start a clean draft
+    // If previous booking was CONFIRMED and user initiates a fresh booking intent (via category or meal code), start a clean draft
     if (session.step === 'CONFIRMED' && bookingIntent) {
       session = await messengerSessionStore.resetSessionAsync(psid);
       session.threadOwner = 'BOOKING_FLOW';
       await messengerSessionStore.saveSessionAsync(session);
-    }
-
-    // Start Booking / Welcome / Back to Categories
-    if (
-      command === 'GET_STARTED' ||
-      command === 'START_BOOKING' ||
-      command === 'BACK_TO_CATEGORIES' ||
-      /^(العودة للأقسام|العوده للاقسام|الأقسام|الاقسام)$/i.test(command) ||
-      (session.step === 'IDLE' &&
-        bookingIntent &&
-        !/^(ميكس بوكس|سندوتش بوكس|ساندوتش بوكس|CATEGORY:|MENU_PAGE:|MEAL_DETAILS:|SELECT_MEAL:|Sale[-\s]?\d)/i.test(
-          command
-        ))
-    ) {
-      session.step = 'BROWSING_CATEGORY';
-      session.threadOwner = 'BOOKING_FLOW';
-      session.pendingMealCode = undefined;
-      session.pendingQuantity = undefined;
-      session.pendingDrinkOption = undefined;
-      await messengerSessionStore.saveSessionAsync(session);
-      if (eventKey) {
-        await messengerSessionStore.markEventProcessedAsync({
-          eventKey,
-          psid,
-          processedAt: new Date().toISOString(),
-        });
-      }
-      const welcome = buildWelcomeCategoryReply();
-      const replySent = await dispatchReply(
-        welcome.text,
-        welcome.quickReplies,
-        true,
-        welcome.attachment
-      );
-      return {
-        handled: true,
-        psid,
-        step: session.step,
-        threadOwner: 'BOOKING_FLOW',
-        action: 'GREETING',
-        replySent,
-      };
     }
 
     const existingCartMealsCount = session.items.reduce(
@@ -2365,7 +3313,21 @@ export async function processMessengerEvent(
       action: 'GREETING',
       replySent,
     };
+    })();
+    if (lastDeliveryFailed) {
+      flowResult.deliveryFailed = true;
+    }
+    if (eventClaimed && eventKey && flowResult.action === 'DB_ERROR') {
+      await messengerSessionStore.releaseEventClaimAsync(psid, eventKey);
+    }
+    return flowResult;
+  } catch (unexpectedErr) {
+    if (eventClaimed && eventKey) {
+      await messengerSessionStore.releaseEventClaimAsync(psid, eventKey);
+    }
+    throw unexpectedErr;
   } finally {
-    messengerSessionStore.releaseLock(lockKey);
+    await messengerSessionStore.releasePsidLockAsync(psidLock);
   }
+  });
 }

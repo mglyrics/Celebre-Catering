@@ -1355,6 +1355,129 @@ function isVerificationMatch(storedPin, storedPhone, queryVerify) {
   }
   return false;
 }
+var PUBLIC_TRACKING_ITEM_SELECT = {
+  mealId: true,
+  mealCode: true,
+  mealName: true,
+  category: true,
+  ingredients: true,
+  quantity: true,
+  drinkOption: true,
+  orientalSweetOption: true,
+  baseDistributorPrice: true,
+  unitDistributorPrice: true,
+  totalDistributorPrice: true
+};
+var PUBLIC_TRACKING_ITEM_LEGACY_SELECT = {
+  mealId: true,
+  mealCode: true,
+  mealName: true,
+  category: true,
+  ingredients: true,
+  quantity: true,
+  drinkOption: true,
+  baseDistributorPrice: true,
+  unitDistributorPrice: true,
+  totalDistributorPrice: true
+};
+var PUBLIC_TRACKING_PAYMENT_SELECT = {
+  id: true,
+  bookingId: true,
+  amount: true,
+  method: true,
+  date: true,
+  createdAt: true
+};
+var PUBLIC_TRACKING_BOOKING_BASE_SELECT = {
+  id: true,
+  bookingCode: true,
+  securityCode: true,
+  customerName: true,
+  customerPhone: true,
+  customerWhatsapp: true,
+  preferredContact: true,
+  eventName: true,
+  eventDate: true,
+  deliveryTime: true,
+  deliveryGovernorate: true,
+  deliveryAddress: true,
+  notes: true,
+  totalMealsCount: true,
+  totalDistributorPrice: true,
+  paidAmount: true,
+  remainingAmount: true,
+  status: true,
+  statusNotes: true,
+  version: true,
+  createdAt: true,
+  updatedAt: true
+};
+function maskPhoneForPublicTracking(phone) {
+  return (phone || "").replace(/(\d{3})\d+(\d{3})/, "$1*****$2");
+}
+function getOrientalSweetCustomerLabel(sweetOpt) {
+  if (sweetOpt === "add_with_juice") return "\u0625\u0636\u0627\u0641\u0629 \u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A \u0645\u0639 \u0627\u0644\u0639\u0635\u064A\u0631 (+20 \u062C)";
+  if (sweetOpt === "replace_juice") return "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A (+15 \u062C)";
+  return void 0;
+}
+function buildPublicTrackedBooking(raw, payments, hasVerify) {
+  const maskedPhone = maskPhoneForPublicTracking(raw.customerPhone || "");
+  const rawWhatsapp = raw.customerWhatsapp || raw.customerPhone || "";
+  const createdAtIso = raw.createdAt instanceof Date ? raw.createdAt.toISOString() : String(raw.createdAt || "");
+  const updatedAtIso = raw.updatedAt instanceof Date ? raw.updatedAt.toISOString() : String(raw.updatedAt || "");
+  return {
+    id: raw.id,
+    bookingCode: raw.bookingCode,
+    securityCode: hasVerify ? raw.securityCode : "****",
+    customerName: raw.customerName,
+    customerPhone: hasVerify ? raw.customerPhone : maskedPhone,
+    customerWhatsapp: hasVerify ? rawWhatsapp : maskPhoneForPublicTracking(rawWhatsapp),
+    preferredContact: raw.preferredContact === "phone" ? "phone" : "whatsapp",
+    eventName: raw.eventName,
+    eventDate: raw.eventDate,
+    deliveryTime: raw.deliveryTime,
+    deliveryGovernorate: raw.deliveryGovernorate,
+    deliveryAddress: raw.deliveryAddress,
+    notes: raw.notes || "",
+    totalMealsCount: raw.totalMealsCount,
+    totalDistributorPrice: raw.totalDistributorPrice,
+    paidAmount: raw.paidAmount,
+    remainingAmount: raw.remainingAmount,
+    status: raw.status || "INITIAL",
+    statusNotes: raw.statusNotes || "",
+    version: raw.version,
+    createdAt: createdAtIso,
+    updatedAt: updatedAtIso,
+    items: (Array.isArray(raw.items) ? raw.items : []).map((it) => {
+      const sweetOpt = it.orientalSweetOption === "add_with_juice" || it.orientalSweetOption === "replace_juice" ? it.orientalSweetOption : "none";
+      const sweetLabel = it.orientalSweetLabel || getOrientalSweetCustomerLabel(sweetOpt);
+      return {
+        mealId: it.mealId || it.mealCode,
+        mealCode: it.mealCode,
+        mealName: it.mealName,
+        category: it.category,
+        ingredients: it.ingredients,
+        quantity: it.quantity,
+        drinkOption: it.drinkOption || "standard",
+        orientalSweetOption: sweetOpt,
+        ...sweetLabel ? { orientalSweetLabel: sweetLabel } : {},
+        baseDistributorPrice: it.baseDistributorPrice,
+        unitDistributorPrice: it.unitDistributorPrice,
+        totalDistributorPrice: it.totalDistributorPrice
+      };
+    }),
+    payments: (Array.isArray(payments) ? payments : []).map((p) => ({
+      id: p.id,
+      bookingId: p.bookingId,
+      amount: p.amount,
+      method: p.method,
+      date: p.date,
+      createdAt: p.createdAt instanceof Date ? p.createdAt.toISOString() : String(p.createdAt || "")
+    })),
+    factoryOrders: [],
+    auditLogs: []
+  };
+}
 var db = {
   isPostgres() {
     return isPrismaConnected || !!databaseUrl;
@@ -2276,70 +2399,40 @@ var db = {
       try {
         const client = getPrismaClient();
         if (client) {
-          const dbBookings = await client.booking.findMany({
-            where: {
-              OR: [
-                { bookingCode: { equals: cleanCode, mode: "insensitive" } },
-                { bookingCode: { contains: cleanCode, mode: "insensitive" } },
-                { id: cleanCode }
-              ]
-            },
-            select: {
-              ...LEGACY_BOOKING_SELECT,
-              items: true,
-              payments: true
-            },
-            take: 10
-          });
+          const whereClause = {
+            OR: [
+              { bookingCode: { equals: cleanCode, mode: "insensitive" } },
+              { bookingCode: { contains: cleanCode, mode: "insensitive" } },
+              { id: cleanCode }
+            ]
+          };
+          let dbBookings;
+          try {
+            dbBookings = await client.booking.findMany({
+              where: whereClause,
+              select: {
+                ...PUBLIC_TRACKING_BOOKING_BASE_SELECT,
+                items: { select: PUBLIC_TRACKING_ITEM_SELECT },
+                payments: { select: PUBLIC_TRACKING_PAYMENT_SELECT }
+              },
+              take: 10
+            });
+          } catch (selectErr) {
+            if (!isSchemaMismatchError(selectErr)) throw selectErr;
+            dbBookings = await client.booking.findMany({
+              where: whereClause,
+              select: {
+                ...PUBLIC_TRACKING_BOOKING_BASE_SELECT,
+                items: { select: PUBLIC_TRACKING_ITEM_LEGACY_SELECT },
+                payments: { select: PUBLIC_TRACKING_PAYMENT_SELECT }
+              },
+              take: 10
+            });
+          }
           const matched = dbBookings.find((b2) => isBookingCodeMatch(b2.bookingCode, cleanCode));
           if (matched && isVerificationMatch(matched.securityCode, matched.customerPhone, cleanVerify)) {
             const hasVerify2 = Boolean(cleanVerify);
-            return {
-              id: matched.id,
-              bookingCode: matched.bookingCode,
-              securityCode: hasVerify2 ? matched.securityCode : "****",
-              customerName: matched.customerName,
-              customerPhone: hasVerify2 ? matched.customerPhone : matched.customerPhone.replace(/(\d{3})\d+(\d{3})/, "$1*****$2"),
-              customerWhatsapp: matched.customerWhatsapp || matched.customerPhone,
-              preferredContact: matched.preferredContact || "whatsapp",
-              eventName: matched.eventName,
-              eventDate: matched.eventDate,
-              deliveryTime: matched.deliveryTime,
-              deliveryGovernorate: matched.deliveryGovernorate,
-              deliveryAddress: matched.deliveryAddress,
-              notes: matched.notes || "",
-              totalMealsCount: matched.totalMealsCount,
-              totalDistributorPrice: matched.totalDistributorPrice,
-              paidAmount: matched.paidAmount,
-              remainingAmount: matched.remainingAmount,
-              status: matched.status || "INITIAL",
-              statusNotes: matched.statusNotes || "",
-              version: matched.version,
-              createdAt: matched.createdAt.toISOString(),
-              updatedAt: matched.updatedAt.toISOString(),
-              items: matched.items.map((it) => ({
-                mealId: it.mealId || it.mealCode,
-                mealCode: it.mealCode,
-                mealName: it.mealName,
-                category: it.category,
-                ingredients: it.ingredients,
-                quantity: it.quantity,
-                drinkOption: it.drinkOption || "standard",
-                baseDistributorPrice: it.baseDistributorPrice,
-                unitDistributorPrice: it.unitDistributorPrice,
-                totalDistributorPrice: it.totalDistributorPrice
-              })),
-              payments: matched.payments.map((p) => ({
-                id: p.id,
-                bookingId: p.bookingId,
-                amount: p.amount,
-                method: p.method,
-                date: p.date,
-                createdAt: p.createdAt.toISOString()
-              })),
-              factoryOrders: [],
-              auditLogs: []
-            };
+            return buildPublicTrackedBooking(matched, matched.payments || [], hasVerify2);
           }
         }
       } catch (err) {
@@ -2352,27 +2445,8 @@ var db = {
     );
     if (!b) return null;
     const hasVerify = Boolean(cleanVerify);
-    const { totalFactoryPrice, profitMargin, items, ...publicBooking } = b;
-    const publicItems = items.map((item) => {
-      const { baseFactoryPrice, unitFactoryPrice, totalFactoryPrice: itemFactPrice, ...publicItem } = item;
-      return publicItem;
-    });
-    return {
-      ...publicBooking,
-      securityCode: hasVerify ? b.securityCode : "****",
-      customerPhone: hasVerify ? b.customerPhone : b.customerPhone.replace(/(\d{3})\d+(\d{3})/, "$1*****$2"),
-      items: publicItems,
-      payments: memoryDB.payments.filter((p) => p.bookingId === b.id).map((p) => ({
-        id: p.id,
-        bookingId: p.bookingId,
-        amount: p.amount,
-        method: p.method,
-        date: p.date,
-        createdAt: p.createdAt
-      })),
-      factoryOrders: [],
-      auditLogs: []
-    };
+    const publicPayments = memoryDB.payments.filter((p) => p.bookingId === b.id);
+    return buildPublicTrackedBooking(b, publicPayments, hasVerify);
   },
   async updateBooking(id, updates, performedBy = "\u0627\u0644\u0625\u062F\u0627\u0631\u0629") {
     const cleanId = (id || "").trim();
@@ -5728,6 +5802,37 @@ import crypto2 from "crypto";
 import fs4 from "fs";
 import os2 from "os";
 import path4 from "path";
+var DEFAULT_MESSENGER_SESSION_TTL_MS = 24 * 60 * 60 * 1e3;
+var DEFAULT_PSID_LOCK_TTL_MS = 15 * 1e3;
+var DEFAULT_PSID_LOCK_WAIT_MS = 8 * 1e3;
+var STALE_EVENT_CLAIM_MS = 60 * 1e3;
+function getMessengerSessionTtlMs() {
+  const raw = Number(process.env.MESSENGER_SESSION_TTL_MS);
+  if (Number.isFinite(raw) && raw > 0) {
+    return raw;
+  }
+  return DEFAULT_MESSENGER_SESSION_TTL_MS;
+}
+function isSessionExpired(session, nowMs = Date.now()) {
+  if (!session || session.step === "IDLE" || session.step === "CONFIRMED") {
+    return false;
+  }
+  const updatedMs = Date.parse(session.updatedAt || "");
+  if (!Number.isFinite(updatedMs)) {
+    return false;
+  }
+  return nowMs - updatedMs > getMessengerSessionTtlMs();
+}
+var testPrismaClientOverride = void 0;
+function getActivePrismaClient() {
+  if (testPrismaClientOverride !== void 0) {
+    return testPrismaClientOverride;
+  }
+  if (!process.env.DATABASE_URL) {
+    return null;
+  }
+  return getPrismaClient();
+}
 function getSessionStoreFilePath() {
   const baseDir = process.env.CELEBRE_TEST_DB_DIR ? path4.resolve(process.env.CELEBRE_TEST_DB_DIR) : os2.tmpdir();
   return path4.join(baseDir, "celebre-messenger-sessions.json");
@@ -5779,6 +5884,7 @@ function createEmptySession(psid) {
     psid,
     draftId: `draft-${Date.now()}-${crypto2.randomBytes(3).toString("hex")}`,
     step: "IDLE",
+    stateVersion: 1,
     threadOwner: "AGENT",
     items: [],
     updatedAt: (/* @__PURE__ */ new Date()).toISOString()
@@ -5786,74 +5892,113 @@ function createEmptySession(psid) {
 }
 var SESSION_BOOKING_CODE = "MESSENGER_SESSION";
 var EVENT_BOOKING_CODE = "MESSENGER_EVENT";
+var LOCK_BOOKING_CODE = "MESSENGER_LOCK";
 function getSessionRowId(psid) {
   return `ms-sess:${psid}`;
 }
-function getEventRowId(eventKey) {
-  const digest = crypto2.createHash("sha256").update(eventKey, "utf8").digest("hex").slice(0, 48);
+function getLockRowId(psid) {
+  return `ms-lock:${psid}`;
+}
+function buildCompositeEventKey(psid, eventKey) {
+  const cleanKey = (eventKey || "").trim();
+  const cleanPsid = (psid || "").trim();
+  if (!cleanPsid) return cleanKey;
+  return `${cleanPsid}::${cleanKey}`;
+}
+function getEventRowId(psid, eventKey) {
+  const composite = buildCompositeEventKey(psid, eventKey);
+  const digest = crypto2.createHash("sha256").update(composite, "utf8").digest("hex").slice(0, 48);
   return `ms-evt:${digest}`;
 }
+function isUniqueConstraintError(err) {
+  if (!err) return false;
+  if (err.code === "P2002") return true;
+  const msg = String(err.message || "").toLowerCase();
+  return msg.includes("unique constraint") || msg.includes("duplicate key");
+}
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+function isClaimCurrentlyBlocking(record, nowMs = Date.now()) {
+  if (!record) return false;
+  if (record.status !== "IN_PROGRESS") {
+    return true;
+  }
+  const claimedMs = Date.parse(record.processedAt || "");
+  if (!Number.isFinite(claimedMs)) {
+    return true;
+  }
+  return nowMs - claimedMs < STALE_EVENT_CLAIM_MS;
+}
 var messengerSessionStore = {
+  setPrismaClientForTests(client) {
+    testPrismaClientOverride = client;
+  },
+  isDatabasePersistenceEnabled() {
+    return Boolean(getActivePrismaClient());
+  },
   getSession(psid) {
     const store = readStore();
     return store.sessions[psid] || createEmptySession(psid);
   },
   async getSessionAsync(psid) {
-    if (process.env.DATABASE_URL) {
+    const client = getActivePrismaClient();
+    if (client) {
       try {
-        const client = getPrismaClient();
-        if (client) {
-          const row = await client.auditLog.findUnique({
-            where: { id: getSessionRowId(psid) }
-          });
-          if (row?.details) {
-            const parsed = JSON.parse(row.details);
-            if (parsed && parsed.psid === psid) {
-              this.saveSession(parsed);
-              return parsed;
-            }
+        const row = await client.auditLog.findUnique({
+          where: { id: getSessionRowId(psid) }
+        });
+        if (row?.details) {
+          const parsed = JSON.parse(row.details);
+          if (parsed && parsed.psid === psid) {
+            this.saveSession(parsed, { preserveUpdatedAt: true, preserveStateVersion: true });
+            return parsed;
           }
         }
+        const fresh = createEmptySession(psid);
+        this.saveSession(fresh, { preserveUpdatedAt: true, preserveStateVersion: true });
+        return fresh;
       } catch (err) {
         console.warn("[Messenger SessionStore] DB read fallback to local:", err?.message || err);
       }
     }
     return this.getSession(psid);
   },
-  saveSession(session) {
+  saveSession(session, options) {
     const store = readStore();
+    const prevVersion = typeof session.stateVersion === "number" && session.stateVersion >= 1 ? session.stateVersion : 0;
+    const nextVersion = options?.preserveStateVersion ? prevVersion || 1 : prevVersion + 1;
     const updated = {
       ...session,
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      stateVersion: nextVersion,
+      updatedAt: options?.preserveUpdatedAt && session.updatedAt ? session.updatedAt : (/* @__PURE__ */ new Date()).toISOString()
     };
     store.sessions[session.psid] = updated;
     writeStore(store);
     return updated;
   },
-  async saveSessionAsync(session) {
-    const updated = this.saveSession(session);
-    if (process.env.DATABASE_URL) {
+  async saveSessionAsync(session, options) {
+    const updated = this.saveSession(session, options);
+    const client = getActivePrismaClient();
+    if (client) {
       try {
-        const client = getPrismaClient();
-        if (client) {
-          const rowId = getSessionRowId(updated.psid);
-          const serialized = JSON.stringify(updated);
-          await client.auditLog.upsert({
-            where: { id: rowId },
-            create: {
-              id: rowId,
-              bookingId: null,
-              bookingCode: SESSION_BOOKING_CODE,
-              action: "MESSENGER_STATE",
-              performedBy: updated.psid,
-              details: serialized
-            },
-            update: {
-              details: serialized,
-              timestamp: /* @__PURE__ */ new Date()
-            }
-          });
-        }
+        const rowId = getSessionRowId(updated.psid);
+        const serialized = JSON.stringify(updated);
+        await client.auditLog.upsert({
+          where: { id: rowId },
+          create: {
+            id: rowId,
+            bookingId: null,
+            bookingCode: SESSION_BOOKING_CODE,
+            action: "MESSENGER_STATE",
+            performedBy: updated.psid,
+            details: serialized
+          },
+          update: {
+            details: serialized,
+            timestamp: /* @__PURE__ */ new Date()
+          }
+        });
       } catch (err) {
         console.warn("[Messenger SessionStore] DB save fallback to local:", err?.message || err);
       }
@@ -5862,76 +6007,274 @@ var messengerSessionStore = {
   },
   resetSession(psid) {
     const fresh = createEmptySession(psid);
-    return this.saveSession(fresh);
+    return this.saveSession(fresh, { preserveStateVersion: true });
   },
   async resetSessionAsync(psid) {
     const fresh = createEmptySession(psid);
-    return await this.saveSessionAsync(fresh);
+    return await this.saveSessionAsync(fresh, { preserveStateVersion: true });
   },
-  getProcessedEvent(eventKey) {
+  getProcessedEvent(eventKey, psid = "") {
     if (!eventKey) return null;
     const store = readStore();
-    return store.processedEvents[eventKey] || null;
+    const composite = buildCompositeEventKey(psid, eventKey);
+    return store.processedEvents[composite] || store.processedEvents[eventKey] || null;
   },
-  async getProcessedEventAsync(eventKey) {
+  async getProcessedEventAsync(eventKey, psid = "") {
     if (!eventKey) return null;
-    const local = this.getProcessedEvent(eventKey);
-    if (local) return local;
-    if (process.env.DATABASE_URL) {
+    const client = getActivePrismaClient();
+    if (client) {
       try {
-        const client = getPrismaClient();
-        if (client) {
-          const row = await client.auditLog.findUnique({
-            where: { id: getEventRowId(eventKey) }
-          });
-          if (row?.details) {
-            const parsed = JSON.parse(row.details);
-            if (parsed?.eventKey === eventKey) {
-              this.markEventProcessed(parsed);
-              return parsed;
-            }
+        const row = await client.auditLog.findUnique({
+          where: { id: getEventRowId(psid, eventKey) }
+        });
+        if (row?.details) {
+          const parsed = JSON.parse(row.details);
+          if (parsed?.eventKey === eventKey && isClaimCurrentlyBlocking(parsed)) {
+            this.markEventProcessed(parsed);
+            return parsed;
           }
         }
-      } catch {
+        return null;
+      } catch (err) {
+        console.warn("[Messenger SessionStore] Event DB lookup fallback:", err?.message || err);
       }
     }
-    return null;
+    const local = this.getProcessedEvent(eventKey, psid);
+    return isClaimCurrentlyBlocking(local) ? local : null;
   },
   markEventProcessed(record) {
     if (!record.eventKey) return;
+    const normalized = {
+      ...record,
+      status: record.status || "PROCESSED"
+    };
     const store = readStore();
-    store.processedEvents[record.eventKey] = record;
+    const composite = buildCompositeEventKey(normalized.psid, normalized.eventKey);
+    store.processedEvents[composite] = normalized;
     writeStore(store);
   },
   async markEventProcessedAsync(record) {
     if (!record.eventKey) return;
-    this.markEventProcessed(record);
-    if (process.env.DATABASE_URL) {
+    const normalized = {
+      ...record,
+      status: record.status || "PROCESSED"
+    };
+    this.markEventProcessed(normalized);
+    const client = getActivePrismaClient();
+    if (client) {
       try {
-        const client = getPrismaClient();
-        if (client) {
-          const rowId = getEventRowId(record.eventKey);
-          const serialized = JSON.stringify(record);
-          await client.auditLog.upsert({
-            where: { id: rowId },
-            create: {
-              id: rowId,
-              bookingId: record.bookingId || null,
-              bookingCode: EVENT_BOOKING_CODE,
-              action: "MESSENGER_EVENT",
-              performedBy: record.psid,
-              details: serialized
-            },
-            update: {
-              bookingId: record.bookingId || null,
-              details: serialized,
-              timestamp: /* @__PURE__ */ new Date()
+        const rowId = getEventRowId(normalized.psid, normalized.eventKey);
+        const serialized = JSON.stringify(normalized);
+        await client.auditLog.upsert({
+          where: { id: rowId },
+          create: {
+            id: rowId,
+            bookingId: normalized.bookingId || null,
+            bookingCode: EVENT_BOOKING_CODE,
+            action: normalized.status === "IN_PROGRESS" ? "MESSENGER_EVENT_CLAIM" : "MESSENGER_EVENT",
+            performedBy: normalized.psid,
+            details: serialized
+          },
+          update: {
+            bookingId: normalized.bookingId || null,
+            action: normalized.status === "IN_PROGRESS" ? "MESSENGER_EVENT_CLAIM" : "MESSENGER_EVENT",
+            details: serialized,
+            timestamp: /* @__PURE__ */ new Date()
+          }
+        });
+      } catch (err) {
+        console.warn("[Messenger SessionStore] Event DB save warning:", err?.message || err);
+      }
+    }
+  },
+  /**
+   * Atomically claims `(psid, eventKey)` across Serverless instances using PostgreSQL PK uniqueness (`P2002`).
+   * Guarantees that simultaneous duplicate webhooks for the same Message ID / event cannot both execute.
+   */
+  async tryAcquireEventClaimAsync(psid, eventKey) {
+    if (!eventKey) {
+      return { acquired: true, backend: getActivePrismaClient() ? "postgresql" : "local" };
+    }
+    const claimRecord = {
+      eventKey,
+      psid,
+      status: "IN_PROGRESS",
+      processedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    const client = getActivePrismaClient();
+    if (client) {
+      const rowId = getEventRowId(psid, eventKey);
+      const serialized = JSON.stringify(claimRecord);
+      try {
+        await client.auditLog.create({
+          data: {
+            id: rowId,
+            bookingId: null,
+            bookingCode: EVENT_BOOKING_CODE,
+            action: "MESSENGER_EVENT_CLAIM",
+            performedBy: psid,
+            details: serialized
+          }
+        });
+        this.markEventProcessed(claimRecord);
+        return { acquired: true, backend: "postgresql" };
+      } catch (err) {
+        if (isUniqueConstraintError(err)) {
+          try {
+            const existingRow = await client.auditLog.findUnique({ where: { id: rowId } });
+            const existing = existingRow?.details ? JSON.parse(existingRow.details) : null;
+            if (existing && !isClaimCurrentlyBlocking(existing)) {
+              await client.auditLog.deleteMany({
+                where: {
+                  id: rowId,
+                  action: "MESSENGER_EVENT_CLAIM",
+                  details: existingRow.details
+                }
+              });
+              try {
+                await client.auditLog.create({
+                  data: {
+                    id: rowId,
+                    bookingId: null,
+                    bookingCode: EVENT_BOOKING_CODE,
+                    action: "MESSENGER_EVENT_CLAIM",
+                    performedBy: psid,
+                    details: serialized
+                  }
+                });
+                this.markEventProcessed(claimRecord);
+                return { acquired: true, backend: "postgresql" };
+              } catch (retryErr) {
+                if (isUniqueConstraintError(retryErr)) {
+                  return { acquired: false, existing, backend: "postgresql" };
+                }
+              }
             }
-          });
+            return { acquired: false, existing, backend: "postgresql" };
+          } catch {
+            return { acquired: false, existing: null, backend: "postgresql" };
+          }
         }
+        console.warn("[Messenger SessionStore] Atomic event claim DB error, falling back to local:", err?.message || err);
+      }
+    }
+    const localExisting = this.getProcessedEvent(eventKey, psid);
+    if (localExisting && isClaimCurrentlyBlocking(localExisting)) {
+      return { acquired: false, existing: localExisting, backend: "local" };
+    }
+    this.markEventProcessed(claimRecord);
+    return { acquired: true, backend: "local" };
+  },
+  /**
+   * Releases an incomplete `IN_PROGRESS` claim if booking/DB temporarily errored before finalization.
+   * Never deletes a completed `PROCESSED` event record.
+   */
+  async releaseEventClaimAsync(psid, eventKey) {
+    if (!eventKey) return;
+    const store = readStore();
+    const composite = buildCompositeEventKey(psid, eventKey);
+    if (store.processedEvents[composite]?.status === "IN_PROGRESS") {
+      delete store.processedEvents[composite];
+      writeStore(store);
+    }
+    const client = getActivePrismaClient();
+    if (client) {
+      try {
+        await client.auditLog.deleteMany({
+          where: {
+            id: getEventRowId(psid, eventKey),
+            action: "MESSENGER_EVENT_CLAIM"
+          }
+        });
       } catch {
       }
     }
+  },
+  /**
+   * Acquires a distributed per-PSID mutex in PostgreSQL `audit_logs` (`ms-lock:${psid}`)
+   * so sequential messages from the same customer are strictly ordered even across multiple Serverless instances.
+   */
+  async acquirePsidLockAsync(psid, options) {
+    const token = `${Date.now()}-${crypto2.randomBytes(6).toString("hex")}`;
+    const ttlMs = options?.ttlMs ?? DEFAULT_PSID_LOCK_TTL_MS;
+    const waitTimeoutMs = options?.waitTimeoutMs ?? DEFAULT_PSID_LOCK_WAIT_MS;
+    const deadline = Date.now() + waitTimeoutMs;
+    const client = getActivePrismaClient();
+    if (client) {
+      const lockRowId = getLockRowId(psid);
+      while (true) {
+        const now = Date.now();
+        try {
+          await client.auditLog.create({
+            data: {
+              id: lockRowId,
+              bookingId: null,
+              bookingCode: LOCK_BOOKING_CODE,
+              action: "PSID_LOCK",
+              performedBy: token,
+              details: JSON.stringify({
+                psid,
+                token,
+                expiresAtMs: now + ttlMs
+              })
+            }
+          });
+          return { acquired: true, psid, token, backend: "postgresql" };
+        } catch (err) {
+          if (!isUniqueConstraintError(err)) {
+            console.warn("[Messenger SessionStore] Distributed lock DB error, using local fallback:", err?.message || err);
+            break;
+          }
+          try {
+            const existingLock = await client.auditLog.findUnique({ where: { id: lockRowId } });
+            if (existingLock?.details) {
+              const parsed = JSON.parse(existingLock.details);
+              if (typeof parsed?.expiresAtMs === "number" && parsed.expiresAtMs < Date.now()) {
+                await client.auditLog.deleteMany({
+                  where: {
+                    id: lockRowId,
+                    performedBy: existingLock.performedBy
+                  }
+                });
+                continue;
+              }
+            }
+          } catch {
+          }
+          if (Date.now() >= deadline) {
+            return { acquired: false, psid, token, backend: "postgresql" };
+          }
+          await sleep(35 + Math.floor(Math.random() * 35));
+        }
+      }
+    }
+    const localKey = `psid-lock:${psid}`;
+    while (activeLocks.has(localKey)) {
+      if (Date.now() >= deadline) {
+        return { acquired: false, psid, token, backend: "local" };
+      }
+      await sleep(15);
+    }
+    activeLocks.add(localKey);
+    return { acquired: true, psid, token, backend: "local" };
+  },
+  async releasePsidLockAsync(handle) {
+    if (!handle?.acquired) return;
+    if (handle.backend === "postgresql") {
+      const client = getActivePrismaClient();
+      if (client) {
+        try {
+          await client.auditLog.deleteMany({
+            where: {
+              id: getLockRowId(handle.psid),
+              performedBy: handle.token
+            }
+          });
+        } catch {
+        }
+      }
+    }
+    activeLocks.delete(`psid-lock:${handle.psid}`);
   },
   acquireLock(lockKey) {
     if (!lockKey || activeLocks.has(lockKey)) return false;
@@ -5963,32 +6306,93 @@ var EXPLICIT_BOOKING_PAYLOADS = /* @__PURE__ */ new Set([
   "MIX_BOX",
   "SANDWICH_BOX",
   "ADD_MORE_MEALS",
-  "PROCEED_CHECKOUT"
+  "VIEW_CART",
+  "CART_CLEAR",
+  "CART_MANAGE_LIST",
+  "PROCEED_CHECKOUT",
+  "TRACK_BOOKING",
+  "TRACK_ANOTHER_BOOKING",
+  "EDIT_DETAILS",
+  "BACK_TO_SUMMARY"
 ]);
+function isStaleDraftAction(command, rawPayload) {
+  const value = (rawPayload || command || "").trim();
+  if (!value) return false;
+  if (value === "PROCEED_CHECKOUT" || value === "CART_CLEAR" || value === "CART_MANAGE_LIST" || value === "EDIT_DETAILS" || value === "BACK_TO_SUMMARY" || value === "SKIP_NOTES" || value === "KEEP_NOTES" || value === "EDIT") {
+    return true;
+  }
+  return value.startsWith("SELECT_QTY:") || value.startsWith("DRINK:") || value.startsWith("SWEET:") || value.startsWith("CART_INC_10:") || value.startsWith("CART_REMOVE:") || value.startsWith("CART_EDIT_QTY:") || value.startsWith("CART_DELTA:") || value.startsWith("CART_SET_QTY:") || value.startsWith("EDIT_FIELD:") || value.startsWith("GOV:") || value.startsWith("EVENT:");
+}
+function isOutOfStepStalePayload(command, rawPayload, session) {
+  const token = (rawPayload || command || "").trim();
+  if (!token) return false;
+  if (token.startsWith("SELECT_QTY:")) {
+    return session.step !== "SELECTING_QTY" || !session.pendingMealCode;
+  }
+  if (token.startsWith("DRINK:")) {
+    return session.step !== "SELECTING_DRINK" || !session.pendingMealCode || !session.pendingQuantity;
+  }
+  if (token.startsWith("SWEET:")) {
+    return session.step !== "SELECTING_SWEET" || !session.pendingMealCode || !session.pendingQuantity;
+  }
+  if (token.startsWith("CART_DELTA:") || token.startsWith("CART_SET_QTY:")) {
+    return session.step !== "CART_EDIT_ITEM";
+  }
+  if (token.startsWith("EDIT_FIELD:") || token === "EDIT_DETAILS" || token === "BACK_TO_SUMMARY") {
+    return session.step !== "AWAITING_CONFIRMATION";
+  }
+  if (token === "SKIP_NOTES" || token === "KEEP_NOTES") {
+    return session.step !== "COLLECT_NOTES";
+  }
+  if (token.startsWith("GOV:")) {
+    return session.step !== "COLLECT_GOVERNORATE";
+  }
+  if (token.startsWith("EVENT:")) {
+    return session.step !== "COLLECT_EVENT_NAME";
+  }
+  return false;
+}
+var psidSerializationTails = /* @__PURE__ */ new Map();
+async function runSerializedByPsid(psid, task) {
+  const previous = psidSerializationTails.get(psid) || Promise.resolve();
+  const current = previous.catch(() => void 0).then(task);
+  const trackedTail = current.then(
+    () => void 0,
+    () => void 0
+  );
+  psidSerializationTails.set(psid, trackedTail);
+  try {
+    return await current;
+  } finally {
+    if (psidSerializationTails.get(psid) === trackedTail) {
+      psidSerializationTails.delete(psid);
+    }
+  }
+}
 function isExplicitBookingIntent(command, rawPayload) {
   const payload = (rawPayload || "").trim();
-  if (payload && (EXPLICIT_BOOKING_PAYLOADS.has(payload) || payload.startsWith("SELECT_MEAL:") || payload.startsWith("MEAL_DETAILS:") || payload.startsWith("MENU_PAGE:") || payload.startsWith("SELECT_QTY:"))) {
+  if (payload && (EXPLICIT_BOOKING_PAYLOADS.has(payload) || payload.startsWith("SELECT_MEAL:") || payload.startsWith("MEAL_DETAILS:") || payload.startsWith("MENU_PAGE:") || payload.startsWith("SELECT_QTY:") || payload.startsWith("DRINK:") || payload.startsWith("SWEET:") || payload.startsWith("EDIT_FIELD:") || payload.startsWith("GOV:") || payload.startsWith("EVENT:") || payload === "SKIP_NOTES" || payload === "KEEP_NOTES" || payload.startsWith("TRACK_BOOKING:") || payload.startsWith("CART_"))) {
     return true;
   }
   const normalized = normalizeArabicDigits((command || "").trim());
   if (!normalized) return false;
-  if (EXPLICIT_BOOKING_PAYLOADS.has(normalized) || normalized.startsWith("SELECT_MEAL:") || normalized.startsWith("MEAL_DETAILS:") || normalized.startsWith("MENU_PAGE:") || normalized.startsWith("SELECT_QTY:")) {
+  if (EXPLICIT_BOOKING_PAYLOADS.has(normalized) || normalized.startsWith("SELECT_MEAL:") || normalized.startsWith("MEAL_DETAILS:") || normalized.startsWith("MENU_PAGE:") || normalized.startsWith("SELECT_QTY:") || normalized.startsWith("DRINK:") || normalized.startsWith("SWEET:") || normalized.startsWith("EDIT_FIELD:") || normalized.startsWith("TRACK_BOOKING:") || normalized.startsWith("CART_")) {
     return true;
   }
   if (/\bSale[-\s]?(0?[1-9]|1[0-8])\b/i.test(normalized)) {
     return true;
   }
-  if (/^(بدء حجز جديد|بدء حجز|ابدأ حجز|ابدا حجز|حجز جديد|حجز وجبات|احجز وجبات|احجز الآن|احجز الان|حجز|احجز|ابدأ الطلب|ابدا الطلب|طلب جديد|طلب حجز|طلب وجبات|اطلب وجبات|أطلب وجبات|عايز احجز|عاوز احجز|عايزة احجز|اريد حجز|أريد حجز|ابغى احجز|عايز اطلب|عاوز اطلب|ميكس بوكس|سندوتش بوكس|ساندوتش بوكس|mix\s*box|sandwich\s*box|start\s*booking|book\s*now|new\s*booking)$/i.test(
+  if (/^(بدء حجز جديد|بدء حجز|ابدأ حجز|ابدا حجز|حجز جديد|حجز وجبات|احجز وجبات|احجز الآن|احجز الان|حجز|احجز|ابدأ الطلب|ابدا الطلب|طلب جديد|طلب حجز|طلب وجبات|اطلب وجبات|أطلب وجبات|عايز احجز|عاوز احجز|عايزة احجز|اريد حجز|أريد حجز|ابغى احجز|عايز اطلب|عاوز اطلب|ميكس بوكس|سندوتش بوكس|ساندوتش بوكس|متابعة الحجز|متابعة حالة الحجز|تتبع الحجز|متابعة الطلب|حالة الحجز|متابعة حجز آخر|ادخال رقم حجز آخر|إدخال رقم حجز آخر|العودة للقائمة الرئيسية|القائمة الرئيسية|العودة للأقسام|العوده للاقسام|mix\s*box|sandwich\s*box|start\s*booking|book\s*now|new\s*booking|track\s*booking)$/i.test(
     normalized
   )) {
     return true;
   }
-  if (/(عايز|عاوز|عايزة|اريد|أريد|محتاج|محتاجه|ممكن)\s+(احجز|أحجز|حجز|اطلب|أطلب)(\s+(وجب|بوكس|اوردر|أوردر|كاترينج|مناسب))?/i.test(
+  if (/(عايز|عاوز|عايزة|اريد|أريد|محتاج|محتاجه|ممكن)\s+(احجز|أحجز|حجز|اطلب|أطلب|اتابع|أتابع)(\s+(وجب|بوكس|اوردر|أوردر|كاترينج|مناسب|حجز|طلب))?/i.test(
     normalized
   )) {
     return true;
   }
-  if (/^(احجز|أحجز|بدء حجز|عمل حجز)\s+/i.test(normalized)) {
+  if (/^(احجز|أحجز|بدء حجز|عمل حجز|متابعة حجز)\s+/i.test(normalized)) {
     return true;
   }
   return false;
@@ -6346,6 +6750,13 @@ ${lines.join("\n\n")}
     title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0623\u0642\u0633\u0627\u0645",
     payload: "BACK_TO_CATEGORIES"
   });
+  if (cartTotalMealsCount > 0) {
+    quickReplies.push({
+      content_type: "text",
+      title: `\u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u0633\u0644\u0629 (${cartTotalMealsCount})`.slice(0, 20),
+      payload: "VIEW_CART"
+    });
+  }
   if (cartTotalMealsCount >= MINIMUM_ORDER_MEALS) {
     quickReplies.push({
       content_type: "text",
@@ -6397,45 +6808,126 @@ ${meal.ingredients}
   ];
   return { text, attachment, quickReplies };
 }
-function formatCartText(summary) {
+function addOrMergeCartItem(session, newItem) {
+  const existing = session.items.find(
+    (it) => it.mealCode.toLowerCase() === newItem.mealCode.toLowerCase() && it.drinkOption === newItem.drinkOption && it.orientalSweetOption === newItem.orientalSweetOption
+  );
+  if (existing) {
+    existing.quantity = Math.min(5e3, existing.quantity + newItem.quantity);
+  } else {
+    session.items.push(newItem);
+  }
+}
+function formatCartText(summary, banner) {
   const lines = summary.items.map((it, idx) => {
     const modText = it.orientalSweetLabel ? it.orientalSweetLabel : it.drinkLabel;
-    return `${idx + 1}) ${it.mealCode} (${it.quantity} \u0648\u062C\u0628\u0629) \u2014 ${modText}
-   \u0633\u0639\u0631 \u0627\u0644\u0648\u062D\u062F\u0629: ${it.unitDistributorPrice} \u062C | \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A: *${it.lineTotalDistributorPrice} \u062C*`;
+    return `${idx + 1}) ${it.mealCode} \u2014 ${it.mealName}
+   \u0627\u0644\u0643\u0645\u064A\u0629: ${it.quantity} \u0648\u062C\u0628\u0629 | ${modText}
+   \u0633\u0639\u0631 \u0627\u0644\u0648\u062D\u062F\u0629: ${it.unitDistributorPrice} \u062C | \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A: ${it.lineTotalDistributorPrice} \u062C`;
   });
-  const minNote = summary.meetsMinimumOrder ? `\u2705 \u0627\u0644\u0637\u0644\u0628 \u0645\u0633\u062A\u0648\u0641\u064A \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 (${summary.totalMealsCount} \u0648\u062C\u0628\u0629).` : `\u26A0\uFE0F \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u0637\u0644\u0628 ${MINIMUM_ORDER_MEALS} \u0648\u062C\u0628\u0629. \u0627\u0644\u0645\u062A\u0627\u062D \u062D\u0627\u0644\u064A\u064B\u0627 ${summary.totalMealsCount} \u0648\u062C\u0628\u0629 (\u0645\u062A\u0628\u0642\u064A ${summary.missingMealsCount} \u0648\u062C\u0628\u0629).`;
-  return `\u{1F6D2} *\u062A\u0641\u0627\u0635\u064A\u0644 \u0637\u0644\u0628\u0643 \u0627\u0644\u062D\u0627\u0644\u064A:*
+  const minNote = summary.meetsMinimumOrder ? `\u2705 \u0627\u0644\u0637\u0644\u0628 \u0645\u0633\u062A\u0648\u0641\u064A \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 (${summary.totalMealsCount} \u0648\u062C\u0628\u0629).` : `\u26A0\uFE0F \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u0637\u0644\u0628 ${MINIMUM_ORDER_MEALS} \u0648\u062C\u0628\u0629. \u0627\u0644\u0645\u062A\u0627\u062D \u062D\u0627\u0644\u064A\u0627\u064B ${summary.totalMealsCount} \u0648\u062C\u0628\u0629 (\u0645\u062A\u0628\u0642\u064A ${summary.missingMealsCount} \u0648\u062C\u0628\u0629).`;
+  const header = banner ? `${banner}
+
+` : "";
+  return `${header}\u{1F6D2} \u0633\u0644\u0629 \u0627\u0644\u0637\u0644\u0628 \u0648\u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u0623\u0633\u0639\u0627\u0631:
 ${lines.join("\n")}
 -----------------------
-\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0648\u062C\u0628\u0627\u062A: *${summary.totalMealsCount} \u0648\u062C\u0628\u0629*
-\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u062A\u0642\u062F\u064A\u0631\u064A: *${summary.totalDistributorPrice} \u062C\u0646\u064A\u0647 \u0645\u0635\u0631\u064A*
+\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0648\u062C\u0628\u0627\u062A: ${summary.totalMealsCount} \u0648\u062C\u0628\u0629
+\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0646\u0647\u0627\u0626\u064A \u0644\u0644\u0637\u0644\u0628: ${summary.totalDistributorPrice} \u062C\u0646\u064A\u0647 \u0645\u0635\u0631\u064A
 ${minNote}`;
+}
+function buildCartReviewReply(items, meals, banner) {
+  const summary = calculateMessengerCartPricing(items, meals);
+  const text = formatCartText(summary, banner);
+  const summaryCard = {
+    title: `\u{1F6D2} \u0627\u0644\u0633\u0644\u0629: ${summary.totalMealsCount} \u0648\u062C\u0628\u0629 | ${summary.totalDistributorPrice} \u062C`,
+    subtitle: summary.meetsMinimumOrder ? `\u2705 \u0645\u0633\u062A\u0648\u0641\u064A \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 (50+) \u2022 \u0627\u0633\u062D\u0628 \u0644\u062A\u0639\u062F\u064A\u0644 \u0623\u0648 \u062D\u0630\u0641 \u0635\u0646\u0641` : `\u26A0\uFE0F \u0645\u062A\u0628\u0642\u064A ${summary.missingMealsCount} \u0648\u062C\u0628\u0629 \u0644\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 (50) \u2022 \u0627\u0633\u062D\u0628 \u0644\u0644\u062A\u0639\u062F\u064A\u0644`,
+    image_url: toAbsolutePublicImageUrl(CELEBRE_CONFIG.boxImage),
+    buttons: summary.meetsMinimumOrder ? [
+      { type: "postback", title: "\u0625\u062A\u0645\u0627\u0645 \u0627\u0644\u0637\u0644\u0628 \u0627\u0644\u0622\u0646", payload: "PROCEED_CHECKOUT" },
+      { type: "postback", title: "\u062A\u0639\u062F\u064A\u0644 / \u062D\u0630\u0641 \u0635\u0646\u0641", payload: "CART_MANAGE_LIST" },
+      { type: "postback", title: "\u0625\u0636\u0627\u0641\u0629 \u0648\u062C\u0628\u0629 \u0623\u062E\u0631\u0649", payload: "ADD_MORE_MEALS" }
+    ] : [
+      { type: "postback", title: "\u0625\u0636\u0627\u0641\u0629 \u0648\u062C\u0628\u0629 \u0623\u062E\u0631\u0649", payload: "ADD_MORE_MEALS" },
+      { type: "postback", title: "\u062A\u0639\u062F\u064A\u0644 / \u062D\u0630\u0641 \u0635\u0646\u0641", payload: "CART_MANAGE_LIST" },
+      { type: "postback", title: "\u062A\u0641\u0631\u064A\u063A \u0627\u0644\u0633\u0644\u0629", payload: "CART_CLEAR" }
+    ]
+  };
+  const itemCards = summary.items.slice(0, 9).map((it, idx) => {
+    const mealObj = meals.find((m) => m.code.toLowerCase() === it.mealCode.toLowerCase());
+    const modText = it.orientalSweetLabel ? it.orientalSweetLabel : it.drinkLabel;
+    return {
+      title: `${idx + 1}) ${it.mealCode} \xD7 ${it.quantity} = ${it.lineTotalDistributorPrice} \u062C`,
+      subtitle: `${it.unitDistributorPrice} \u062C/\u0648\u062C\u0628\u0629 \u2022 ${modText}`,
+      image_url: toAbsolutePublicImageUrl(mealObj?.image),
+      buttons: [
+        { type: "postback", title: "\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0643\u0645\u064A\u0629", payload: `CART_EDIT_QTY:${idx}` },
+        { type: "postback", title: "+10 \u0648\u062C\u0628\u0627\u062A", payload: `CART_INC_10:${idx}` },
+        { type: "postback", title: "\u062D\u0630\u0641 \u0627\u0644\u0635\u0646\u0641", payload: `CART_REMOVE:${idx}` }
+      ]
+    };
+  });
+  const attachment = {
+    type: "template",
+    payload: {
+      template_type: "generic",
+      image_aspect_ratio: "square",
+      elements: [summaryCard, ...itemCards]
+    }
+  };
+  const quickReplies = [
+    ...summary.meetsMinimumOrder ? [{ content_type: "text", title: "\u0625\u062A\u0645\u0627\u0645 \u0627\u0644\u0637\u0644\u0628", payload: "PROCEED_CHECKOUT" }] : [],
+    { content_type: "text", title: "\u062A\u0639\u062F\u064A\u0644 / \u062D\u0630\u0641 \u0635\u0646\u0641", payload: "CART_MANAGE_LIST" },
+    { content_type: "text", title: "\u0625\u0636\u0627\u0641\u0629 \u0648\u062C\u0628\u0629 \u0623\u062E\u0631\u0649", payload: "ADD_MORE_MEALS" },
+    { content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0623\u0642\u0633\u0627\u0645", payload: "BACK_TO_CATEGORIES" }
+  ];
+  return { summary, text, attachment, quickReplies };
+}
+function buildCartItemEditPrompt(session, idx, meals) {
+  const item = session.items[idx];
+  const priced = calculateMessengerCartPricing([item], meals).items[0];
+  const modText = priced.orientalSweetLabel ? priced.orientalSweetLabel : priced.drinkLabel;
+  const text = `\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0635\u0646\u0641 \u0631\u0642\u0645 ${idx + 1}: ${priced.mealCode} \u2014 ${priced.mealName}
+\u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u062D\u0627\u0644\u064A\u0629: ${priced.quantity} \u0648\u062C\u0628\u0629
+\u0627\u0644\u0625\u0636\u0627\u0641\u0627\u062A: ${modText}
+\u0633\u0639\u0631 \u0627\u0644\u0648\u062D\u062F\u0629: ${priced.unitDistributorPrice} \u062C | \u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0635\u0646\u0641: ${priced.lineTotalDistributorPrice} \u062C
+
+\u0627\u062E\u062A\u0631 \u062A\u0639\u062F\u064A\u0644\u0627\u064B \u0633\u0631\u064A\u0639\u0627\u064B \u0645\u0646 \u0627\u0644\u0623\u0632\u0631\u0627\u0631 \u0628\u0627\u0644\u0623\u0633\u0641\u0644 \u0623\u0648 \u0627\u0643\u062A\u0628 \u0627\u0644\u0643\u0645\u064A\u0629 \u0627\u0644\u062C\u062F\u064A\u062F\u0629 \u0645\u0628\u0627\u0634\u0631\u0629 (\u0645\u062B\u0627\u0644: 60):`;
+  const quickReplies = [
+    { content_type: "text", title: "+10 \u0648\u062C\u0628\u0627\u062A", payload: "CART_DELTA:10" },
+    ...item.quantity > 10 ? [{ content_type: "text", title: "-10 \u0648\u062C\u0628\u0627\u062A", payload: "CART_DELTA:-10" }] : [],
+    { content_type: "text", title: "50 \u0648\u062C\u0628\u0629", payload: "CART_SET_QTY:50" },
+    { content_type: "text", title: "\u062D\u0630\u0641 \u0627\u0644\u0635\u0646\u0641", payload: `CART_REMOVE:${idx}` },
+    { content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0633\u0644\u0629", payload: "VIEW_CART" }
+  ];
+  return { text, quickReplies };
 }
 function formatFinalSummaryMessage(session, summary) {
   const lines = summary.items.map((it, idx) => {
     const modText = it.orientalSweetLabel ? it.orientalSweetLabel : it.drinkLabel;
-    return `${idx + 1}. ${it.mealCode} \u2014 ${it.mealName}
-   \u0627\u0644\u0643\u0645\u064A\u0629: ${it.quantity} | ${modText} | \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A: ${it.lineTotalDistributorPrice} \u062C`;
+    return `${idx + 1}) ${it.mealCode} \u2014 ${it.mealName}
+   \u0627\u0644\u0643\u0645\u064A\u0629: ${it.quantity} \u0648\u062C\u0628\u0629 | ${modText}
+   \u0633\u0639\u0631 \u0627\u0644\u0648\u062D\u062F\u0629: ${it.unitDistributorPrice} \u062C | \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A: ${it.lineTotalDistributorPrice} \u062C`;
   });
-  return `\u{1F4CB} *\u0645\u0644\u062E\u0635 \u0627\u0644\u062D\u062C\u0632 \u0627\u0644\u0646\u0647\u0627\u0626\u064A \u2014 C\xC9L\xC8BRE CATERING*
+  return `\u{1F4CB} \u0645\u0644\u062E\u0635 \u0627\u0644\u062D\u062C\u0632 \u0627\u0644\u0646\u0647\u0627\u0626\u064A \u2014 ${CELEBRE_CONFIG.name}
 \u26A0\uFE0F \u062A\u0646\u0628\u064A\u0647 \u0647\u0627\u0645: \u0644\u0627 \u0625\u0631\u062C\u0627\u0639 \u0644\u0644\u0637\u0644\u0628\u0627\u062A \u0628\u0639\u062F \u0627\u0644\u0627\u0633\u062A\u0644\u0627\u0645.
 -------------------------------------
-\u{1F464} *\u0627\u0644\u0627\u0633\u0645:* ${session.customerName}
-\u{1F4F1} *\u0627\u0644\u0645\u0648\u0628\u0627\u064A\u0644:* ${session.customerPhone}
-\u{1F389} *\u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629:* ${session.eventName}
-\u{1F4C5} *\u0627\u0644\u062A\u0627\u0631\u064A\u062E:* ${session.eventDate}
-\u23F0 *\u0645\u0648\u0639\u062F \u0627\u0644\u062A\u0633\u0644\u064A\u0645:* ${session.deliveryTime}
-\u{1F4CD} *\u0627\u0644\u0639\u0646\u0648\u0627\u0646:* ${session.deliveryGovernorate} - ${session.deliveryAddress}
-\u{1F4DD} *\u0645\u0644\u0627\u062D\u0638\u0627\u062A:* ${session.notes || "\u0644\u0627 \u064A\u0648\u062C\u062F"}
+\u{1F464} \u0627\u0644\u0627\u0633\u0645: ${session.customerName}
+\u{1F4F1} \u0627\u0644\u0645\u0648\u0628\u0627\u064A\u0644: ${session.customerPhone}
+\u{1F389} \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629: ${session.eventName}
+\u{1F4C5} \u0627\u0644\u062A\u0627\u0631\u064A\u062E: ${session.eventDate}
+\u23F0 \u0645\u0648\u0639\u062F \u0627\u0644\u062A\u0633\u0644\u064A\u0645: ${session.deliveryTime}
+\u{1F4CD} \u0627\u0644\u0639\u0646\u0648\u0627\u0646: ${session.deliveryGovernorate} - ${session.deliveryAddress}
+\u{1F4DD} \u0645\u0644\u0627\u062D\u0638\u0627\u062A: ${session.notes || "\u0644\u0627 \u064A\u0648\u062C\u062F"}
 -------------------------------------
-\u{1F37D}\uFE0F *\u0627\u0644\u0648\u062C\u0628\u0627\u062A \u0627\u0644\u0645\u062E\u062A\u0627\u0631\u0629:*
+\u{1F37D}\uFE0F \u0627\u0644\u0648\u062C\u0628\u0627\u062A \u0627\u0644\u0645\u062E\u062A\u0627\u0631\u0629:
 ${lines.join("\n")}
 -------------------------------------
-\u{1F4E6} *\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0628\u0648\u0643\u0633\u0627\u062A:* ${summary.totalMealsCount} \u0648\u062C\u0628\u0629
-\u{1F4B0} *\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0646\u0647\u0627\u0626\u064A:* ${summary.totalDistributorPrice} \u062C\u0646\u064A\u0647 \u0645\u0635\u0631\u064A
+\u{1F4E6} \u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0628\u0648\u0643\u0633\u0627\u062A: ${summary.totalMealsCount} \u0648\u062C\u0628\u0629
+\u{1F4B0} \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0646\u0647\u0627\u0626\u064A: ${summary.totalDistributorPrice} \u062C\u0646\u064A\u0647 \u0645\u0635\u0631\u064A
 
 \u0647\u0644 \u062A\u0648\u0627\u0641\u0642 \u0639\u0644\u0649 \u062A\u0623\u0643\u064A\u062F \u0648\u062A\u0633\u062C\u064A\u0644 \u0647\u0630\u0627 \u0627\u0644\u062D\u062C\u0632\u061F
-\u0623\u0631\u0633\u0644 *\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062D\u062C\u0632* \u0644\u0644\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0646\u0647\u0627\u0626\u064A \u0623\u0648 *\u062A\u0639\u062F\u064A\u0644* \u0644\u0644\u0631\u062C\u0648\u0639.`;
+\u0627\u062E\u062A\u0631 \xAB\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062D\u062C\u0632\xBB \u0644\u0644\u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u0646\u0647\u0627\u0626\u064A \u0623\u0648 \xAB\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0633\u0644\u0629\xBB \u0644\u0644\u0631\u062C\u0648\u0639.`;
 }
 function hasRequiredDeliveryDetails(session) {
   return Boolean(
@@ -6446,56 +6938,301 @@ function promptNextMissingDetail(session) {
   if (!session.customerName) {
     return {
       step: "COLLECT_NAME",
-      text: "\u0645\u0646 \u0641\u0636\u0644\u0643 \u0623\u0631\u0633\u0644 *\u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0643\u0627\u0645\u0644* \u0644\u0635\u0627\u062D\u0628 \u0627\u0644\u062D\u062C\u0632:"
+      text: "\u{1F464} \u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0643\u0627\u0645\u0644:\n\u0645\u0646 \u0641\u0636\u0644\u0643 \u0623\u0631\u0633\u0644 \u0627\u0644\u0627\u0633\u0645 \u0627\u0644\u0643\u0627\u0645\u0644 \u0644\u0635\u0627\u062D\u0628 \u0627\u0644\u062D\u062C\u0632:",
+      quickReplies: [{ content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0633\u0644\u0629", payload: "VIEW_CART" }]
     };
   }
   if (!session.customerPhone) {
     return {
       step: "COLLECT_PHONE",
-      text: "\u0645\u0646 \u0641\u0636\u0644\u0643 \u0623\u0631\u0633\u0644 *\u0631\u0642\u0645 \u0627\u0644\u0645\u0648\u0628\u0627\u064A\u0644 \u0627\u0644\u0645\u0635\u0631\u064A* (11 \u0631\u0642\u0645 \u064A\u0628\u062F\u0623 \u0628\u0640 01):"
+      text: "\u{1F4F1} \u0631\u0642\u0645 \u0627\u0644\u0645\u0648\u0628\u0627\u064A\u0644:\n\u0645\u0646 \u0641\u0636\u0644\u0643 \u0623\u0631\u0633\u0644 \u0631\u0642\u0645 \u0627\u0644\u0645\u0648\u0628\u0627\u064A\u0644 \u0627\u0644\u0645\u0635\u0631\u064A (11 \u0631\u0642\u0645 \u064A\u0628\u062F\u0623 \u0628\u0640 01):",
+      quickReplies: [{ content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0633\u0644\u0629", payload: "VIEW_CART" }]
     };
   }
   if (!session.eventName) {
     return {
       step: "COLLECT_EVENT_NAME",
-      text: "\u0645\u0627 \u0647\u0648 *\u0646\u0648\u0639 \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629*\u061F (\u0645\u062B\u0627\u0644: \u062D\u0641\u0644 \u0632\u0641\u0627\u0641\u060C \u0645\u0624\u062A\u0645\u0631\u060C \u0639\u064A\u062F \u0645\u064A\u0644\u0627\u062F\u060C \u0639\u0632\u0648\u0645\u0629)"
+      text: "\u{1F389} \u0646\u0648\u0639 \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629:\n\u0645\u0627 \u0647\u0648 \u0646\u0648\u0639 \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629\u061F \u064A\u0645\u0643\u0646\u0643 \u0627\u0644\u0627\u062E\u062A\u064A\u0627\u0631 \u0628\u0627\u0644\u0623\u0633\u0641\u0644 \u0623\u0648 \u0643\u062A\u0627\u0628\u0629 \u0627\u0633\u0645 \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629:",
+      quickReplies: [
+        { content_type: "text", title: "\u062D\u0641\u0644 \u0632\u0641\u0627\u0641", payload: "EVENT:\u062D\u0641\u0644 \u0632\u0641\u0627\u0641" },
+        { content_type: "text", title: "\u0645\u0624\u062A\u0645\u0631 / \u0634\u0631\u0643\u0629", payload: "EVENT:\u0645\u0624\u062A\u0645\u0631 / \u0634\u0631\u0643\u0629" },
+        { content_type: "text", title: "\u0639\u064A\u062F \u0645\u064A\u0644\u0627\u062F", payload: "EVENT:\u0639\u064A\u062F \u0645\u064A\u0644\u0627\u062F" },
+        { content_type: "text", title: "\u0639\u0632\u0648\u0645\u0629 / \u0625\u0641\u0637\u0627\u0631", payload: "EVENT:\u0639\u0632\u0648\u0645\u0629 / \u0625\u0641\u0637\u0627\u0631" },
+        { content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0633\u0644\u0629", payload: "VIEW_CART" }
+      ]
     };
   }
   if (!session.eventDate) {
     return {
       step: "COLLECT_EVENT_DATE",
-      text: "\u0645\u0646 \u0641\u0636\u0644\u0643 \u062D\u062F\u062F *\u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629* \u0628\u0648\u0636\u0648\u062D \u0628\u0635\u064A\u063A\u0629 YYYY-MM-DD \u0623\u0648 DD/MM/YYYY (\u0645\u062B\u0627\u0644: 2026-12-25):"
+      text: "\u{1F4C5} \u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629:\n\u0645\u0646 \u0641\u0636\u0644\u0643 \u062D\u062F\u062F \u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629 \u0628\u0648\u0636\u0648\u062D \u0628\u0635\u064A\u063A\u0629 YYYY-MM-DD \u0623\u0648 DD/MM/YYYY (\u0645\u062B\u0627\u0644: 2026-12-25):",
+      quickReplies: [{ content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0633\u0644\u0629", payload: "VIEW_CART" }]
     };
   }
   if (!session.deliveryTime) {
     return {
       step: "COLLECT_DELIVERY_TIME",
-      text: "\u0645\u0646 \u0641\u0636\u0644\u0643 \u062D\u062F\u062F *\u0633\u0627\u0639\u0629 \u0627\u0644\u062A\u0633\u0644\u064A\u0645* \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629 \u0628\u0648\u0636\u0648\u062D (\u0645\u062B\u0627\u0644: 14:00 \u0623\u0648 2 \u0638\u0647\u0631\u0627\u064B):"
+      text: "\u23F0 \u0645\u0648\u0639\u062F \u0627\u0644\u062A\u0633\u0644\u064A\u0645:\n\u0645\u0646 \u0641\u0636\u0644\u0643 \u062D\u062F\u062F \u0633\u0627\u0639\u0629 \u0627\u0644\u062A\u0633\u0644\u064A\u0645 \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629 \u0628\u0648\u0636\u0648\u062D (\u0645\u062B\u0627\u0644: 14:00 \u0623\u0648 2 \u0638\u0647\u0631\u0627\u064B):",
+      quickReplies: [
+        { content_type: "text", title: "12:00 \u0638\u0647\u0631\u0627\u064B", payload: "12:00 \u0638\u0647\u0631\u0627\u064B" },
+        { content_type: "text", title: "2:00 \u0638\u0647\u0631\u0627\u064B", payload: "2:00 \u0638\u0647\u0631\u0627\u064B" },
+        { content_type: "text", title: "5:00 \u0639\u0635\u0631\u0627\u064B", payload: "5:00 \u0639\u0635\u0631\u0627\u064B" },
+        { content_type: "text", title: "8:00 \u0645\u0633\u0627\u0621\u064B", payload: "8:00 \u0645\u0633\u0627\u0621\u064B" },
+        { content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0633\u0644\u0629", payload: "VIEW_CART" }
+      ]
     };
   }
   if (!session.deliveryGovernorate) {
     return {
       step: "COLLECT_GOVERNORATE",
-      text: "\u0641\u064A \u0623\u064A *\u0645\u062D\u0627\u0641\u0638\u0629* \u0633\u064A\u062A\u0645 \u0627\u0644\u062A\u0633\u0644\u064A\u0645\u061F",
+      text: "\u{1F4CD} \u0627\u0644\u0645\u062D\u0627\u0641\u0638\u0629:\n\u0641\u064A \u0623\u064A \u0645\u062D\u0627\u0641\u0638\u0629 \u0633\u064A\u062A\u0645 \u0627\u0644\u062A\u0633\u0644\u064A\u0645\u061F",
       quickReplies: [
         { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0647\u0631\u0629", payload: "GOV:\u0627\u0644\u0642\u0627\u0647\u0631\u0629" },
         { content_type: "text", title: "\u0627\u0644\u062C\u064A\u0632\u0629", payload: "GOV:\u0627\u0644\u062C\u064A\u0632\u0629" },
         { content_type: "text", title: "\u0627\u0644\u0642\u0644\u064A\u0648\u0628\u064A\u0629", payload: "GOV:\u0627\u0644\u0642\u0644\u064A\u0648\u0628\u064A\u0629" },
-        { content_type: "text", title: "\u0627\u0644\u0625\u0633\u0643\u0646\u062F\u0631\u064A\u0629", payload: "GOV:\u0627\u0644\u0625\u0633\u0643\u0646\u062F\u0631\u064A\u0629" }
+        { content_type: "text", title: "\u0627\u0644\u0625\u0633\u0643\u0646\u062F\u0631\u064A\u0629", payload: "GOV:\u0627\u0644\u0625\u0633\u0643\u0646\u062F\u0631\u064A\u0629" },
+        { content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0633\u0644\u0629", payload: "VIEW_CART" }
       ]
     };
   }
   if (!session.deliveryAddress) {
     return {
       step: "COLLECT_ADDRESS",
-      text: "\u0645\u0646 \u0641\u0636\u0644\u0643 \u0627\u0643\u062A\u0628 *\u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u062A\u0633\u0644\u064A\u0645 \u0627\u0644\u062A\u0641\u0635\u064A\u0644\u064A*:"
+      text: "\u{1F3E0} \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u062A\u0633\u0644\u064A\u0645:\n\u0645\u0646 \u0641\u0636\u0644\u0643 \u0627\u0643\u062A\u0628 \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u062A\u0633\u0644\u064A\u0645 \u0627\u0644\u062A\u0641\u0635\u064A\u0644\u064A:",
+      quickReplies: [{ content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0633\u0644\u0629", payload: "VIEW_CART" }]
     };
   }
   return {
     step: "COLLECT_NOTES",
-    text: "\u0647\u0644 \u062A\u0648\u062C\u062F \u0623\u064A *\u0645\u0644\u0627\u062D\u0638\u0627\u062A \u0625\u0636\u0627\u0641\u064A\u0629* \u0644\u0644\u062D\u062C\u0632\u061F (\u0623\u0648 \u0627\u062E\u062A\u0631 \u062A\u062E\u0637\u064A)",
-    quickReplies: [{ content_type: "text", title: "\u0644\u0627 \u064A\u0648\u062C\u062F / \u062A\u062E\u0637\u064A", payload: "SKIP_NOTES" }]
+    text: "\u{1F4DD} \u0645\u0644\u0627\u062D\u0638\u0627\u062A \u0625\u0636\u0627\u0641\u064A\u0629:\n\u0647\u0644 \u062A\u0648\u062C\u062F \u0623\u064A \u0645\u0644\u0627\u062D\u0638\u0627\u062A \u0625\u0636\u0627\u0641\u064A\u0629 \u0644\u0644\u062D\u062C\u0632\u061F (\u0623\u0648 \u0627\u062E\u062A\u0631 \u062A\u062E\u0637\u064A)",
+    quickReplies: [
+      ...session.notes ? [{ content_type: "text", title: "\u0627\u0644\u0625\u0628\u0642\u0627\u0621 \u0639\u0644\u0649 \u0627\u0644\u062D\u0627\u0644\u064A", payload: "KEEP_NOTES" }] : [],
+      { content_type: "text", title: "\u0644\u0627 \u064A\u0648\u062C\u062F / \u062A\u062E\u0637\u064A", payload: "SKIP_NOTES" },
+      { content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0633\u0644\u0629", payload: "VIEW_CART" }
+    ]
   };
+}
+var BOOKING_STATUS_CUSTOMER_MAP = {
+  INITIAL: {
+    icon: "\u{1F4DD}",
+    title: "\u062D\u062C\u0632 \u0645\u0628\u062F\u0626\u064A",
+    detail: "\u062A\u0645 \u0627\u0633\u062A\u0644\u0627\u0645 \u0637\u0644\u0628\u0643 \u0648\u062A\u0633\u062C\u064A\u0644\u0647 \u0628\u0646\u062C\u0627\u062D \u0641\u064A \u0627\u0644\u0646\u0638\u0627\u0645."
+  },
+  PENDING_CONFIRMATION: {
+    icon: "\u23F3",
+    title: "\u0642\u064A\u062F \u0627\u0644\u0645\u0631\u0627\u062C\u0639\u0629 \u0648\u0627\u0644\u062A\u0623\u0643\u064A\u062F",
+    detail: "\u0641\u0631\u064A\u0642\u0646\u0627 \u064A\u0631\u0627\u062C\u0639 \u062A\u0641\u0627\u0635\u064A\u0644 \u0648\u0645\u0648\u0639\u062F \u0627\u0644\u062D\u062C\u0632 \u0644\u0644\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u0646\u0647\u0627\u0626\u064A \u0645\u0639\u0643."
+  },
+  CONFIRMED: {
+    icon: "\u2705",
+    title: "\u062D\u062C\u0632 \u0645\u0624\u0643\u062F",
+    detail: "\u062A\u0645 \u0627\u0639\u062A\u0645\u0627\u062F \u0648\u062A\u0623\u0643\u064A\u062F \u062D\u062C\u0632\u0643 \u0628\u0627\u0644\u0643\u0627\u0645\u0644 \u0648\u0641\u0642 \u0627\u0644\u062A\u0641\u0627\u0635\u064A\u0644 \u0627\u0644\u0645\u0633\u062C\u0644\u0629."
+  },
+  IN_PRODUCTION: {
+    icon: "\u{1F468}\u200D\u{1F373}",
+    title: "\u062C\u0627\u0631\u064A \u0627\u0644\u062A\u062C\u0647\u064A\u0632 \u0648\u0627\u0644\u062A\u0639\u0628\u0626\u0629",
+    detail: "\u064A\u062A\u0645 \u062D\u0627\u0644\u064A\u0627\u064B \u062A\u062D\u0636\u064A\u0631 \u0627\u0644\u0648\u062C\u0628\u0627\u062A \u0648\u062A\u0639\u0628\u0626\u062A\u0647\u0627 \u0641\u064A \u0627\u0644\u0639\u0644\u0628\u0629 \u0627\u0644\u0628\u064A\u0636\u0627\u0621 \u0627\u0644\u0631\u0633\u0645\u064A\u0629."
+  },
+  READY_FOR_DELIVERY: {
+    icon: "\u{1F4E6}",
+    title: "\u062C\u0627\u0647\u0632 \u0644\u0644\u062A\u0633\u0644\u064A\u0645",
+    detail: "\u062A\u0645 \u062A\u062C\u0647\u064A\u0632 \u0637\u0644\u0628\u0643 \u0628\u0627\u0644\u0643\u0627\u0645\u0644 \u0648\u0628\u0627\u0646\u062A\u0638\u0627\u0631 \u0627\u0644\u062A\u0633\u0644\u064A\u0645 \u0641\u064A \u0627\u0644\u0645\u0648\u0639\u062F \u0627\u0644\u0645\u062D\u062F\u062F."
+  },
+  DELIVERED: {
+    icon: "\u{1F389}",
+    title: "\u062A\u0645 \u0627\u0644\u062A\u0633\u0644\u064A\u0645",
+    detail: "\u062A\u0645 \u062A\u0633\u0644\u064A\u0645 \u0627\u0644\u0637\u0644\u0628 \u0628\u0646\u062C\u0627\u062D. \u0646\u062A\u0645\u0646\u0649 \u0644\u0643 \u0645\u0646\u0627\u0633\u0628\u0629 \u0633\u0639\u064A\u062F\u0629!"
+  },
+  CANCELLED: {
+    icon: "\u274C",
+    title: "\u062D\u062C\u0632 \u0645\u0644\u063A\u064A",
+    detail: "\u062A\u0645 \u0625\u0644\u063A\u0627\u0621 \u0647\u0630\u0627 \u0627\u0644\u062D\u062C\u0632. \u064A\u0645\u0643\u0646\u0643 \u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F \u0623\u0648 \u0627\u0644\u062A\u0648\u0627\u0635\u0644 \u0645\u0639\u0646\u0627 \u0644\u0623\u064A \u0627\u0633\u062A\u0641\u0633\u0627\u0631."
+  }
+};
+function buildBudgetedTemplateText(headerLine, coreLines, locationLabel, fixedFooter) {
+  const safeLocPrefix = "\u{1F4CD} \u0627\u0644\u0645\u0643\u0627\u0646: ";
+  const overhead = headerLine.length + coreLines.length + fixedFooter.length + safeLocPrefix.length + 6;
+  const maxLocationLen = Math.max(20, 635 - overhead);
+  const cleanLocation = (locationLabel || "\u0633\u064A\u062A\u0645 \u0627\u0644\u062A\u0646\u0633\u064A\u0642").trim();
+  const truncatedLocation = cleanLocation.length > maxLocationLen ? `${cleanLocation.slice(0, Math.max(0, maxLocationLen - 3)).trim()}...` : cleanLocation;
+  return `${headerLine}
+${coreLines}
+${safeLocPrefix}${truncatedLocation}
+${fixedFooter}`.slice(
+    0,
+    640
+  );
+}
+function buildBookingConfirmationReply(params) {
+  const trackUrl = `${SITE_URL}/track?code=${params.bookingCode}&verify=${params.securityCode || ""}`;
+  const mealsCountText = typeof params.totalMealsCount === "number" && params.totalMealsCount > 0 ? `${params.totalMealsCount} \u0648\u062C\u0628\u0629` : "\u0645\u0633\u062C\u0644 \u0628\u0627\u0644\u062D\u062C\u0632";
+  const totalPriceText = typeof params.totalDistributorPrice === "number" ? `${params.totalDistributorPrice} \u062C\u0646\u064A\u0647 \u0645\u0635\u0631\u064A` : "\u0648\u0641\u0642 \u0645\u0644\u062E\u0635 \u0627\u0644\u062D\u062C\u0632";
+  const scheduleText = [params.eventDate, params.deliveryTime].filter(Boolean).join(" \u2022 ") || "\u0648\u0641\u0642 \u0627\u0644\u0645\u0648\u0639\u062F \u0627\u0644\u0645\u0633\u062C\u0644";
+  const locationText = (params.deliveryAddress || "").trim() || "\u0648\u0641\u0642 \u0627\u0644\u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u0645\u0633\u062C\u0644";
+  const titleBanner = params.isAlreadyRecorded ? `\u2705 \u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u062D\u062C\u0632\u0643 \u0628\u0627\u0644\u0641\u0639\u0644 \u2014 ${CELEBRE_CONFIG.name}` : `\u2728 \u062A\u0645 \u062A\u0623\u0643\u064A\u062F \u062D\u062C\u0632\u0643 \u0628\u0646\u062C\u0627\u062D \u2014 ${CELEBRE_CONFIG.name}`;
+  const text = `${titleBanner}
+\xAB${CELEBRE_CONFIG.tagline}\xBB
+-------------------------------------
+\u{1F4CC} \u0631\u0642\u0645 \u0627\u0644\u062D\u062C\u0632: ${params.bookingCode}
+\u{1F510} \u0631\u0645\u0632 \u0627\u0644\u062A\u062D\u0642\u0642: ${params.securityCode}
+\u{1F37D}\uFE0F \u0639\u062F\u062F \u0627\u0644\u0648\u062C\u0628\u0627\u062A: ${mealsCountText}
+\u{1F4B0} \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0646\u0647\u0627\u0626\u064A: ${totalPriceText}
+\u{1F4C5} \u0645\u0648\u0639\u062F \u0627\u0644\u062A\u0633\u0644\u064A\u0645: ${scheduleText}
+\u{1F4CD} \u0645\u0643\u0627\u0646 \u0627\u0644\u062A\u0633\u0644\u064A\u0645: ${locationText}
+\u{1F517} \u0631\u0627\u0628\u0637 \u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u062D\u062C\u0632 \u0627\u0644\u0631\u0633\u0645\u064A:
+${trackUrl}
+-------------------------------------
+\u{1F4DE} \u0627\u0644\u062E\u0637 \u0627\u0644\u0633\u0627\u062E\u0646: ${CELEBRE_CONFIG.hotline}
+\u064A\u0645\u0643\u0646\u0643 \u0645\u062A\u0627\u0628\u0639\u0629 \u062D\u0627\u0644\u0629 \u062D\u062C\u0632\u0643 \u0645\u0628\u0627\u0634\u0631\u0629 \u0623\u0648 \u0628\u062F\u0621 \u0637\u0644\u0628 \u062C\u062F\u064A\u062F \u0645\u0646 \u0627\u0644\u0623\u0632\u0631\u0627\u0631 \u0623\u062F\u0646\u0627\u0647:`;
+  const templateHeader = params.isAlreadyRecorded ? `\u2705 \u062D\u062C\u0632 \u0645\u0633\u062C\u0644 \u0628\u0627\u0644\u0641\u0639\u0644 \u2014 ${CELEBRE_CONFIG.name}` : `\u2728 \u062A\u0645 \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062D\u062C\u0632 \u2014 ${CELEBRE_CONFIG.name}`;
+  const templateCore = `\u{1F4CC} \u0627\u0644\u062D\u062C\u0632: ${params.bookingCode} | \u{1F510} \u0627\u0644\u062A\u062D\u0642\u0642: ${params.securityCode}
+\u{1F37D}\uFE0F \u0627\u0644\u0639\u062F\u062F: ${mealsCountText} | \u{1F4B0} \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A: ${totalPriceText}
+\u{1F4C5} \u0627\u0644\u062A\u0633\u0644\u064A\u0645: ${scheduleText}`;
+  const templateFooter = `\u{1F517} \u0627\u0644\u0645\u062A\u0627\u0628\u0639\u0629: ${trackUrl}`;
+  const attachment = {
+    type: "template",
+    payload: {
+      template_type: "button",
+      text: buildBudgetedTemplateText(templateHeader, templateCore, locationText, templateFooter),
+      buttons: [
+        {
+          type: "postback",
+          title: "\u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u062D\u062C\u0632",
+          payload: `TRACK_BOOKING:${params.bookingCode}`
+        },
+        {
+          type: "postback",
+          title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F",
+          payload: "START_BOOKING"
+        },
+        {
+          type: "postback",
+          title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629",
+          payload: "BACK_TO_CATEGORIES"
+        }
+      ]
+    }
+  };
+  const quickReplies = [
+    {
+      content_type: "text",
+      title: "\u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u062D\u062C\u0632",
+      payload: `TRACK_BOOKING:${params.bookingCode}`
+    },
+    { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
+    { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" }
+  ];
+  return { text, attachment, quickReplies };
+}
+function buildBookingTrackingStatusReply(booking) {
+  const statusMeta = BOOKING_STATUS_CUSTOMER_MAP[booking.status] || BOOKING_STATUS_CUSTOMER_MAP.INITIAL;
+  const officialTrackUrl = `${SITE_URL}/track?code=${booking.bookingCode}&verify=${booking.securityCode || ""}`;
+  const scheduleText = [booking.eventDate, booking.deliveryTime].filter(Boolean).join(" \u2022 ");
+  const locationText = [booking.deliveryGovernorate, booking.deliveryAddress].filter(Boolean).join(" - ");
+  const text = `\u{1F4E6} \u0645\u062A\u0627\u0628\u0639\u0629 \u062D\u0627\u0644\u0629 \u0627\u0644\u062D\u062C\u0632 \u2014 ${CELEBRE_CONFIG.name}
+-------------------------------------
+\u{1F4CC} \u0631\u0642\u0645 \u0627\u0644\u062D\u062C\u0632: ${booking.bookingCode}
+${statusMeta.icon} \u0627\u0644\u062D\u0627\u0644\u0629 \u0627\u0644\u062D\u0627\u0644\u064A\u0629: ${statusMeta.title}
+${statusMeta.detail}
+-------------------------------------
+\u{1F37D}\uFE0F \u0639\u062F\u062F \u0627\u0644\u0648\u062C\u0628\u0627\u062A: ${booking.totalMealsCount} \u0648\u062C\u0628\u0629
+\u{1F4B0} \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0646\u0647\u0627\u0626\u064A: ${booking.totalDistributorPrice} \u062C\u0646\u064A\u0647 \u0645\u0635\u0631\u064A
+\u{1F4B3} \u0627\u0644\u0645\u062F\u0641\u0648\u0639: ${booking.paidAmount} \u062C | \u0627\u0644\u0645\u062A\u0628\u0642\u064A: ${booking.remainingAmount} \u062C
+\u{1F4C5} \u0645\u0648\u0639\u062F \u0627\u0644\u062A\u0633\u0644\u064A\u0645: ${scheduleText}
+\u{1F4CD} \u0645\u0643\u0627\u0646 \u0627\u0644\u062A\u0633\u0644\u064A\u0645: ${locationText}
+\u{1F517} \u0631\u0627\u0628\u0637 \u0627\u0644\u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u0631\u0633\u0645\u064A:
+${officialTrackUrl}`;
+  const templateHeader = `\u{1F4E6} \u062D\u0627\u0644\u0629 \u0627\u0644\u062D\u062C\u0632 ${booking.bookingCode} \u2014 ${CELEBRE_CONFIG.name}`;
+  const templateCore = `${statusMeta.icon} \u0627\u0644\u062D\u0627\u0644\u0629: ${statusMeta.title}
+${statusMeta.detail}
+\u{1F37D}\uFE0F \u0627\u0644\u0639\u062F\u062F: ${booking.totalMealsCount} \u0648\u062C\u0628\u0629 | \u{1F4B0} \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A: ${booking.totalDistributorPrice} \u062C
+\u{1F4C5} \u0627\u0644\u062A\u0633\u0644\u064A\u0645: ${scheduleText}`;
+  const templateFooter = `\u{1F517} \u0627\u0644\u0645\u062A\u0627\u0628\u0639\u0629: ${officialTrackUrl}`;
+  const attachment = {
+    type: "template",
+    payload: {
+      template_type: "button",
+      text: buildBudgetedTemplateText(templateHeader, templateCore, locationText, templateFooter),
+      buttons: [
+        {
+          type: "web_url",
+          title: "\u0639\u0631\u0636 \u0628\u0627\u0644\u0645\u0648\u0642\u0639 \u0627\u0644\u0631\u0633\u0645\u064A",
+          url: officialTrackUrl
+        },
+        {
+          type: "postback",
+          title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F",
+          payload: "START_BOOKING"
+        },
+        {
+          type: "postback",
+          title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629",
+          payload: "BACK_TO_CATEGORIES"
+        }
+      ]
+    }
+  };
+  const quickReplies = [
+    { content_type: "text", title: "\u0645\u062A\u0627\u0628\u0639\u0629 \u062D\u062C\u0632 \u0622\u062E\u0631", payload: "TRACK_ANOTHER_BOOKING" },
+    { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
+    { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" }
+  ];
+  return { text, attachment, quickReplies };
+}
+function buildSessionExpiredReply() {
+  const text = `\u23F3 \u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u062C\u0644\u0633\u0629 \u0627\u0644\u062D\u062C\u0632 \u0627\u0644\u0633\u0627\u0628\u0642\u0629 \u0644\u0639\u062F\u0645 \u0627\u0644\u0646\u0634\u0627\u0637 \u0623\u0648 \u0627\u0646\u062A\u0647\u0627\u0621 \u0627\u0644\u062C\u0644\u0633\u0629.
+\u0644\u062D\u0631\u0635\u0646\u0627 \u0639\u0644\u0649 \u062F\u0642\u0629 \u0627\u0644\u0623\u0633\u0639\u0627\u0631 \u0648\u062A\u0648\u0627\u0641\u0631 \u0627\u0644\u0645\u0648\u0627\u0639\u064A\u062F\u060C \u064A\u0645\u0643\u0646\u0643 \u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F \u0623\u0648 \u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629 \u0645\u0646 \u0627\u0644\u0623\u0632\u0631\u0627\u0631 \u0623\u062F\u0646\u0627\u0647:`;
+  const attachment = {
+    type: "template",
+    payload: {
+      template_type: "button",
+      text: text.slice(0, 640),
+      buttons: [
+        { type: "postback", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
+        { type: "postback", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" },
+        { type: "postback", title: "\u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u062D\u062C\u0632", payload: "TRACK_BOOKING" }
+      ]
+    }
+  };
+  const quickReplies = [
+    { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
+    { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" },
+    { content_type: "text", title: "\u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u062D\u062C\u0632", payload: "TRACK_BOOKING" }
+  ];
+  return { text, attachment, quickReplies };
+}
+function buildTemporarySystemErrorReply(customDetail) {
+  const detailLine = customDetail || "\u064A\u0631\u062C\u0649 \u0627\u0644\u0645\u062D\u0627\u0648\u0644\u0629 \u0645\u0631\u0629 \u0623\u062E\u0631\u0649 \u0628\u0639\u062F \u0642\u0644\u064A\u0644 \u0623\u0648 \u0627\u0644\u062A\u0648\u0627\u0635\u0644 \u0645\u0639\u0646\u0627 \u0645\u0628\u0627\u0634\u0631\u0629 \u0639\u0628\u0631 \u0627\u0644\u062E\u0637 \u0627\u0644\u0633\u0627\u062E\u0646.";
+  const text = `\u26A0\uFE0F \u0639\u0630\u0631\u064B\u0627\u060C \u062A\u0639\u0630\u0631 \u062A\u0646\u0641\u064A\u0630 \u0627\u0644\u0637\u0644\u0628 \u0645\u0624\u0642\u062A\u064B\u0627 \u0628\u0633\u0628\u0628 \u0645\u0634\u0643\u0644\u0629 \u062A\u0642\u0646\u064A\u0629 \u0641\u064A \u0627\u0644\u0646\u0638\u0627\u0645.
+${detailLine}
+\u{1F4DE} \u0627\u0644\u062E\u0637 \u0627\u0644\u0633\u0627\u062E\u0646: ${CELEBRE_CONFIG.hotline}`;
+  const attachment = {
+    type: "template",
+    payload: {
+      template_type: "button",
+      text: text.slice(0, 640),
+      buttons: [
+        { type: "postback", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" },
+        { type: "postback", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
+        { type: "postback", title: "\u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u062D\u062C\u0632", payload: "TRACK_BOOKING" }
+      ]
+    }
+  };
+  const quickReplies = [
+    { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
+    { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" },
+    { content_type: "text", title: "\u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u062D\u062C\u0632", payload: "TRACK_BOOKING" }
+  ];
+  return { text, attachment, quickReplies };
+}
+function normalizeTrackingCodeCandidate(raw) {
+  const cleaned = normalizeArabicDigits(raw).trim().toUpperCase();
+  if (!cleaned) return null;
+  const fullCode = cleaned.match(/CLB-\d{4}-[A-Z0-9]{3,8}/i);
+  if (fullCode) return fullCode[0].toUpperCase();
+  const alnum = cleaned.replace(/[^A-Z0-9-]/g, "");
+  if (alnum.length < 4) return null;
+  return alnum;
 }
 async function processMessengerEvent(event, deps) {
   const psid = (event.psid || "").trim();
@@ -6503,6 +7240,7 @@ async function processMessengerEvent(event, deps) {
   const createBookingFn = deps?.createBooking || ((input) => db.createBooking(input));
   const getMealsFn = deps?.getMeals || ((includeInactive) => db.getMeals(includeInactive));
   const findByIdempotencyFn = deps?.findBookingByIdempotencyKey || ((key) => db.findBookingByIdempotencyKey(key));
+  const trackBookingFn = deps?.trackBooking || ((code, verify) => db.trackBooking(code, verify));
   if (!psid) {
     return {
       handled: false,
@@ -6513,7 +7251,7 @@ async function processMessengerEvent(event, deps) {
       replySent: null
     };
   }
-  const alreadyProcessed = eventKey ? await messengerSessionStore.getProcessedEventAsync(eventKey) : null;
+  const alreadyProcessed = eventKey ? await messengerSessionStore.getProcessedEventAsync(eventKey, psid) : null;
   if (alreadyProcessed) {
     const existingSession = await messengerSessionStore.getSessionAsync(psid);
     return {
@@ -6529,787 +7267,1705 @@ async function processMessengerEvent(event, deps) {
       replySent: null
     };
   }
-  const lockKey = eventKey || `psid:${psid}`;
-  if (!messengerSessionStore.acquireLock(lockKey)) {
-    const existingSession = await messengerSessionStore.getSessionAsync(psid);
-    return {
-      handled: true,
-      psid,
-      step: existingSession.step,
-      threadOwner: resolveSessionThreadOwner(existingSession),
-      action: "DUPLICATE_PREVENTED",
-      replySent: null
-    };
-  }
-  try {
-    let session = await messengerSessionStore.getSessionAsync(psid);
-    const channel = event.channel === "standby" ? "standby" : "messaging";
-    const rawText = (event.text || "").trim();
-    const rawPayload = (event.payload || "").trim();
-    const command = rawPayload || rawText;
-    const lowerCmd = command.toLowerCase();
-    const currentOwner = resolveSessionThreadOwner(session);
-    const bookingIntent = isExplicitBookingIntent(command, rawPayload);
-    if (channel === "standby") {
-      if (!bookingIntent && currentOwner !== "BOOKING_FLOW") {
-        if (eventKey) {
-          await messengerSessionStore.markEventProcessedAsync({
-            eventKey,
-            psid,
-            processedAt: (/* @__PURE__ */ new Date()).toISOString()
-          });
-        }
-        return {
-          handled: true,
-          psid,
-          step: session.step,
-          threadOwner: "AGENT",
-          action: "STANDBY_IGNORED",
-          replySent: null
-        };
-      }
-      const handover = await takeThreadControl(psid, "booking_flow_started");
-      if (!handover.ok && (handover.permissionDenied || handover.notSupported)) {
-        console.warn(
-          `[Messenger Flow] take_thread_control refused on standby (${handover.reason || "denied"}); avoiding competing reply.`
-        );
-        if (eventKey) {
-          await messengerSessionStore.markEventProcessedAsync({
-            eventKey,
-            psid,
-            processedAt: (/* @__PURE__ */ new Date()).toISOString()
-          });
-        }
-        return {
-          handled: false,
-          psid,
-          step: session.step,
-          threadOwner: "AGENT",
-          action: "STANDBY_HANDOVER_DENIED",
-          replySent: null
-        };
-      }
-      session.threadOwner = "BOOKING_FLOW";
-      session = await messengerSessionStore.saveSessionAsync(session);
-    } else if ((session.step === "IDLE" || session.step === "CONFIRMED") && !bookingIntent && !(session.step === "CONFIRMED" && (rawPayload === "CONFIRM_BOOKING" || /^(تأكيد الحجز|تاكيد الحجز)$/i.test(command)))) {
-      session.threadOwner = "AGENT";
-      await messengerSessionStore.saveSessionAsync(session);
-      if (eventKey) {
-        await messengerSessionStore.markEventProcessedAsync({
-          eventKey,
-          psid,
-          processedAt: (/* @__PURE__ */ new Date()).toISOString()
-        });
-      }
-      await passThreadControl(psid, { metadata: "general_inquiry_to_agent" });
+  return runSerializedByPsid(psid, async () => {
+    const psidLock = await messengerSessionStore.acquirePsidLockAsync(psid);
+    if (!psidLock.acquired) {
+      const existingSession = await messengerSessionStore.getSessionAsync(psid);
       return {
         handled: true,
         psid,
-        step: session.step,
-        threadOwner: "AGENT",
-        action: "HANDED_TO_AGENT",
+        step: existingSession.step,
+        threadOwner: resolveSessionThreadOwner(existingSession),
+        action: "DUPLICATE_PREVENTED",
         replySent: null
       };
     }
-    if (session.threadOwner !== "BOOKING_FLOW") {
-      session.threadOwner = "BOOKING_FLOW";
-      session = await messengerSessionStore.saveSessionAsync(session);
-    }
-    const meals = await getMealsFn(false);
-    const dispatchReply = async (text, quickReplies, markProcessed = true, attachment) => {
-      const msg = {
-        psid,
-        text,
-        ...attachment ? { attachment } : {},
-        quickReplies
-      };
-      await sendMessengerMessage(msg);
-      if (markProcessed && eventKey) {
-        await messengerSessionStore.markEventProcessedAsync({
-          eventKey,
-          psid,
-          bookingId: session.confirmedBookingId,
-          bookingCode: session.confirmedBookingCode,
-          securityCode: session.confirmedSecurityCode,
-          totalDistributorPrice: session.confirmedTotalDistributorPrice,
-          processedAt: (/* @__PURE__ */ new Date()).toISOString()
-        });
-      }
-      return msg;
-    };
-    if (command === "CANCEL_BOOKING" || /^(إلغاء الحجز|الغاء الحجز|إلغاء|الغاء|بدء من جديد|reset|تحدث مع الإدارة|تحدث مع الادارة|تحويل للإدارة|تحويل للادارة|تحدث مع موظف)$/i.test(
-      command
-    )) {
-      session = await messengerSessionStore.resetSessionAsync(psid);
-      session.threadOwner = "AGENT";
-      await messengerSessionStore.saveSessionAsync(session);
+    let eventClaimed = false;
+    try {
       if (eventKey) {
-        await messengerSessionStore.markEventProcessedAsync({
-          eventKey,
-          psid,
-          processedAt: (/* @__PURE__ */ new Date()).toISOString()
-        });
+        const claim = await messengerSessionStore.tryAcquireEventClaimAsync(psid, eventKey);
+        if (!claim.acquired) {
+          const existingSession = await messengerSessionStore.getSessionAsync(psid);
+          return {
+            handled: true,
+            psid,
+            step: existingSession.step,
+            threadOwner: resolveSessionThreadOwner(existingSession),
+            action: "DUPLICATE_PREVENTED",
+            bookingId: claim.existing?.bookingId,
+            bookingCode: claim.existing?.bookingCode,
+            source: claim.existing?.bookingCode ? "Facebook Messenger" : void 0,
+            totalDistributorPrice: claim.existing?.totalDistributorPrice,
+            replySent: null
+          };
+        }
+        eventClaimed = true;
       }
-      const replySent2 = await dispatchReply(
-        '\u062A\u0645 \u0625\u0639\u0627\u062F\u0629 \u062A\u0639\u064A\u064A\u0646 \u0637\u0644\u0628 \u0627\u0644\u062D\u062C\u0632 \u0627\u0644\u062D\u0627\u0644\u064A \u0648\u062A\u062D\u0648\u064A\u0644 \u0627\u0644\u0645\u062D\u0627\u062F\u062B\u0629 \u0644\u0644\u0645\u0633\u0627\u0639\u062F \u0648\u0627\u0644\u0631\u062F \u0627\u0644\u0639\u0627\u0645. \u064A\u0645\u0643\u0646\u0643 \u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F \u0641\u064A \u0623\u064A \u0648\u0642\u062A \u0628\u0643\u062A\u0627\u0628\u0629 "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F".',
-        [
-          { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" }
-        ]
-      );
-      await passThreadControl(psid, { metadata: "booking_cancelled_to_agent" });
-      return {
-        handled: true,
-        psid,
-        step: session.step,
-        threadOwner: "AGENT",
-        action: "CANCELLED",
-        replySent: replySent2
-      };
-    }
-    const isConfirmCommand = command === "CONFIRM_BOOKING" || /^(تأكيد الحجز|تاكيد الحجز|تأكيد|تاكيد|موافق|نعم|نعم أؤكد|أؤكد|اؤكد)$/i.test(command);
-    if (isConfirmCommand) {
-      if (session.step === "CONFIRMED" && session.confirmedBookingCode) {
+      let session = await messengerSessionStore.getSessionAsync(psid);
+      const channel = event.channel === "standby" ? "standby" : "messaging";
+      const rawText = (event.text || "").trim();
+      const rawPayload = (event.payload || "").trim();
+      const command = rawPayload || rawText;
+      const lowerCmd = command.toLowerCase();
+      const currentOwner = resolveSessionThreadOwner(session);
+      const bookingIntent = isExplicitBookingIntent(command, rawPayload);
+      if (channel === "standby") {
+        if (!bookingIntent && currentOwner !== "BOOKING_FLOW") {
+          if (eventKey) {
+            await messengerSessionStore.markEventProcessedAsync({
+              eventKey,
+              psid,
+              processedAt: (/* @__PURE__ */ new Date()).toISOString()
+            });
+          }
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            threadOwner: "AGENT",
+            action: "STANDBY_IGNORED",
+            replySent: null
+          };
+        }
+        const handover = await takeThreadControl(psid, "booking_flow_started");
+        if (!handover.ok && (handover.permissionDenied || handover.notSupported)) {
+          console.warn(
+            `[Messenger Flow] take_thread_control refused on standby (${handover.reason || "denied"}); avoiding competing reply.`
+          );
+          if (eventKey) {
+            await messengerSessionStore.markEventProcessedAsync({
+              eventKey,
+              psid,
+              processedAt: (/* @__PURE__ */ new Date()).toISOString()
+            });
+          }
+          return {
+            handled: false,
+            psid,
+            step: session.step,
+            threadOwner: "AGENT",
+            action: "STANDBY_HANDOVER_DENIED",
+            replySent: null
+          };
+        }
+        session.threadOwner = "BOOKING_FLOW";
+        session = await messengerSessionStore.saveSessionAsync(session, { preserveUpdatedAt: true });
+      } else if ((session.step === "IDLE" || session.step === "CONFIRMED") && !bookingIntent && !(session.step === "CONFIRMED" && (rawPayload === "CONFIRM_BOOKING" || /^(تأكيد الحجز|تاكيد الحجز)$/i.test(command)))) {
         session.threadOwner = "AGENT";
-        await messengerSessionStore.saveSessionAsync(session);
-        const replySent2 = await dispatchReply(
-          `\u2705 \u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u062D\u062C\u0632\u0643 \u0628\u0627\u0644\u0641\u0639\u0644 \u0628\u0631\u0642\u0645 *${session.confirmedBookingCode}*.
-\u0631\u0645\u0632 \u0627\u0644\u0645\u062A\u0627\u0628\u0639\u0629: *${session.confirmedSecurityCode || ""}*`
-        );
-        await passThreadControl(psid, { metadata: `already_confirmed:${session.confirmedBookingCode}` });
+        await messengerSessionStore.saveSessionAsync(session, { preserveUpdatedAt: true });
+        if (eventKey) {
+          await messengerSessionStore.markEventProcessedAsync({
+            eventKey,
+            psid,
+            processedAt: (/* @__PURE__ */ new Date()).toISOString()
+          });
+        }
+        await passThreadControl(psid, { metadata: "general_inquiry_to_agent" });
         return {
           handled: true,
           psid,
           step: session.step,
           threadOwner: "AGENT",
-          action: "DUPLICATE_PREVENTED",
-          bookingId: session.confirmedBookingId,
-          bookingCode: session.confirmedBookingCode,
-          source: "Facebook Messenger",
-          totalDistributorPrice: session.confirmedTotalDistributorPrice,
-          replySent: replySent2
+          action: "HANDED_TO_AGENT",
+          replySent: null
         };
       }
-      if (session.step !== "AWAITING_CONFIRMATION") {
-        const replySent2 = await dispatchReply(
-          "\u26A0\uFE0F \u0644\u0627 \u064A\u0645\u0643\u0646 \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062D\u062C\u0632 \u0642\u0628\u0644 \u0627\u062E\u062A\u064A\u0627\u0631 \u0627\u0644\u0648\u062C\u0628\u0627\u062A (\u0628\u062D\u062F \u0623\u062F\u0646\u0649 50 \u0648\u062C\u0628\u0629) \u0648\u0627\u0633\u062A\u0643\u0645\u0627\u0644 \u062C\u0645\u064A\u0639 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062A\u0633\u0644\u064A\u0645 \u0648\u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u0645\u0644\u062E\u0635 \u0627\u0644\u0646\u0647\u0627\u0626\u064A \u0623\u0648\u0644\u0627\u064B."
-        );
-        return {
-          handled: true,
+      if (session.threadOwner !== "BOOKING_FLOW") {
+        session.threadOwner = "BOOKING_FLOW";
+        session = await messengerSessionStore.saveSessionAsync(session, { preserveUpdatedAt: true });
+      }
+      let lastDeliveryFailed = false;
+      const dispatchReply = async (text, quickReplies, markProcessed = true, attachment) => {
+        const msg = {
           psid,
-          step: session.step,
-          action: "CONFIRMATION_REJECTED",
-          replySent: replySent2
+          text,
+          ...attachment ? { attachment } : {},
+          quickReplies
         };
-      }
-      const summary = calculateMessengerCartPricing(session.items, meals);
-      if (!summary.meetsMinimumOrder || !hasRequiredDeliveryDetails(session)) {
-        const replySent2 = await dispatchReply(
-          "\u26A0\uFE0F \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062D\u062C\u0632 \u063A\u064A\u0631 \u0645\u0643\u062A\u0645\u0644\u0629 \u0623\u0648 \u0623\u0642\u0644 \u0645\u0646 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 (50 \u0648\u062C\u0628\u0629). \u064A\u0631\u062C\u0649 \u0627\u0633\u062A\u0643\u0645\u0627\u0644 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629 \u0623\u0648\u0644\u0627\u064B."
-        );
-        return {
-          handled: true,
-          psid,
-          step: session.step,
-          action: "CONFIRMATION_REJECTED",
-          replySent: replySent2
-        };
-      }
-      const existingInDb = await findByIdempotencyFn(session.draftId);
-      if (existingInDb) {
-        session.step = "CONFIRMED";
-        session.confirmedBookingId = existingInDb.id;
-        session.confirmedBookingCode = existingInDb.bookingCode;
-        session.confirmedSecurityCode = existingInDb.securityCode;
-        session.confirmedTotalDistributorPrice = existingInDb.totalDistributorPrice;
-        await messengerSessionStore.saveSessionAsync(session);
-        if (eventKey) {
+        try {
+          const sendResult = await sendMessengerMessage(msg);
+          if (sendResult && sendResult.sent === false && !sendResult.skipped) {
+            lastDeliveryFailed = true;
+          }
+        } catch (sendErr) {
+          lastDeliveryFailed = true;
+          console.warn("[Messenger Flow] Outbound send threw error:", sendErr?.message || sendErr);
+        }
+        if (markProcessed && eventKey) {
           await messengerSessionStore.markEventProcessedAsync({
             eventKey,
             psid,
-            bookingId: existingInDb.id,
-            bookingCode: existingInDb.bookingCode,
-            securityCode: existingInDb.securityCode,
-            totalDistributorPrice: existingInDb.totalDistributorPrice,
+            bookingId: session.confirmedBookingId,
+            bookingCode: session.confirmedBookingCode,
+            securityCode: session.confirmedSecurityCode,
+            totalDistributorPrice: session.confirmedTotalDistributorPrice,
             processedAt: (/* @__PURE__ */ new Date()).toISOString()
           });
         }
-        const replySent2 = await dispatchReply(
-          `\u2705 \u062A\u0645 \u062A\u0623\u0643\u064A\u062F \u0648\u062A\u0633\u062C\u064A\u0644 \u062D\u062C\u0632\u0643 \u0628\u0627\u0644\u0641\u0639\u0644 \u0628\u0631\u0642\u0645 *${existingInDb.bookingCode}*.`
-        );
-        return {
-          handled: true,
-          psid,
-          step: session.step,
-          action: "DUPLICATE_PREVENTED",
-          bookingId: existingInDb.id,
-          bookingCode: existingInDb.bookingCode,
-          source: existingInDb.source || "Facebook Messenger",
-          totalDistributorPrice: existingInDb.totalDistributorPrice,
-          replySent: replySent2
-        };
-      }
-      try {
-        const createdBooking = await createBookingFn({
-          customerName: session.customerName,
-          customerPhone: session.customerPhone,
-          customerWhatsapp: session.customerPhone,
-          preferredContact: "whatsapp",
-          eventName: session.eventName,
-          eventDate: session.eventDate,
-          deliveryTime: session.deliveryTime,
-          deliveryGovernorate: session.deliveryGovernorate,
-          deliveryAddress: session.deliveryAddress,
-          notes: session.notes || `\u062D\u062C\u0632 \u0639\u0628\u0631 Facebook Messenger (${psid})`,
-          source: "Facebook Messenger",
-          idempotencyKey: session.draftId,
-          strictPersistence: true,
-          items: session.items.map((it) => ({
-            mealCode: it.mealCode,
-            quantity: it.quantity,
-            drinkOption: it.drinkOption,
-            orientalSweetOption: it.orientalSweetOption
-          }))
-        });
-        if (!createdBooking?.id || !createdBooking?.bookingCode) {
-          throw new Error("BOOKING_CREATION_RETURNED_EMPTY");
-        }
-        session.step = "CONFIRMED";
-        session.threadOwner = "AGENT";
-        session.confirmedBookingId = createdBooking.id;
-        session.confirmedBookingCode = createdBooking.bookingCode;
-        session.confirmedSecurityCode = createdBooking.securityCode;
-        session.confirmedTotalDistributorPrice = createdBooking.totalDistributorPrice;
-        await messengerSessionStore.saveSessionAsync(session);
-        if (eventKey) {
-          await messengerSessionStore.markEventProcessedAsync({
-            eventKey,
-            psid,
-            bookingId: createdBooking.id,
-            bookingCode: createdBooking.bookingCode,
-            securityCode: createdBooking.securityCode,
-            totalDistributorPrice: createdBooking.totalDistributorPrice,
-            processedAt: (/* @__PURE__ */ new Date()).toISOString()
-          });
-        }
-        const trackUrl = `https://www.celebre-eg.com/track?code=${createdBooking.bookingCode}&verify=${createdBooking.securityCode}`;
-        const replySent2 = await dispatchReply(
-          `\u{1F389} *\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u062D\u062C\u0632\u0643 \u0628\u0646\u062C\u0627\u062D \u0644\u062F\u0649 C\xC9L\xC8BRE CATERING!*
-\u{1F4CC} *\u0631\u0642\u0645 \u0627\u0644\u062D\u062C\u0632 \u0627\u0644\u0641\u0639\u0644\u064A:* ${createdBooking.bookingCode}
-\u{1F510} *\u0631\u0645\u0632 \u0627\u0644\u062A\u062D\u0642\u0642:* ${createdBooking.securityCode}
-\u{1F37D}\uFE0F *\u0639\u062F\u062F \u0627\u0644\u0648\u062C\u0628\u0627\u062A:* ${createdBooking.totalMealsCount} \u0648\u062C\u0628\u0629
-\u{1F4B0} *\u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A:* ${createdBooking.totalDistributorPrice} \u062C\u0646\u064A\u0647 \u0645\u0635\u0631\u064A
-\u{1F517} *\u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u062D\u062C\u0632:* ${trackUrl}
-\u{1F4DE} *\u0627\u0644\u062E\u0637 \u0627\u0644\u0633\u0627\u062E\u0646:* ${CELEBRE_CONFIG.hotline}
-
-\xAB\u0643\u0644 \u0645\u0646\u0627\u0633\u0628\u0629.. \u0623\u062D\u0644\u0649 \u0645\u0639 \u0633\u064A\u0644\u064A\u0628\u0631\u064A\xBB`
-        );
-        await passThreadControl(psid, {
-          metadata: `booking_completed:${createdBooking.bookingCode}`
-        });
-        return {
-          handled: true,
-          psid,
-          step: session.step,
-          threadOwner: "AGENT",
-          action: "BOOKING_CREATED",
-          bookingId: createdBooking.id,
-          bookingCode: createdBooking.bookingCode,
-          source: createdBooking.source || "Facebook Messenger",
-          totalDistributorPrice: createdBooking.totalDistributorPrice,
-          replySent: replySent2
-        };
-      } catch (err) {
-        console.warn("[Messenger Booking] DB creation failed; refusing fake confirmation:", err?.message || err);
-        const replySent2 = await dispatchReply(
-          `\u26A0\uFE0F \u0639\u0630\u0631\u064B\u0627\u060C \u062A\u0639\u0630\u0631 \u062D\u0641\u0638 \u0627\u0644\u062D\u062C\u0632 \u0641\u064A \u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u062D\u0627\u0644\u064A\u064B\u0627 \u0648\u0644\u0645 \u064A\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0623\u064A \u062D\u062C\u0632.
-\u064A\u0631\u062C\u0649 \u0625\u0639\u0627\u062F\u0629 \u0625\u0631\u0633\u0627\u0644 "\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062D\u062C\u0632" \u0628\u0639\u062F \u0642\u0644\u064A\u0644 \u0623\u0648 \u0627\u0644\u062A\u0648\u0627\u0635\u0644 \u0645\u0639\u0646\u0627 \u0645\u0628\u0627\u0634\u0631\u0629 \u0639\u0644\u0649 ${CELEBRE_CONFIG.hotline}.`,
-          void 0,
-          false
-        );
-        return {
-          handled: true,
-          psid,
-          step: session.step,
-          threadOwner: "BOOKING_FLOW",
-          action: "DB_ERROR",
-          replySent: replySent2
-        };
-      }
-    }
-    if (session.step === "CONFIRMED" && bookingIntent) {
-      session = await messengerSessionStore.resetSessionAsync(psid);
-      session.threadOwner = "BOOKING_FLOW";
-      await messengerSessionStore.saveSessionAsync(session);
-    }
-    if (command === "GET_STARTED" || command === "START_BOOKING" || command === "BACK_TO_CATEGORIES" || /^(العودة للأقسام|العوده للاقسام|الأقسام|الاقسام)$/i.test(command) || session.step === "IDLE" && bookingIntent && !/^(ميكس بوكس|سندوتش بوكس|ساندوتش بوكس|CATEGORY:|MENU_PAGE:|MEAL_DETAILS:|SELECT_MEAL:|Sale[-\s]?\d)/i.test(
-      command
-    )) {
-      session.step = "BROWSING_CATEGORY";
-      session.threadOwner = "BOOKING_FLOW";
-      session.pendingMealCode = void 0;
-      session.pendingQuantity = void 0;
-      session.pendingDrinkOption = void 0;
-      await messengerSessionStore.saveSessionAsync(session);
-      if (eventKey) {
-        await messengerSessionStore.markEventProcessedAsync({
-          eventKey,
-          psid,
-          processedAt: (/* @__PURE__ */ new Date()).toISOString()
-        });
-      }
-      const welcome = buildWelcomeCategoryReply();
-      const replySent2 = await dispatchReply(
-        welcome.text,
-        welcome.quickReplies,
-        true,
-        welcome.attachment
-      );
-      return {
-        handled: true,
-        psid,
-        step: session.step,
-        threadOwner: "BOOKING_FLOW",
-        action: "GREETING",
-        replySent: replySent2
+        return msg;
       };
-    }
-    const existingCartMealsCount = session.items.reduce(
-      (sum, it) => sum + Math.max(0, Number(it.quantity) || 0),
-      0
-    );
-    if (command === "BACK_TO_MENU" || /^(العودة للقائمة|العوده للقائمه)$/i.test(command)) {
-      const cat = session.selectedCategory || "mix_box";
-      const menu = buildCategoryMenuReply(
-        meals,
-        cat,
-        session.menuPage || 1,
-        existingCartMealsCount
-      );
-      session.selectedCategory = cat;
-      session.menuPage = menu.page;
-      session.pendingMealCode = void 0;
-      session.pendingQuantity = void 0;
-      session.step = "SELECTING_MEAL";
-      await messengerSessionStore.saveSessionAsync(session);
-      const replySent2 = await dispatchReply(menu.text, menu.quickReplies, true, menu.attachment);
-      return { handled: true, psid, step: session.step, action: "MENU_SHOWN", replySent: replySent2 };
-    }
-    const menuPageMatch = command.match(/^MENU_PAGE:(mix_box|sandwich_box):(\d+)$/i);
-    if (menuPageMatch || /^(المجموعة\s*2|المجموعه\s*2|الصفحة\s*التالية|التالي\s*\(7-12\))$/i.test(command) || /^(المجموعة\s*1|المجموعه\s*1|الصفحة\s*السابقة|السابق\s*\(1-6\))$/i.test(command)) {
-      const targetCat = menuPageMatch ? menuPageMatch[1].toLowerCase() : session.selectedCategory || "mix_box";
-      const targetPage = menuPageMatch ? Number(menuPageMatch[2]) : /2|التالية/.test(command) ? 2 : 1;
-      const menu = buildCategoryMenuReply(meals, targetCat, targetPage, existingCartMealsCount);
-      session.selectedCategory = targetCat;
-      session.menuPage = menu.page;
-      session.pendingMealCode = void 0;
-      session.pendingQuantity = void 0;
-      session.step = "SELECTING_MEAL";
-      await messengerSessionStore.saveSessionAsync(session);
-      const replySent2 = await dispatchReply(menu.text, menu.quickReplies, true, menu.attachment);
-      return { handled: true, psid, step: session.step, action: "MENU_SHOWN", replySent: replySent2 };
-    }
-    if (command === "CATEGORY:mix_box" || command === "MIX_BOX" || /^(ميكس بوكس|ميكس|ميكس بوكس \(12\)|ميكس بوكس \(12 وجبة\)|mix\s*box)$/i.test(command)) {
-      const menu = buildCategoryMenuReply(meals, "mix_box", 1, existingCartMealsCount);
-      session.selectedCategory = "mix_box";
-      session.menuPage = menu.page;
-      session.pendingMealCode = void 0;
-      session.pendingQuantity = void 0;
-      session.step = "SELECTING_MEAL";
-      await messengerSessionStore.saveSessionAsync(session);
-      const replySent2 = await dispatchReply(menu.text, menu.quickReplies, true, menu.attachment);
-      return { handled: true, psid, step: session.step, action: "MENU_SHOWN", replySent: replySent2 };
-    }
-    if (command === "CATEGORY:sandwich_box" || command === "SANDWICH_BOX" || /^(سندوتش بوكس|ساندوتش بوكس|سندوتش|ساندوتش|ساندوتش بوكس \(6\)|sandwich\s*box)$/i.test(command)) {
-      const menu = buildCategoryMenuReply(meals, "sandwich_box", 1, existingCartMealsCount);
-      session.selectedCategory = "sandwich_box";
-      session.menuPage = menu.page;
-      session.pendingMealCode = void 0;
-      session.pendingQuantity = void 0;
-      session.step = "SELECTING_MEAL";
-      await messengerSessionStore.saveSessionAsync(session);
-      const replySent2 = await dispatchReply(menu.text, menu.quickReplies, true, menu.attachment);
-      return { handled: true, psid, step: session.step, action: "MENU_SHOWN", replySent: replySent2 };
-    }
-    if (command.startsWith("MEAL_DETAILS:")) {
-      const detailCode = command.slice("MEAL_DETAILS:".length).trim();
-      const parsedDetail = parseMealSelectionText(detailCode, meals);
-      if (!parsedDetail) {
-        const replySent3 = await dispatchReply(
-          "\u0644\u0645 \u0623\u062A\u0639\u0631\u0641 \u0639\u0644\u0649 \u0643\u0648\u062F \u0627\u0644\u0648\u062C\u0628\u0629. \u064A\u0631\u062C\u0649 \u0627\u062E\u062A\u064A\u0627\u0631 \u0648\u062C\u0628\u0629 \u0645\u0646 \u0627\u0644\u0642\u0627\u0626\u0645\u0629 (Sale-01 \u0625\u0644\u0649 Sale-18)."
+      const flowResult = await (async () => {
+        const sessionAgeExpired = isSessionExpired(session);
+        const staleIdleOrConfirmedClick = (session.step === "IDLE" || session.step === "CONFIRMED") && isStaleDraftAction(command, rawPayload);
+        const isFreshStartOrTrack = command === "GET_STARTED" || command === "START_BOOKING" || command === "BACK_TO_CATEGORIES" || command === "TRACK_BOOKING" || command === "TRACK_ANOTHER_BOOKING" || command.startsWith("TRACK_BOOKING:") || command === "CANCEL_BOOKING";
+        if (staleIdleOrConfirmedClick || sessionAgeExpired && !isFreshStartOrTrack) {
+          if (session.step === "CONFIRMED" && session.confirmedBookingCode) {
+            session.threadOwner = "AGENT";
+            await messengerSessionStore.saveSessionAsync(session);
+            const replySent3 = await dispatchReply(
+              `\u23F3 \u0647\u0630\u0627 \u0627\u0644\u0632\u0631 \u064A\u062E\u0635 \u062C\u0644\u0633\u0629 \u062D\u062C\u0632 \u0633\u0627\u0628\u0642\u0629 \u062A\u0645 \u062A\u0623\u0643\u064A\u062F\u0647\u0627 \u0628\u0627\u0644\u0641\u0639\u0644 \u0628\u0631\u0642\u0645 (${session.confirmedBookingCode}).
+\u064A\u0645\u0643\u0646\u0643 \u0645\u062A\u0627\u0628\u0639\u0629 \u062D\u062C\u0632\u0643 \u0627\u0644\u062D\u0627\u0644\u064A \u0623\u0648 \u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F \u0645\u0646 \u0627\u0644\u0623\u0632\u0631\u0627\u0631 \u0623\u062F\u0646\u0627\u0647:`,
+              [
+                {
+                  content_type: "text",
+                  title: "\u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u062D\u062C\u0632",
+                  payload: `TRACK_BOOKING:${session.confirmedBookingCode}`
+                },
+                { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
+                { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" }
+              ]
+            );
+            await passThreadControl(psid, { metadata: "stale_button_on_confirmed" });
+            return {
+              handled: true,
+              psid,
+              step: session.step,
+              threadOwner: "AGENT",
+              action: "SESSION_EXPIRED",
+              bookingCode: session.confirmedBookingCode,
+              deliveryFailed: lastDeliveryFailed || void 0,
+              replySent: replySent3
+            };
+          }
+          session = await messengerSessionStore.resetSessionAsync(psid);
+          session.threadOwner = "AGENT";
+          await messengerSessionStore.saveSessionAsync(session);
+          const expiredReply = buildSessionExpiredReply();
+          const replySent2 = await dispatchReply(
+            expiredReply.text,
+            expiredReply.quickReplies,
+            true,
+            expiredReply.attachment
+          );
+          await passThreadControl(psid, { metadata: "booking_session_expired" });
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            threadOwner: "AGENT",
+            action: "SESSION_EXPIRED",
+            deliveryFailed: lastDeliveryFailed || void 0,
+            replySent: replySent2
+          };
+        }
+        if (isOutOfStepStalePayload(command, rawPayload, session)) {
+          const fallbackReplies = [
+            ...session.items.length > 0 ? [{ content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0633\u0644\u0629", payload: "VIEW_CART" }] : [],
+            { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" },
+            { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" }
+          ];
+          const replySent2 = await dispatchReply(
+            "\u26A0\uFE0F \u0647\u0630\u0627 \u0627\u0644\u0632\u0631 \u064A\u062E\u0635 \u062E\u0637\u0648\u0629 \u0633\u0627\u0628\u0642\u0629 \u0648\u0642\u062F \u062A\u063A\u064A\u0631\u062A \u062D\u0627\u0644\u0629 \u0627\u0644\u0637\u0644\u0628 \u0627\u0644\u062D\u0627\u0644\u064A\u0629.\n\u064A\u0631\u062C\u0649 \u0627\u0633\u062A\u0643\u0645\u0627\u0644 \u0627\u0644\u062E\u0637\u0648\u0629 \u0627\u0644\u062D\u0627\u0644\u064A\u0629 \u0623\u0648 \u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0633\u0644\u0629 \u0623\u0648 \u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629:",
+            fallbackReplies
+          );
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            threadOwner: "BOOKING_FLOW",
+            action: "VALIDATION_ERROR",
+            deliveryFailed: lastDeliveryFailed || void 0,
+            replySent: replySent2
+          };
+        }
+        if (command === "CANCEL_BOOKING" || /^(إلغاء الحجز|الغاء الحجز|إلغاء|الغاء|بدء من جديد|reset|تحدث مع الإدارة|تحدث مع الادارة|تحويل للإدارة|تحويل للادارة|تحدث مع موظف)$/i.test(
+          command
+        )) {
+          session = await messengerSessionStore.resetSessionAsync(psid);
+          session.threadOwner = "AGENT";
+          await messengerSessionStore.saveSessionAsync(session);
+          if (eventKey) {
+            await messengerSessionStore.markEventProcessedAsync({
+              eventKey,
+              psid,
+              processedAt: (/* @__PURE__ */ new Date()).toISOString()
+            });
+          }
+          const replySent2 = await dispatchReply(
+            '\u062A\u0645 \u0625\u0639\u0627\u062F\u0629 \u062A\u0639\u064A\u064A\u0646 \u0637\u0644\u0628 \u0627\u0644\u062D\u062C\u0632 \u0627\u0644\u062D\u0627\u0644\u064A \u0648\u062A\u062D\u0648\u064A\u0644 \u0627\u0644\u0645\u062D\u0627\u062F\u062B\u0629 \u0644\u0644\u0645\u0633\u0627\u0639\u062F \u0648\u0627\u0644\u0631\u062F \u0627\u0644\u0639\u0627\u0645. \u064A\u0645\u0643\u0646\u0643 \u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F \u0641\u064A \u0623\u064A \u0648\u0642\u062A \u0628\u0643\u062A\u0627\u0628\u0629 "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F".',
+            [
+              { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
+              { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" }
+            ]
+          );
+          await passThreadControl(psid, { metadata: "booking_cancelled_to_agent" });
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            threadOwner: "AGENT",
+            action: "CANCELLED",
+            replySent: replySent2
+          };
+        }
+        const isTrackAnotherCmd = command === "TRACK_ANOTHER_BOOKING" || /^(متابعة حجز آخر|ادخال رقم حجز آخر|إدخال رقم حجز آخر)$/i.test(command);
+        const isTrackCmd = command === "TRACK_BOOKING" || command.startsWith("TRACK_BOOKING:") || /^(متابعة الحجز|متابعة حالة الحجز|تتبع الحجز|متابعة الطلب|حالة الحجز|track\s*booking)$/i.test(
+          command
         );
-        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
-      }
-      const meal = meals.find((m) => m.code === parsedDetail.mealCode);
-      session.selectedCategory = meal.category;
-      session.step = "SELECTING_MEAL";
-      await messengerSessionStore.saveSessionAsync(session);
-      const detailReply = buildMealDetailReply(meal);
-      const replySent2 = await dispatchReply(
-        detailReply.text,
-        detailReply.quickReplies,
-        true,
-        detailReply.attachment
-      );
-      return { handled: true, psid, step: session.step, action: "MEAL_SELECTED", replySent: replySent2 };
-    }
-    if (session.step === "AWAITING_CONFIRMATION" && /^(تعديل|رجوع|EDIT)$/i.test(command)) {
-      session.step = "CART_REVIEW";
-      await messengerSessionStore.saveSessionAsync(session);
-      const summary = calculateMessengerCartPricing(session.items, meals);
-      const replySent2 = await dispatchReply(
-        `${formatCartText(summary)}
+        if (isTrackAnotherCmd || isTrackCmd) {
+          const requestedCodeRaw = command.startsWith("TRACK_BOOKING:") ? command.slice("TRACK_BOOKING:".length).trim() : "";
+          const canQuickTrackConfirmed = !isTrackAnotherCmd && Boolean(session.confirmedBookingCode && session.confirmedSecurityCode) && (!requestedCodeRaw || requestedCodeRaw.toUpperCase() === session.confirmedBookingCode?.toUpperCase());
+          if (canQuickTrackConfirmed && session.confirmedBookingCode && session.confirmedSecurityCode) {
+            try {
+              const liveBooking = await trackBookingFn(
+                session.confirmedBookingCode,
+                session.confirmedSecurityCode
+              );
+              if (!liveBooking) {
+                const returnStep = session.confirmedBookingCode ? "CONFIRMED" : "IDLE";
+                session.step = returnStep;
+                session.trackingBookingCode = void 0;
+                session.threadOwner = "AGENT";
+                await messengerSessionStore.saveSessionAsync(session);
+                const replySent4 = await dispatchReply(
+                  `\u26A0\uFE0F \u0631\u0642\u0645 \u0627\u0644\u062D\u062C\u0632 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D \u0623\u0648 \u063A\u064A\u0631 \u0645\u062A\u0627\u062D \u062D\u0627\u0644\u064A\u0627\u064B (${session.confirmedBookingCode}).
+\u064A\u0645\u0643\u0646\u0643 \u0625\u062F\u062E\u0627\u0644 \u0631\u0642\u0645 \u062D\u062C\u0632 \u0622\u062E\u0631 \u0623\u0648 \u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F:`,
+                  [
+                    { content_type: "text", title: "\u0645\u062A\u0627\u0628\u0639\u0629 \u062D\u062C\u0632 \u0622\u062E\u0631", payload: "TRACK_ANOTHER_BOOKING" },
+                    { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
+                    { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" }
+                  ]
+                );
+                await passThreadControl(psid, { metadata: "tracking_code_not_found" });
+                return {
+                  handled: true,
+                  psid,
+                  step: session.step,
+                  threadOwner: "AGENT",
+                  action: "VALIDATION_ERROR",
+                  replySent: replySent4
+                };
+              }
+              const statusReply = buildBookingTrackingStatusReply(liveBooking);
+              session.step = "CONFIRMED";
+              session.trackingBookingCode = void 0;
+              session.threadOwner = "AGENT";
+              await messengerSessionStore.saveSessionAsync(session);
+              const replySent3 = await dispatchReply(
+                statusReply.text,
+                statusReply.quickReplies,
+                true,
+                statusReply.attachment
+              );
+              await passThreadControl(psid, { metadata: `tracking_shown:${liveBooking.bookingCode}` });
+              return {
+                handled: true,
+                psid,
+                step: session.step,
+                threadOwner: "AGENT",
+                action: "TRACKING_SHOWN",
+                bookingId: liveBooking.id,
+                bookingCode: liveBooking.bookingCode,
+                totalDistributorPrice: liveBooking.totalDistributorPrice,
+                replySent: replySent3
+              };
+            } catch (trackErr) {
+              console.warn("[Messenger Tracking] Quick track failed:", trackErr?.message || trackErr);
+              const errReply = buildTemporarySystemErrorReply(
+                "\u062A\u0639\u0630\u0631 \u062C\u0644\u0628 \u062D\u0627\u0644\u0629 \u0627\u0644\u062D\u062C\u0632 \u0645\u0646 \u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0645\u0624\u0642\u062A\u0627\u064B. \u064A\u0631\u062C\u0649 \u0627\u0644\u0645\u062D\u0627\u0648\u0644\u0629 \u0645\u0631\u0629 \u0623\u062E\u0631\u0649 \u0628\u0639\u062F \u0642\u0644\u064A\u0644."
+              );
+              const replySent3 = await dispatchReply(
+                errReply.text,
+                errReply.quickReplies,
+                false,
+                errReply.attachment
+              );
+              return {
+                handled: true,
+                psid,
+                step: session.step,
+                threadOwner: "BOOKING_FLOW",
+                action: "DB_ERROR",
+                replySent: replySent3
+              };
+            }
+          }
+          if (requestedCodeRaw) {
+            const candidate = normalizeTrackingCodeCandidate(requestedCodeRaw);
+            if (!candidate) {
+              session.step = "TRACKING_CODE";
+              session.trackingBookingCode = void 0;
+              session.threadOwner = "BOOKING_FLOW";
+              await messengerSessionStore.saveSessionAsync(session);
+              const replySent3 = await dispatchReply(
+                `\u26A0\uFE0F \u0631\u0642\u0645 \u0627\u0644\u062D\u062C\u0632 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D.
+\u064A\u0631\u062C\u0649 \u0643\u062A\u0627\u0628\u0629 \u0631\u0642\u0645 \u0627\u0644\u062D\u062C\u0632 \u0627\u0644\u0635\u062D\u064A\u062D (\u0645\u062B\u0627\u0644: CLB-2026-1234):`,
+                [
+                  { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
+                  { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" }
+                ]
+              );
+              return {
+                handled: true,
+                psid,
+                step: session.step,
+                threadOwner: "BOOKING_FLOW",
+                action: "VALIDATION_ERROR",
+                replySent: replySent3
+              };
+            }
+            try {
+              const found = await trackBookingFn(candidate);
+              if (!found) {
+                session.step = "TRACKING_CODE";
+                session.trackingBookingCode = void 0;
+                session.threadOwner = "BOOKING_FLOW";
+                await messengerSessionStore.saveSessionAsync(session);
+                const replySent4 = await dispatchReply(
+                  `\u26A0\uFE0F \u0631\u0642\u0645 \u0627\u0644\u062D\u062C\u0632 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D \u0623\u0648 \u063A\u064A\u0631 \u0645\u0633\u062C\u0644 \u0644\u062F\u064A\u0646\u0627 (${candidate}).
+\u062A\u0623\u0643\u062F \u0645\u0646 \u0627\u0644\u0631\u0642\u0645 \u0648\u0623\u0639\u062F \u0643\u062A\u0627\u0628\u062A\u0647 (\u0645\u062B\u0627\u0644: CLB-2026-1234):`,
+                  [
+                    { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
+                    { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" }
+                  ]
+                );
+                return {
+                  handled: true,
+                  psid,
+                  step: session.step,
+                  threadOwner: "BOOKING_FLOW",
+                  action: "VALIDATION_ERROR",
+                  replySent: replySent4
+                };
+              }
+              session.step = "TRACKING_VERIFY";
+              session.trackingBookingCode = found.bookingCode;
+              session.threadOwner = "BOOKING_FLOW";
+              await messengerSessionStore.saveSessionAsync(session);
+              const replySent3 = await dispatchReply(
+                `\u{1F50D} \u062A\u0645 \u0627\u0644\u0639\u062B\u0648\u0631 \u0639\u0644\u0649 \u0627\u0644\u062D\u062C\u0632 \u0631\u0642\u0645: ${found.bookingCode}
+\u{1F510} \u0644\u0644\u062A\u062D\u0642\u0642 \u0648\u0627\u0644\u0623\u0645\u0627\u0646\u060C \u064A\u0631\u062C\u0649 \u0625\u062F\u062E\u0627\u0644 \u0631\u0645\u0632 \u0627\u0644\u062A\u062D\u0642\u0642 (4 \u0623\u0631\u0642\u0627\u0645) \u0623\u0648 \u0631\u0642\u0645 \u0627\u0644\u0645\u0648\u0628\u0627\u064A\u0644 \u0627\u0644\u0645\u0633\u062C\u0644 \u0628\u0627\u0644\u0637\u0644\u0628:`,
+                [
+                  { content_type: "text", title: "\u0645\u062A\u0627\u0628\u0639\u0629 \u062D\u062C\u0632 \u0622\u062E\u0631", payload: "TRACK_ANOTHER_BOOKING" },
+                  { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" }
+                ]
+              );
+              return {
+                handled: true,
+                psid,
+                step: session.step,
+                threadOwner: "BOOKING_FLOW",
+                action: "DATA_COLLECTED",
+                replySent: replySent3
+              };
+            } catch (trackErr) {
+              console.warn("[Messenger Tracking] Lookup failed:", trackErr?.message || trackErr);
+              const errReply = buildTemporarySystemErrorReply(
+                "\u062A\u0639\u0630\u0631 \u0627\u0644\u062A\u062D\u0642\u0642 \u0645\u0646 \u0631\u0642\u0645 \u0627\u0644\u062D\u062C\u0632 \u0645\u0624\u0642\u062A\u0627\u064B \u0628\u0633\u0628\u0628 \u0639\u0637\u0644 \u0641\u064A \u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u0628\u0627\u0644\u0646\u0638\u0627\u0645."
+              );
+              const replySent3 = await dispatchReply(
+                errReply.text,
+                errReply.quickReplies,
+                false,
+                errReply.attachment
+              );
+              return {
+                handled: true,
+                psid,
+                step: session.step,
+                threadOwner: "BOOKING_FLOW",
+                action: "DB_ERROR",
+                replySent: replySent3
+              };
+            }
+          }
+          session.step = "TRACKING_CODE";
+          session.trackingBookingCode = void 0;
+          session.threadOwner = "BOOKING_FLOW";
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent2 = await dispatchReply(
+            `\u{1F4E6} \u0645\u062A\u0627\u0628\u0639\u0629 \u062D\u0627\u0644\u0629 \u0627\u0644\u062D\u062C\u0632 \u2014 ${CELEBRE_CONFIG.name}
+\u0645\u0646 \u0641\u0636\u0644\u0643 \u0623\u0631\u0633\u0644 \u0631\u0642\u0645 \u0627\u0644\u062D\u062C\u0632 \u0627\u0644\u062E\u0627\u0635 \u0628\u0643 (\u0645\u062B\u0627\u0644: CLB-2026-1234):`,
+            [
+              { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
+              { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" }
+            ]
+          );
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            threadOwner: "BOOKING_FLOW",
+            action: "DATA_COLLECTED",
+            replySent: replySent2
+          };
+        }
+        if (command === "GET_STARTED" || command === "START_BOOKING" || command === "BACK_TO_CATEGORIES" || /^(العودة للأقسام|العوده للاقسام|الأقسام|الاقسام|القائمة الرئيسية|العودة للقائمة الرئيسية)$/i.test(
+          command
+        ) || session.step === "IDLE" && bookingIntent && !/^(ميكس بوكس|سندوتش بوكس|ساندوتش بوكس|CATEGORY:|MENU_PAGE:|MEAL_DETAILS:|SELECT_MEAL:|Sale[-\s]?\d)/i.test(
+          command
+        )) {
+          if (session.step === "CONFIRMED") {
+            session = await messengerSessionStore.resetSessionAsync(psid);
+          } else {
+            session.trackingBookingCode = void 0;
+          }
+          session.step = "BROWSING_CATEGORY";
+          session.threadOwner = "BOOKING_FLOW";
+          session.pendingMealCode = void 0;
+          session.pendingQuantity = void 0;
+          session.pendingDrinkOption = void 0;
+          await messengerSessionStore.saveSessionAsync(session);
+          if (eventKey) {
+            await messengerSessionStore.markEventProcessedAsync({
+              eventKey,
+              psid,
+              processedAt: (/* @__PURE__ */ new Date()).toISOString()
+            });
+          }
+          const welcome = buildWelcomeCategoryReply();
+          const replySent2 = await dispatchReply(
+            welcome.text,
+            welcome.quickReplies,
+            true,
+            welcome.attachment
+          );
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            threadOwner: "BOOKING_FLOW",
+            action: "GREETING",
+            replySent: replySent2
+          };
+        }
+        if (session.step === "TRACKING_CODE") {
+          const candidate = normalizeTrackingCodeCandidate(rawText);
+          if (!candidate) {
+            const replySent2 = await dispatchReply(
+              `\u26A0\uFE0F \u0631\u0642\u0645 \u0627\u0644\u062D\u062C\u0632 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D.
+\u064A\u0631\u062C\u0649 \u0643\u062A\u0627\u0628\u0629 \u0631\u0642\u0645 \u0627\u0644\u062D\u062C\u0632 \u0627\u0644\u0635\u062D\u064A\u062D (\u0645\u062B\u0627\u0644: CLB-2026-1234 \u0623\u0648 \u0622\u062E\u0631 4 \u0623\u0631\u0642\u0627\u0645 \u0645\u0646 \u0627\u0644\u0643\u0648\u062F):`,
+              [
+                { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
+                { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" }
+              ]
+            );
+            return {
+              handled: true,
+              psid,
+              step: session.step,
+              threadOwner: "BOOKING_FLOW",
+              action: "VALIDATION_ERROR",
+              replySent: replySent2
+            };
+          }
+          try {
+            const found = await trackBookingFn(candidate);
+            if (!found) {
+              const replySent3 = await dispatchReply(
+                `\u26A0\uFE0F \u0631\u0642\u0645 \u0627\u0644\u062D\u062C\u0632 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D \u0623\u0648 \u063A\u064A\u0631 \u0645\u0633\u062C\u0644 \u0644\u062F\u064A\u0646\u0627 (${candidate}).
+\u062A\u0623\u0643\u062F \u0645\u0646 \u0635\u062D\u0629 \u0631\u0642\u0645 \u0627\u0644\u062D\u062C\u0632 \u0648\u0623\u0639\u062F \u0625\u0631\u0633\u0627\u0644\u0647\u060C \u0623\u0648 \u0627\u0636\u063A\u0637 \u0639\u0644\u0649 \xAB\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F\xBB:`,
+                [
+                  { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
+                  { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" }
+                ]
+              );
+              return {
+                handled: true,
+                psid,
+                step: session.step,
+                threadOwner: "BOOKING_FLOW",
+                action: "VALIDATION_ERROR",
+                replySent: replySent3
+              };
+            }
+            session.step = "TRACKING_VERIFY";
+            session.trackingBookingCode = found.bookingCode;
+            await messengerSessionStore.saveSessionAsync(session);
+            const replySent2 = await dispatchReply(
+              `\u{1F50D} \u062A\u0645 \u0627\u0644\u0639\u062B\u0648\u0631 \u0639\u0644\u0649 \u0627\u0644\u062D\u062C\u0632 \u0631\u0642\u0645: ${found.bookingCode}
+\u{1F510} \u0645\u0646 \u0641\u0636\u0644\u0643 \u0623\u062F\u062E\u0644 \u0631\u0645\u0632 \u0627\u0644\u062A\u062D\u0642\u0642 (4 \u0623\u0631\u0642\u0627\u0645) \u0623\u0648 \u0631\u0642\u0645 \u0627\u0644\u0645\u0648\u0628\u0627\u064A\u0644 \u0627\u0644\u0645\u0633\u062C\u0644 \u0628\u0627\u0644\u0637\u0644\u0628:`,
+              [
+                { content_type: "text", title: "\u0645\u062A\u0627\u0628\u0639\u0629 \u062D\u062C\u0632 \u0622\u062E\u0631", payload: "TRACK_ANOTHER_BOOKING" },
+                { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" }
+              ]
+            );
+            return {
+              handled: true,
+              psid,
+              step: session.step,
+              threadOwner: "BOOKING_FLOW",
+              action: "DATA_COLLECTED",
+              replySent: replySent2
+            };
+          } catch (trackErr) {
+            console.warn("[Messenger Tracking] Code lookup error:", trackErr?.message || trackErr);
+            const errReply = buildTemporarySystemErrorReply(
+              "\u062A\u0639\u0630\u0631 \u062A\u0646\u0641\u064A\u0630 \u0637\u0644\u0628 \u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u062D\u062C\u0632 \u0645\u0624\u0642\u062A\u0627\u064B \u0628\u0633\u0628\u0628 \u0639\u0637\u0644 \u0641\u064A \u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u0628\u0627\u0644\u0646\u0638\u0627\u0645."
+            );
+            const replySent2 = await dispatchReply(
+              errReply.text,
+              errReply.quickReplies,
+              false,
+              errReply.attachment
+            );
+            return {
+              handled: true,
+              psid,
+              step: session.step,
+              threadOwner: "BOOKING_FLOW",
+              action: "DB_ERROR",
+              replySent: replySent2
+            };
+          }
+        }
+        if (session.step === "TRACKING_VERIFY") {
+          const targetCode = session.trackingBookingCode || "";
+          const cleanVerify = normalizeArabicDigits(rawText).trim();
+          if (!targetCode) {
+            session.step = "TRACKING_CODE";
+            await messengerSessionStore.saveSessionAsync(session);
+            const replySent2 = await dispatchReply(
+              `\u{1F4E6} \u064A\u0631\u062C\u0649 \u0625\u062F\u062E\u0627\u0644 \u0631\u0642\u0645 \u0627\u0644\u062D\u062C\u0632 \u0623\u0648\u0644\u0627\u064B (\u0645\u062B\u0627\u0644: CLB-2026-1234):`,
+              [
+                { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
+                { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" }
+              ]
+            );
+            return {
+              handled: true,
+              psid,
+              step: session.step,
+              threadOwner: "BOOKING_FLOW",
+              action: "VALIDATION_ERROR",
+              replySent: replySent2
+            };
+          }
+          if (cleanVerify.length < 4) {
+            const replySent2 = await dispatchReply(
+              `\u{1F510} \u0631\u0645\u0632 \u0627\u0644\u062A\u062D\u0642\u0642 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D.
+\u064A\u0631\u062C\u0649 \u0625\u062F\u062E\u0627\u0644 \u0631\u0645\u0632 \u0627\u0644\u062A\u062D\u0642\u0642 \u0627\u0644\u0645\u0643\u0648\u0651\u0646 \u0645\u0646 4 \u0623\u0631\u0642\u0627\u0645 \u0623\u0648 \u0631\u0642\u0645 \u0627\u0644\u0645\u0648\u0628\u0627\u064A\u0644 \u0627\u0644\u0645\u0633\u062C\u0644 \u0628\u0627\u0644\u0637\u0644\u0628:`,
+              [
+                { content_type: "text", title: "\u0645\u062A\u0627\u0628\u0639\u0629 \u062D\u062C\u0632 \u0622\u062E\u0631", payload: "TRACK_ANOTHER_BOOKING" },
+                { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" }
+              ]
+            );
+            return {
+              handled: true,
+              psid,
+              step: session.step,
+              threadOwner: "BOOKING_FLOW",
+              action: "VALIDATION_ERROR",
+              replySent: replySent2
+            };
+          }
+          try {
+            const verifiedBooking = await trackBookingFn(targetCode, cleanVerify);
+            if (!verifiedBooking) {
+              const replySent3 = await dispatchReply(
+                `\u{1F510} \u0631\u0645\u0632 \u0627\u0644\u062A\u062D\u0642\u0642 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D \u0644\u0644\u062D\u062C\u0632 ${targetCode}.
+\u062A\u0623\u0643\u062F \u0645\u0646 \u0631\u0645\u0632 \u0627\u0644\u062A\u062D\u0642\u0642 (4 \u0623\u0631\u0642\u0627\u0645) \u0623\u0648 \u0631\u0642\u0645 \u0627\u0644\u0645\u0648\u0628\u0627\u064A\u0644 \u0627\u0644\u0645\u0633\u062C\u0644 \u0648\u0623\u0639\u062F \u0627\u0644\u0645\u062D\u0627\u0648\u0644\u0629:`,
+                [
+                  { content_type: "text", title: "\u0645\u062A\u0627\u0628\u0639\u0629 \u062D\u062C\u0632 \u0622\u062E\u0631", payload: "TRACK_ANOTHER_BOOKING" },
+                  { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
+                  { content_type: "text", title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629", payload: "BACK_TO_CATEGORIES" }
+                ]
+              );
+              return {
+                handled: true,
+                psid,
+                step: session.step,
+                threadOwner: "BOOKING_FLOW",
+                action: "VALIDATION_ERROR",
+                replySent: replySent3
+              };
+            }
+            const statusReply = buildBookingTrackingStatusReply(verifiedBooking);
+            session.trackingBookingCode = void 0;
+            session.step = session.confirmedBookingCode ? "CONFIRMED" : "IDLE";
+            session.threadOwner = "AGENT";
+            await messengerSessionStore.saveSessionAsync(session);
+            const replySent2 = await dispatchReply(
+              statusReply.text,
+              statusReply.quickReplies,
+              true,
+              statusReply.attachment
+            );
+            await passThreadControl(psid, {
+              metadata: `tracking_shown:${verifiedBooking.bookingCode}`
+            });
+            return {
+              handled: true,
+              psid,
+              step: session.step,
+              threadOwner: "AGENT",
+              action: "TRACKING_SHOWN",
+              bookingId: verifiedBooking.id,
+              bookingCode: verifiedBooking.bookingCode,
+              totalDistributorPrice: verifiedBooking.totalDistributorPrice,
+              replySent: replySent2
+            };
+          } catch (verifyErr) {
+            console.warn("[Messenger Tracking] Verify error:", verifyErr?.message || verifyErr);
+            const errReply = buildTemporarySystemErrorReply(
+              "\u062A\u0639\u0630\u0631 \u062A\u0646\u0641\u064A\u0630 \u0637\u0644\u0628 \u0627\u0644\u062A\u062D\u0642\u0642 \u0645\u0624\u0642\u062A\u0627\u064B \u0628\u0633\u0628\u0628 \u0639\u0637\u0644 \u0641\u064A \u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u0628\u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A."
+            );
+            const replySent2 = await dispatchReply(
+              errReply.text,
+              errReply.quickReplies,
+              false,
+              errReply.attachment
+            );
+            return {
+              handled: true,
+              psid,
+              step: session.step,
+              threadOwner: "BOOKING_FLOW",
+              action: "DB_ERROR",
+              replySent: replySent2
+            };
+          }
+        }
+        let meals;
+        try {
+          meals = await getMealsFn(false);
+        } catch (mealsErr) {
+          console.warn("[Messenger Booking] getMeals failed:", mealsErr?.message || mealsErr);
+          const errReply = buildTemporarySystemErrorReply(
+            "\u062A\u0639\u0630\u0631 \u062A\u062D\u0645\u064A\u0644 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0648\u062C\u0628\u0627\u062A \u0645\u0624\u0642\u062A\u0627\u064B \u0628\u0633\u0628\u0628 \u0639\u0637\u0644 \u0641\u064A \u0627\u0644\u0627\u062A\u0635\u0627\u0644 \u0628\u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A."
+          );
+          const replySent2 = await dispatchReply(
+            errReply.text,
+            errReply.quickReplies,
+            false,
+            errReply.attachment
+          );
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            threadOwner: "BOOKING_FLOW",
+            action: "DB_ERROR",
+            replySent: replySent2
+          };
+        }
+        const isConfirmCommand = command === "CONFIRM_BOOKING" || /^(تأكيد الحجز|تاكيد الحجز|تأكيد|تاكيد|موافق|نعم|نعم أؤكد|أؤكد|اؤكد)$/i.test(command);
+        if (isConfirmCommand) {
+          if (session.step === "CONFIRMED" && session.confirmedBookingCode) {
+            session.threadOwner = "AGENT";
+            await messengerSessionStore.saveSessionAsync(session);
+            const alreadyReply = buildBookingConfirmationReply({
+              bookingCode: session.confirmedBookingCode,
+              securityCode: session.confirmedSecurityCode || "",
+              totalMealsCount: session.confirmedTotalMealsCount,
+              totalDistributorPrice: session.confirmedTotalDistributorPrice,
+              eventDate: session.confirmedEventDate,
+              deliveryTime: session.confirmedDeliveryTime,
+              deliveryAddress: session.confirmedDeliveryAddress,
+              isAlreadyRecorded: true
+            });
+            const replySent2 = await dispatchReply(
+              alreadyReply.text,
+              alreadyReply.quickReplies,
+              true,
+              alreadyReply.attachment
+            );
+            await passThreadControl(psid, { metadata: `already_confirmed:${session.confirmedBookingCode}` });
+            return {
+              handled: true,
+              psid,
+              step: session.step,
+              threadOwner: "AGENT",
+              action: "DUPLICATE_PREVENTED",
+              bookingId: session.confirmedBookingId,
+              bookingCode: session.confirmedBookingCode,
+              source: "Facebook Messenger",
+              totalDistributorPrice: session.confirmedTotalDistributorPrice,
+              replySent: replySent2
+            };
+          }
+          if (session.step !== "AWAITING_CONFIRMATION") {
+            const replySent2 = await dispatchReply(
+              "\u26A0\uFE0F \u0644\u0627 \u064A\u0645\u0643\u0646 \u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062D\u062C\u0632 \u0642\u0628\u0644 \u0627\u062E\u062A\u064A\u0627\u0631 \u0627\u0644\u0648\u062C\u0628\u0627\u062A (\u0628\u062D\u062F \u0623\u062F\u0646\u0649 50 \u0648\u062C\u0628\u0629) \u0648\u0627\u0633\u062A\u0643\u0645\u0627\u0644 \u062C\u0645\u064A\u0639 \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062A\u0633\u0644\u064A\u0645 \u0648\u0645\u0631\u0627\u062C\u0639\u0629 \u0627\u0644\u0645\u0644\u062E\u0635 \u0627\u0644\u0646\u0647\u0627\u0626\u064A \u0623\u0648\u0644\u0627\u064B."
+            );
+            return {
+              handled: true,
+              psid,
+              step: session.step,
+              action: "CONFIRMATION_REJECTED",
+              replySent: replySent2
+            };
+          }
+          const summary = calculateMessengerCartPricing(session.items, meals);
+          if (!summary.meetsMinimumOrder || !hasRequiredDeliveryDetails(session)) {
+            const replySent2 = await dispatchReply(
+              "\u26A0\uFE0F \u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u062D\u062C\u0632 \u063A\u064A\u0631 \u0645\u0643\u062A\u0645\u0644\u0629 \u0623\u0648 \u0623\u0642\u0644 \u0645\u0646 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 (50 \u0648\u062C\u0628\u0629). \u064A\u0631\u062C\u0649 \u0627\u0633\u062A\u0643\u0645\u0627\u0644 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u0637\u0644\u0648\u0628\u0629 \u0623\u0648\u0644\u0627\u064B."
+            );
+            return {
+              handled: true,
+              psid,
+              step: session.step,
+              action: "CONFIRMATION_REJECTED",
+              replySent: replySent2
+            };
+          }
+          try {
+            const existingInDb = await findByIdempotencyFn(session.draftId);
+            if (existingInDb) {
+              const fullAddress2 = [existingInDb.deliveryGovernorate, existingInDb.deliveryAddress].filter(Boolean).join(" - ");
+              session.step = "CONFIRMED";
+              session.threadOwner = "AGENT";
+              session.confirmedBookingId = existingInDb.id;
+              session.confirmedBookingCode = existingInDb.bookingCode;
+              session.confirmedSecurityCode = existingInDb.securityCode;
+              session.confirmedTotalMealsCount = existingInDb.totalMealsCount;
+              session.confirmedTotalDistributorPrice = existingInDb.totalDistributorPrice;
+              session.confirmedEventDate = existingInDb.eventDate;
+              session.confirmedDeliveryTime = existingInDb.deliveryTime;
+              session.confirmedDeliveryAddress = fullAddress2;
+              await messengerSessionStore.saveSessionAsync(session);
+              if (eventKey) {
+                await messengerSessionStore.markEventProcessedAsync({
+                  eventKey,
+                  psid,
+                  bookingId: existingInDb.id,
+                  bookingCode: existingInDb.bookingCode,
+                  securityCode: existingInDb.securityCode,
+                  totalDistributorPrice: existingInDb.totalDistributorPrice,
+                  processedAt: (/* @__PURE__ */ new Date()).toISOString()
+                });
+              }
+              const existingReply = buildBookingConfirmationReply({
+                bookingCode: existingInDb.bookingCode,
+                securityCode: existingInDb.securityCode,
+                totalMealsCount: existingInDb.totalMealsCount,
+                totalDistributorPrice: existingInDb.totalDistributorPrice,
+                eventDate: existingInDb.eventDate,
+                deliveryTime: existingInDb.deliveryTime,
+                deliveryAddress: fullAddress2,
+                isAlreadyRecorded: true
+              });
+              const replySent3 = await dispatchReply(
+                existingReply.text,
+                existingReply.quickReplies,
+                true,
+                existingReply.attachment
+              );
+              await passThreadControl(psid, { metadata: `already_confirmed:${existingInDb.bookingCode}` });
+              return {
+                handled: true,
+                psid,
+                step: session.step,
+                threadOwner: "AGENT",
+                action: "DUPLICATE_PREVENTED",
+                bookingId: existingInDb.id,
+                bookingCode: existingInDb.bookingCode,
+                source: existingInDb.source || "Facebook Messenger",
+                totalDistributorPrice: existingInDb.totalDistributorPrice,
+                replySent: replySent3
+              };
+            }
+            const createdBooking = await createBookingFn({
+              customerName: session.customerName,
+              customerPhone: session.customerPhone,
+              customerWhatsapp: session.customerPhone,
+              preferredContact: "whatsapp",
+              eventName: session.eventName,
+              eventDate: session.eventDate,
+              deliveryTime: session.deliveryTime,
+              deliveryGovernorate: session.deliveryGovernorate,
+              deliveryAddress: session.deliveryAddress,
+              notes: session.notes || `\u062D\u062C\u0632 \u0639\u0628\u0631 Facebook Messenger (${psid})`,
+              source: "Facebook Messenger",
+              idempotencyKey: session.draftId,
+              strictPersistence: true,
+              items: session.items.map((it) => ({
+                mealCode: it.mealCode,
+                quantity: it.quantity,
+                drinkOption: it.drinkOption,
+                orientalSweetOption: it.orientalSweetOption
+              }))
+            });
+            if (!createdBooking?.id || !createdBooking?.bookingCode) {
+              throw new Error("BOOKING_CREATION_RETURNED_EMPTY");
+            }
+            const fullAddress = [
+              createdBooking.deliveryGovernorate,
+              createdBooking.deliveryAddress
+            ].filter(Boolean).join(" - ");
+            session.step = "CONFIRMED";
+            session.threadOwner = "AGENT";
+            session.confirmedBookingId = createdBooking.id;
+            session.confirmedBookingCode = createdBooking.bookingCode;
+            session.confirmedSecurityCode = createdBooking.securityCode;
+            session.confirmedTotalMealsCount = createdBooking.totalMealsCount;
+            session.confirmedTotalDistributorPrice = createdBooking.totalDistributorPrice;
+            session.confirmedEventDate = createdBooking.eventDate;
+            session.confirmedDeliveryTime = createdBooking.deliveryTime;
+            session.confirmedDeliveryAddress = fullAddress;
+            await messengerSessionStore.saveSessionAsync(session);
+            if (eventKey) {
+              await messengerSessionStore.markEventProcessedAsync({
+                eventKey,
+                psid,
+                bookingId: createdBooking.id,
+                bookingCode: createdBooking.bookingCode,
+                securityCode: createdBooking.securityCode,
+                totalDistributorPrice: createdBooking.totalDistributorPrice,
+                processedAt: (/* @__PURE__ */ new Date()).toISOString()
+              });
+            }
+            const confirmReply = buildBookingConfirmationReply({
+              bookingCode: createdBooking.bookingCode,
+              securityCode: createdBooking.securityCode,
+              totalMealsCount: createdBooking.totalMealsCount,
+              totalDistributorPrice: createdBooking.totalDistributorPrice,
+              eventDate: createdBooking.eventDate,
+              deliveryTime: createdBooking.deliveryTime,
+              deliveryAddress: fullAddress,
+              isAlreadyRecorded: false
+            });
+            const replySent2 = await dispatchReply(
+              confirmReply.text,
+              confirmReply.quickReplies,
+              true,
+              confirmReply.attachment
+            );
+            await passThreadControl(psid, {
+              metadata: `booking_completed:${createdBooking.bookingCode}`
+            });
+            return {
+              handled: true,
+              psid,
+              step: session.step,
+              threadOwner: "AGENT",
+              action: "BOOKING_CREATED",
+              bookingId: createdBooking.id,
+              bookingCode: createdBooking.bookingCode,
+              source: createdBooking.source || "Facebook Messenger",
+              totalDistributorPrice: createdBooking.totalDistributorPrice,
+              replySent: replySent2
+            };
+          } catch (err) {
+            console.warn("[Messenger Booking] DB creation failed; refusing fake confirmation:", err?.message || err);
+            const errReply = buildTemporarySystemErrorReply(
+              '\u062A\u0639\u0630\u0631 \u062A\u0646\u0641\u064A\u0630 \u0627\u0644\u0637\u0644\u0628 \u0645\u0624\u0642\u062A\u0627\u064B\u061B \u062A\u0639\u0630\u0631 \u062D\u0641\u0638 \u0627\u0644\u062D\u062C\u0632 \u0641\u064A \u0642\u0627\u0639\u062F\u0629 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u062D\u0627\u0644\u064A\u064B\u0627 \u0648\u0644\u0645 \u064A\u062A\u0645 \u062A\u0633\u062C\u064A\u0644 \u0623\u064A \u062D\u062C\u0632. \u064A\u0631\u062C\u0649 \u0625\u0639\u0627\u062F\u0629 \u0625\u0631\u0633\u0627\u0644 "\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062D\u062C\u0632" \u0628\u0639\u062F \u0642\u0644\u064A\u0644.'
+            );
+            const replySent2 = await dispatchReply(
+              errReply.text,
+              [
+                { content_type: "text", title: "\u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u062A\u0623\u0643\u064A\u062F", payload: "CONFIRM_BOOKING" },
+                ...errReply.quickReplies
+              ],
+              false,
+              errReply.attachment
+            );
+            return {
+              handled: true,
+              psid,
+              step: session.step,
+              threadOwner: "BOOKING_FLOW",
+              action: "DB_ERROR",
+              replySent: replySent2
+            };
+          }
+        }
+        if (session.step === "CONFIRMED" && bookingIntent) {
+          session = await messengerSessionStore.resetSessionAsync(psid);
+          session.threadOwner = "BOOKING_FLOW";
+          await messengerSessionStore.saveSessionAsync(session);
+        }
+        const existingCartMealsCount = session.items.reduce(
+          (sum, it) => sum + Math.max(0, Number(it.quantity) || 0),
+          0
+        );
+        if (command === "BACK_TO_MENU" || /^(العودة للقائمة|العوده للقائمه)$/i.test(command)) {
+          const cat = session.selectedCategory || "mix_box";
+          const menu = buildCategoryMenuReply(
+            meals,
+            cat,
+            session.menuPage || 1,
+            existingCartMealsCount
+          );
+          session.selectedCategory = cat;
+          session.menuPage = menu.page;
+          session.pendingMealCode = void 0;
+          session.pendingQuantity = void 0;
+          session.step = "SELECTING_MEAL";
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent2 = await dispatchReply(menu.text, menu.quickReplies, true, menu.attachment);
+          return { handled: true, psid, step: session.step, action: "MENU_SHOWN", replySent: replySent2 };
+        }
+        const menuPageMatch = command.match(/^MENU_PAGE:(mix_box|sandwich_box):(\d+)$/i);
+        if (menuPageMatch || /^(المجموعة\s*2|المجموعه\s*2|الصفحة\s*التالية|التالي\s*\(7-12\))$/i.test(command) || /^(المجموعة\s*1|المجموعه\s*1|الصفحة\s*السابقة|السابق\s*\(1-6\))$/i.test(command)) {
+          const targetCat = menuPageMatch ? menuPageMatch[1].toLowerCase() : session.selectedCategory || "mix_box";
+          const targetPage = menuPageMatch ? Number(menuPageMatch[2]) : /2|التالية/.test(command) ? 2 : 1;
+          const menu = buildCategoryMenuReply(meals, targetCat, targetPage, existingCartMealsCount);
+          session.selectedCategory = targetCat;
+          session.menuPage = menu.page;
+          session.pendingMealCode = void 0;
+          session.pendingQuantity = void 0;
+          session.step = "SELECTING_MEAL";
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent2 = await dispatchReply(menu.text, menu.quickReplies, true, menu.attachment);
+          return { handled: true, psid, step: session.step, action: "MENU_SHOWN", replySent: replySent2 };
+        }
+        if (command === "CATEGORY:mix_box" || command === "MIX_BOX" || /^(ميكس بوكس|ميكس|ميكس بوكس \(12\)|ميكس بوكس \(12 وجبة\)|mix\s*box)$/i.test(command)) {
+          const menu = buildCategoryMenuReply(meals, "mix_box", 1, existingCartMealsCount);
+          session.selectedCategory = "mix_box";
+          session.menuPage = menu.page;
+          session.pendingMealCode = void 0;
+          session.pendingQuantity = void 0;
+          session.step = "SELECTING_MEAL";
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent2 = await dispatchReply(menu.text, menu.quickReplies, true, menu.attachment);
+          return { handled: true, psid, step: session.step, action: "MENU_SHOWN", replySent: replySent2 };
+        }
+        if (command === "CATEGORY:sandwich_box" || command === "SANDWICH_BOX" || /^(سندوتش بوكس|ساندوتش بوكس|سندوتش|ساندوتش|ساندوتش بوكس \(6\)|sandwich\s*box)$/i.test(command)) {
+          const menu = buildCategoryMenuReply(meals, "sandwich_box", 1, existingCartMealsCount);
+          session.selectedCategory = "sandwich_box";
+          session.menuPage = menu.page;
+          session.pendingMealCode = void 0;
+          session.pendingQuantity = void 0;
+          session.step = "SELECTING_MEAL";
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent2 = await dispatchReply(menu.text, menu.quickReplies, true, menu.attachment);
+          return { handled: true, psid, step: session.step, action: "MENU_SHOWN", replySent: replySent2 };
+        }
+        if (command.startsWith("MEAL_DETAILS:")) {
+          const detailCode = command.slice("MEAL_DETAILS:".length).trim();
+          const parsedDetail = parseMealSelectionText(detailCode, meals);
+          if (!parsedDetail) {
+            const replySent3 = await dispatchReply(
+              "\u0644\u0645 \u0623\u062A\u0639\u0631\u0641 \u0639\u0644\u0649 \u0643\u0648\u062F \u0627\u0644\u0648\u062C\u0628\u0629. \u064A\u0631\u062C\u0649 \u0627\u062E\u062A\u064A\u0627\u0631 \u0648\u062C\u0628\u0629 \u0645\u0646 \u0627\u0644\u0642\u0627\u0626\u0645\u0629 (Sale-01 \u0625\u0644\u0649 Sale-18)."
+            );
+            return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+          }
+          const meal = meals.find((m) => m.code === parsedDetail.mealCode);
+          session.selectedCategory = meal.category;
+          session.step = "SELECTING_MEAL";
+          await messengerSessionStore.saveSessionAsync(session);
+          const detailReply = buildMealDetailReply(meal);
+          const replySent2 = await dispatchReply(
+            detailReply.text,
+            detailReply.quickReplies,
+            true,
+            detailReply.attachment
+          );
+          return { handled: true, psid, step: session.step, action: "MEAL_SELECTED", replySent: replySent2 };
+        }
+        if (session.step === "AWAITING_CONFIRMATION" && /^(تعديل|تعديل السلة|رجوع|EDIT)$/i.test(command)) {
+          session.step = "CART_REVIEW";
+          session.editingCartIndex = void 0;
+          await messengerSessionStore.saveSessionAsync(session);
+          const cartReply = buildCartReviewReply(session.items, meals);
+          const replySent2 = await dispatchReply(
+            cartReply.text,
+            cartReply.quickReplies,
+            true,
+            cartReply.attachment
+          );
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            action: "DATA_COLLECTED",
+            totalDistributorPrice: cartReply.summary.totalDistributorPrice,
+            replySent: replySent2
+          };
+        }
+        if (session.step === "AWAITING_CONFIRMATION" && (command === "EDIT_DETAILS" || /^(تعديل البيانات|تعديل بيانات التسليم)$/i.test(command))) {
+          const replySent2 = await dispatchReply(
+            "\u0627\u062E\u062A\u0631 \u0627\u0644\u0645\u0639\u0644\u0648\u0645\u0629 \u0627\u0644\u062A\u064A \u062A\u0631\u063A\u0628 \u0641\u064A \u062A\u0639\u062F\u064A\u0644\u0647\u0627 \u0623\u0648 \u0627\u0636\u063A\u0637 \xAB\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0645\u0644\u062E\u0635\xBB:",
+            [
+              { content_type: "text", title: "\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0627\u0633\u0645", payload: "EDIT_FIELD:name" },
+              { content_type: "text", title: "\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0645\u0648\u0628\u0627\u064A\u0644", payload: "EDIT_FIELD:phone" },
+              { content_type: "text", title: "\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u062A\u0627\u0631\u064A\u062E", payload: "EDIT_FIELD:date" },
+              { content_type: "text", title: "\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0645\u0648\u0639\u062F", payload: "EDIT_FIELD:time" },
+              { content_type: "text", title: "\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0639\u0646\u0648\u0627\u0646", payload: "EDIT_FIELD:address" },
+              { content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0645\u0644\u062E\u0635", payload: "BACK_TO_SUMMARY" }
+            ]
+          );
+          return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+        }
+        if (session.step === "AWAITING_CONFIRMATION" && (command === "BACK_TO_SUMMARY" || /^(العودة للملخص|العوده للملخص)$/i.test(command))) {
+          const summary = calculateMessengerCartPricing(session.items, meals);
+          const replySent2 = await dispatchReply(formatFinalSummaryMessage(session, summary), [
+            { content_type: "text", title: "\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062D\u062C\u0632", payload: "CONFIRM_BOOKING" },
+            { content_type: "text", title: "\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0633\u0644\u0629", payload: "EDIT" },
+            { content_type: "text", title: "\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A", payload: "EDIT_DETAILS" },
+            { content_type: "text", title: "\u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u062D\u062C\u0632", payload: "CANCEL_BOOKING" }
+          ]);
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            action: "SUMMARY_SHOWN",
+            totalDistributorPrice: summary.totalDistributorPrice,
+            replySent: replySent2
+          };
+        }
+        const editFieldMatch = command.match(/^EDIT_FIELD:(name|phone|date|time|address)$/);
+        if (session.step === "AWAITING_CONFIRMATION" && editFieldMatch) {
+          const field = editFieldMatch[1];
+          if (field === "name") session.customerName = void 0;
+          else if (field === "phone") session.customerPhone = void 0;
+          else if (field === "date") session.eventDate = void 0;
+          else if (field === "time") session.deliveryTime = void 0;
+          else if (field === "address") {
+            session.deliveryGovernorate = void 0;
+            session.deliveryAddress = void 0;
+          }
+          const next = promptNextMissingDetail(session);
+          session.step = next.step;
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent2 = await dispatchReply(next.text, next.quickReplies);
+          return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+        }
+        if (command === "VIEW_CART" || /^(عرض السلة|مراجعة السلة|السلة|مراجعة الطلب|العودة للسلة)$/i.test(command)) {
+          session.editingCartIndex = void 0;
+          if (session.items.length === 0) {
+            session.step = "BROWSING_CATEGORY";
+            await messengerSessionStore.saveSessionAsync(session);
+            const emptyWelcome = buildWelcomeCategoryReply("\u0633\u0644\u0629 \u0627\u0644\u0637\u0644\u0628 \u0641\u0627\u0631\u063A\u0629 \u062D\u0627\u0644\u064A\u0627\u064B \u2014 \u0627\u062E\u062A\u0631 \u0642\u0633\u0645\u0627\u064B \u0644\u0644\u0628\u062F\u0621:");
+            const replySent3 = await dispatchReply(
+              emptyWelcome.text,
+              emptyWelcome.quickReplies,
+              true,
+              emptyWelcome.attachment
+            );
+            return { handled: true, psid, step: session.step, action: "MENU_SHOWN", replySent: replySent3 };
+          }
+          session.step = "CART_REVIEW";
+          await messengerSessionStore.saveSessionAsync(session);
+          const cartReply = buildCartReviewReply(session.items, meals);
+          const replySent2 = await dispatchReply(
+            cartReply.text,
+            cartReply.quickReplies,
+            true,
+            cartReply.attachment
+          );
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            action: "DATA_COLLECTED",
+            totalDistributorPrice: cartReply.summary.totalDistributorPrice,
+            replySent: replySent2
+          };
+        }
+        if (command === "CART_CLEAR" || /^(تفريغ السلة|مسح السلة)$/i.test(command)) {
+          session.items = [];
+          session.editingCartIndex = void 0;
+          session.pendingMealCode = void 0;
+          session.pendingQuantity = void 0;
+          session.step = "BROWSING_CATEGORY";
+          await messengerSessionStore.saveSessionAsync(session);
+          const clearedWelcome = buildWelcomeCategoryReply("\u062A\u0645 \u062A\u0641\u0631\u064A\u063A \u0633\u0644\u0629 \u0627\u0644\u0637\u0644\u0628. \u064A\u0645\u0643\u0646\u0643 \u0628\u062F\u0621 \u0627\u0644\u0627\u062E\u062A\u064A\u0627\u0631 \u0645\u0646 \u062C\u062F\u064A\u062F:");
+          const replySent2 = await dispatchReply(
+            clearedWelcome.text,
+            clearedWelcome.quickReplies,
+            true,
+            clearedWelcome.attachment
+          );
+          return { handled: true, psid, step: session.step, action: "MENU_SHOWN", replySent: replySent2 };
+        }
+        if (command === "CART_MANAGE_LIST" || /^(تعديل \/ حذف صنف|تعديل السلة|ادارة السلة|إدارة السلة|حذف صنف)$/i.test(command)) {
+          if (session.items.length === 0) {
+            session.step = "BROWSING_CATEGORY";
+            session.editingCartIndex = void 0;
+            await messengerSessionStore.saveSessionAsync(session);
+            const emptyWelcome = buildWelcomeCategoryReply("\u0633\u0644\u0629 \u0627\u0644\u0637\u0644\u0628 \u0641\u0627\u0631\u063A\u0629 \u062D\u0627\u0644\u064A\u0627\u064B \u2014 \u0627\u062E\u062A\u0631 \u0642\u0633\u0645\u0627\u064B \u0644\u0644\u0628\u062F\u0621:");
+            const replySent3 = await dispatchReply(
+              emptyWelcome.text,
+              emptyWelcome.quickReplies,
+              true,
+              emptyWelcome.attachment
+            );
+            return { handled: true, psid, step: session.step, action: "MENU_SHOWN", replySent: replySent3 };
+          }
+          if (session.items.length === 1) {
+            session.editingCartIndex = 0;
+            session.step = "CART_EDIT_ITEM";
+            await messengerSessionStore.saveSessionAsync(session);
+            const editPrompt = buildCartItemEditPrompt(session, 0, meals);
+            const replySent3 = await dispatchReply(editPrompt.text, editPrompt.quickReplies);
+            return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent3 };
+          }
+          session.step = "CART_REVIEW";
+          session.editingCartIndex = void 0;
+          await messengerSessionStore.saveSessionAsync(session);
+          const summary = calculateMessengerCartPricing(session.items, meals);
+          const manageLines = summary.items.map(
+            (it, i) => `${i + 1}) ${it.mealCode} (${it.quantity} \u0648\u062C\u0628\u0629) \u2014 ${it.lineTotalDistributorPrice} \u062C`
+          );
+          const manageQuickReplies = [];
+          for (let i = 0; i < Math.min(summary.items.length, 4); i++) {
+            const it = summary.items[i];
+            manageQuickReplies.push({
+              content_type: "text",
+              title: `\u062A\u0639\u062F\u064A\u0644 #${i + 1} ${it.mealCode}`.slice(0, 20),
+              payload: `CART_EDIT_QTY:${i}`
+            });
+            manageQuickReplies.push({
+              content_type: "text",
+              title: `\u062D\u0630\u0641 #${i + 1} ${it.mealCode}`.slice(0, 20),
+              payload: `CART_REMOVE:${i}`
+            });
+          }
+          manageQuickReplies.push({ content_type: "text", title: "\u062A\u0641\u0631\u064A\u063A \u0627\u0644\u0633\u0644\u0629", payload: "CART_CLEAR" });
+          manageQuickReplies.push({ content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0633\u0644\u0629", payload: "VIEW_CART" });
+          const replySent2 = await dispatchReply(
+            `\u0625\u062F\u0627\u0631\u0629 \u0623\u0635\u0646\u0627\u0641 \u0627\u0644\u0633\u0644\u0629:
+${manageLines.join("\n")}
 
-\u064A\u0645\u0643\u0646\u0643 \u0625\u0636\u0627\u0641\u0629 \u0648\u062C\u0628\u0629 \u0623\u062E\u0631\u0649 \u0623\u0648 \u0627\u0644\u0636\u063A\u0637 \u0639\u0644\u0649 \u0625\u062A\u0645\u0627\u0645 \u0627\u0644\u0637\u0644\u0628 \u0644\u0625\u062F\u062E\u0627\u0644 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A.`,
-        [
-          { content_type: "text", title: "\u0625\u0636\u0627\u0641\u0629 \u0648\u062C\u0628\u0629 \u0623\u062E\u0631\u0649", payload: "ADD_MORE_MEALS" },
-          { content_type: "text", title: "\u0625\u062A\u0645\u0627\u0645 \u0627\u0644\u0637\u0644\u0628", payload: "PROCEED_CHECKOUT" }
-        ]
-      );
-      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
-    }
-    if (command === "ADD_MORE_MEALS" || /^(اضافة وجبة|إضافة وجبة|إضافة وجبة أخرى)$/i.test(command)) {
-      session.step = "BROWSING_CATEGORY";
-      session.pendingMealCode = void 0;
-      session.pendingQuantity = void 0;
-      await messengerSessionStore.saveSessionAsync(session);
-      const addMoreWelcome = buildWelcomeCategoryReply("\u0627\u062E\u062A\u0631 \u0627\u0644\u0642\u0633\u0645 \u0644\u0625\u0636\u0627\u0641\u0629 \u0648\u062C\u0628\u0629 \u0623\u062E\u0631\u0649 \u0644\u0644\u0637\u0644\u0628:");
-      const replySent2 = await dispatchReply(
-        addMoreWelcome.text,
-        addMoreWelcome.quickReplies,
-        true,
-        addMoreWelcome.attachment
-      );
-      return { handled: true, psid, step: session.step, action: "MENU_SHOWN", replySent: replySent2 };
-    }
-    if (command === "PROCEED_CHECKOUT" || /^(إتمام الطلب|اتمام الطلب|التالي|متابعة|checkout)$/i.test(command) || session.step === "CART_REVIEW" && /^(تمام|ماشي|كمل|أكمل|اكمل|استكمال|حجز|احجز|تجهيز الحجز|تثبيت الطلب)$/i.test(command)) {
-      if (session.items.length === 0) {
-        const replySent3 = await dispatchReply(
-          "\u0633\u0644\u0629 \u0627\u0644\u0637\u0644\u0628 \u0641\u0627\u0631\u063A\u0629 \u062D\u0627\u0644\u064A\u064B\u0627. \u064A\u0631\u062C\u0649 \u0627\u062E\u062A\u064A\u0627\u0631 \u0648\u062C\u0628\u0629 \u0648\u0627\u062D\u062F\u0629 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 (\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 50 \u0648\u062C\u0628\u0629)."
-        );
-        return { handled: true, psid, step: session.step, action: "MINIMUM_NOT_MET", replySent: replySent3 };
-      }
-      const summary = calculateMessengerCartPricing(session.items, meals);
-      if (!summary.meetsMinimumOrder) {
-        session.step = "CART_REVIEW";
-        await messengerSessionStore.saveSessionAsync(session);
-        const replySent3 = await dispatchReply(
-          `\u26A0\uFE0F \u0639\u0630\u0631\u064B\u0627\u060C \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u062D\u062C\u0632 \u0647\u0648 50 \u0648\u062C\u0628\u0629.
+\u0627\u062E\u062A\u0631 \u0627\u0644\u0635\u0646\u0641 \u0627\u0644\u0630\u064A \u062A\u0631\u064A\u062F \u062A\u0639\u062F\u064A\u0644 \u0643\u0645\u064A\u062A\u0647 \u0623\u0648 \u062D\u0630\u0641\u0647:`,
+            manageQuickReplies
+          );
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            action: "DATA_COLLECTED",
+            totalDistributorPrice: summary.totalDistributorPrice,
+            replySent: replySent2
+          };
+        }
+        const cartIncMatch = command.match(/^CART_INC_10:(\d+)$/);
+        if (cartIncMatch) {
+          const idx = Number(cartIncMatch[1]);
+          if (!Number.isInteger(idx) || idx < 0 || idx >= session.items.length) {
+            const replySent3 = await dispatchReply("\u062A\u0639\u0630\u0631 \u0627\u0644\u0639\u062B\u0648\u0631 \u0639\u0644\u0649 \u0627\u0644\u0635\u0646\u0641 \u0627\u0644\u0645\u0637\u0644\u0648\u0628 \u0641\u064A \u0627\u0644\u0633\u0644\u0629.", [
+              { content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0633\u0644\u0629", payload: "VIEW_CART" }
+            ]);
+            return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+          }
+          session.items[idx].quantity = Math.min(5e3, session.items[idx].quantity + 10);
+          session.step = "CART_REVIEW";
+          session.editingCartIndex = void 0;
+          await messengerSessionStore.saveSessionAsync(session);
+          const cartReply = buildCartReviewReply(
+            session.items,
+            meals,
+            `\u2705 \u062A\u0645 \u0632\u064A\u0627\u062F\u0629 \u0643\u0645\u064A\u0629 ${session.items[idx].mealCode} \u0625\u0644\u0649 ${session.items[idx].quantity} \u0648\u062C\u0628\u0629.`
+          );
+          const replySent2 = await dispatchReply(
+            cartReply.text,
+            cartReply.quickReplies,
+            true,
+            cartReply.attachment
+          );
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            action: "DATA_COLLECTED",
+            totalDistributorPrice: cartReply.summary.totalDistributorPrice,
+            replySent: replySent2
+          };
+        }
+        const cartRemoveMatch = command.match(/^CART_REMOVE:(\d+)$/);
+        if (cartRemoveMatch) {
+          const idx = Number(cartRemoveMatch[1]);
+          if (!Number.isInteger(idx) || idx < 0 || idx >= session.items.length) {
+            const replySent3 = await dispatchReply("\u062A\u0639\u0630\u0631 \u0627\u0644\u0639\u062B\u0648\u0631 \u0639\u0644\u0649 \u0627\u0644\u0635\u0646\u0641 \u0627\u0644\u0645\u0637\u0644\u0648\u0628 \u062D\u0630\u0641\u0647 \u0641\u064A \u0627\u0644\u0633\u0644\u0629.", [
+              { content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0633\u0644\u0629", payload: "VIEW_CART" }
+            ]);
+            return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+          }
+          const removed = session.items[idx];
+          session.items.splice(idx, 1);
+          session.editingCartIndex = void 0;
+          if (session.items.length === 0) {
+            session.step = "BROWSING_CATEGORY";
+            await messengerSessionStore.saveSessionAsync(session);
+            const emptyAfterRemove = buildWelcomeCategoryReply(
+              `\u062A\u0645 \u062D\u0630\u0641 ${removed.mealCode} \u0645\u0646 \u0627\u0644\u0633\u0644\u0629. \u0627\u0644\u0633\u0644\u0629 \u0641\u0627\u0631\u063A\u0629 \u062D\u0627\u0644\u064A\u0627\u064B \u2014 \u0627\u062E\u062A\u0631 \u0642\u0633\u0645\u0627\u064B \u0644\u0625\u0636\u0627\u0641\u0629 \u0648\u062C\u0628\u0629:`
+            );
+            const replySent3 = await dispatchReply(
+              emptyAfterRemove.text,
+              emptyAfterRemove.quickReplies,
+              true,
+              emptyAfterRemove.attachment
+            );
+            return {
+              handled: true,
+              psid,
+              step: session.step,
+              action: "DATA_COLLECTED",
+              totalDistributorPrice: 0,
+              replySent: replySent3
+            };
+          }
+          session.step = "CART_REVIEW";
+          await messengerSessionStore.saveSessionAsync(session);
+          const cartReply = buildCartReviewReply(
+            session.items,
+            meals,
+            `\u062A\u0645 \u062D\u0630\u0641 ${removed.mealCode} \u0645\u0646 \u0627\u0644\u0633\u0644\u0629 \u0648\u062A\u062D\u062F\u064A\u062B \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A.`
+          );
+          const replySent2 = await dispatchReply(
+            cartReply.text,
+            cartReply.quickReplies,
+            true,
+            cartReply.attachment
+          );
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            action: "DATA_COLLECTED",
+            totalDistributorPrice: cartReply.summary.totalDistributorPrice,
+            replySent: replySent2
+          };
+        }
+        const cartEditMatch = command.match(/^CART_EDIT_QTY:(\d+)$/);
+        if (cartEditMatch) {
+          const idx = Number(cartEditMatch[1]);
+          if (!Number.isInteger(idx) || idx < 0 || idx >= session.items.length) {
+            const replySent3 = await dispatchReply("\u062A\u0639\u0630\u0631 \u0627\u0644\u0639\u062B\u0648\u0631 \u0639\u0644\u0649 \u0627\u0644\u0635\u0646\u0641 \u0627\u0644\u0645\u0637\u0644\u0648\u0628 \u062A\u0639\u062F\u064A\u0644\u0647 \u0641\u064A \u0627\u0644\u0633\u0644\u0629.", [
+              { content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0633\u0644\u0629", payload: "VIEW_CART" }
+            ]);
+            return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+          }
+          session.editingCartIndex = idx;
+          session.step = "CART_EDIT_ITEM";
+          await messengerSessionStore.saveSessionAsync(session);
+          const editPrompt = buildCartItemEditPrompt(session, idx, meals);
+          const replySent2 = await dispatchReply(editPrompt.text, editPrompt.quickReplies);
+          return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+        }
+        if (command === "ADD_MORE_MEALS" || /^(اضافة وجبة|إضافة وجبة|إضافة وجبة أخرى)$/i.test(command)) {
+          session.step = "BROWSING_CATEGORY";
+          session.editingCartIndex = void 0;
+          session.pendingMealCode = void 0;
+          session.pendingQuantity = void 0;
+          await messengerSessionStore.saveSessionAsync(session);
+          const addMoreWelcome = buildWelcomeCategoryReply("\u0627\u062E\u062A\u0631 \u0627\u0644\u0642\u0633\u0645 \u0644\u0625\u0636\u0627\u0641\u0629 \u0648\u062C\u0628\u0629 \u0623\u062E\u0631\u0649 \u0644\u0644\u0637\u0644\u0628:");
+          const replySent2 = await dispatchReply(
+            addMoreWelcome.text,
+            addMoreWelcome.quickReplies,
+            true,
+            addMoreWelcome.attachment
+          );
+          return { handled: true, psid, step: session.step, action: "MENU_SHOWN", replySent: replySent2 };
+        }
+        if (command === "PROCEED_CHECKOUT" || /^(إتمام الطلب|اتمام الطلب|التالي|متابعة|checkout)$/i.test(command) || session.step === "CART_REVIEW" && /^(تمام|ماشي|كمل|أكمل|اكمل|استكمال|حجز|احجز|تجهيز الحجز|تثبيت الطلب)$/i.test(command)) {
+          session.editingCartIndex = void 0;
+          if (session.items.length === 0) {
+            const replySent3 = await dispatchReply(
+              "\u0633\u0644\u0629 \u0627\u0644\u0637\u0644\u0628 \u0641\u0627\u0631\u063A\u0629 \u062D\u0627\u0644\u064A\u064B\u0627. \u064A\u0631\u062C\u0649 \u0627\u062E\u062A\u064A\u0627\u0631 \u0648\u062C\u0628\u0629 \u0648\u0627\u062D\u062F\u0629 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 (\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 50 \u0648\u062C\u0628\u0629)."
+            );
+            return { handled: true, psid, step: session.step, action: "MINIMUM_NOT_MET", replySent: replySent3 };
+          }
+          const summary = calculateMessengerCartPricing(session.items, meals);
+          if (!summary.meetsMinimumOrder) {
+            session.step = "CART_REVIEW";
+            await messengerSessionStore.saveSessionAsync(session);
+            const replySent3 = await dispatchReply(
+              `\u26A0\uFE0F \u0639\u0630\u0631\u064B\u0627\u060C \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u062D\u062C\u0632 \u0647\u0648 50 \u0648\u062C\u0628\u0629.
 \u0625\u062C\u0645\u0627\u0644\u064A \u0637\u0644\u0628\u0643 \u0627\u0644\u062D\u0627\u0644\u064A ${summary.totalMealsCount} \u0648\u062C\u0628\u0629\u060C \u064A\u0631\u062C\u0649 \u0625\u0636\u0627\u0641\u0629 ${summary.missingMealsCount} \u0648\u062C\u0628\u0629 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0644\u0644\u0645\u062A\u0627\u0628\u0639\u0629.`,
-          [
-            { content_type: "text", title: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633", payload: "CATEGORY:mix_box" },
-            { content_type: "text", title: "\u0633\u0627\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633", payload: "CATEGORY:sandwich_box" }
-          ]
-        );
-        return { handled: true, psid, step: session.step, action: "MINIMUM_NOT_MET", replySent: replySent3 };
-      }
-      const nextPrompt = promptNextMissingDetail(session);
-      session.step = nextPrompt.step;
-      await messengerSessionStore.saveSessionAsync(session);
-      const replySent2 = await dispatchReply(nextPrompt.text, nextPrompt.quickReplies);
-      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
-    }
-    const mealPayloadCode = command.startsWith("SELECT_MEAL:") ? command.slice("SELECT_MEAL:".length).trim() : null;
-    if (mealPayloadCode || ["IDLE", "BROWSING_CATEGORY", "SELECTING_MEAL", "SELECTING_QTY", "CART_REVIEW"].includes(
-      session.step
-    ) && /sale[-\s]?\d{1,2}/i.test(command)) {
-      const parsed = mealPayloadCode ? parseMealSelectionText(mealPayloadCode, meals) : parseMealSelectionText(command, meals);
-      if (!parsed) {
-        const replySent3 = await dispatchReply(
-          "\u0644\u0645 \u0623\u062A\u0639\u0631\u0641 \u0639\u0644\u0649 \u0643\u0648\u062F \u0627\u0644\u0648\u062C\u0628\u0629. \u064A\u0631\u062C\u0649 \u0643\u062A\u0627\u0628\u0629 \u0627\u0644\u0643\u0648\u062F \u0645\u0646 Sale-01 \u0625\u0644\u0649 Sale-18."
-        );
-        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
-      }
-      const meal = meals.find((m) => m.code === parsed.mealCode);
-      if (parsed.quantity) {
-        session.items.push({
-          mealCode: meal.code,
-          quantity: parsed.quantity,
-          drinkOption: parsed.drinkOption || "standard",
-          orientalSweetOption: parsed.orientalSweetOption || "none"
-        });
-        session.pendingMealCode = void 0;
-        session.pendingQuantity = void 0;
-        session.pendingDrinkOption = void 0;
-        session.step = "CART_REVIEW";
-        await messengerSessionStore.saveSessionAsync(session);
-        const summary = calculateMessengerCartPricing(session.items, meals);
-        const quickReplies = [
-          { content_type: "text", title: "\u0625\u0636\u0627\u0641\u0629 \u0648\u062C\u0628\u0629 \u0623\u062E\u0631\u0649", payload: "ADD_MORE_MEALS" },
-          ...summary.meetsMinimumOrder ? [{ content_type: "text", title: "\u0625\u062A\u0645\u0627\u0645 \u0627\u0644\u0637\u0644\u0628", payload: "PROCEED_CHECKOUT" }] : []
-        ];
-        const replySent3 = await dispatchReply(formatCartText(summary), quickReplies);
-        return {
-          handled: true,
-          psid,
-          step: session.step,
-          action: "ITEM_ADDED",
-          totalDistributorPrice: summary.totalDistributorPrice,
-          replySent: replySent3
-        };
-      }
-      session.pendingMealCode = meal.code;
-      session.selectedCategory = meal.category;
-      session.step = "SELECTING_QTY";
-      await messengerSessionStore.saveSessionAsync(session);
-      const replySent2 = await dispatchReply(
-        `\u2705 \u062A\u0645 \u0627\u062E\u062A\u064A\u0627\u0631: ${meal.code} \u2014 ${meal.name}
+              [
+                { content_type: "text", title: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633", payload: "CATEGORY:mix_box" },
+                { content_type: "text", title: "\u0633\u0627\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633", payload: "CATEGORY:sandwich_box" },
+                { content_type: "text", title: "\u062A\u0639\u062F\u064A\u0644 / \u062D\u0630\u0641 \u0635\u0646\u0641", payload: "CART_MANAGE_LIST" }
+              ]
+            );
+            return { handled: true, psid, step: session.step, action: "MINIMUM_NOT_MET", replySent: replySent3 };
+          }
+          const nextPrompt = promptNextMissingDetail(session);
+          session.step = nextPrompt.step;
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent2 = await dispatchReply(nextPrompt.text, nextPrompt.quickReplies);
+          return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+        }
+        if (session.step === "CART_EDIT_ITEM" && typeof session.editingCartIndex === "number" && session.items[session.editingCartIndex]) {
+          const idx = session.editingCartIndex;
+          const targetItem = session.items[idx];
+          let nextQty = null;
+          const deltaMatch = command.match(/^CART_DELTA:(-?\d+)$/);
+          const setMatch = command.match(/^CART_SET_QTY:(\d+)$/);
+          if (deltaMatch) {
+            nextQty = targetItem.quantity + Number(deltaMatch[1]);
+          } else if (setMatch) {
+            nextQty = Number(setMatch[1]);
+          } else {
+            const cleanedQtyInput = normalizeArabicDigits(command).trim();
+            const singleQtyMatch = cleanedQtyInput.match(/^(\d+)(?:\s*(?:وجبة|وجبات|بوكس))?$/);
+            if (singleQtyMatch) {
+              nextQty = Math.floor(Number(singleQtyMatch[1]));
+            }
+          }
+          if (nextQty === null || !Number.isFinite(nextQty) || nextQty < 1 || nextQty > 5e3) {
+            const replySent3 = await dispatchReply(
+              "\u064A\u0631\u062C\u0649 \u0625\u062F\u062E\u0627\u0644 \u0643\u0645\u064A\u0629 \u0635\u062D\u064A\u062D\u0629 \u0628\u064A\u0646 1 \u0648 5000 \u0648\u062C\u0628\u0629\u060C \u0623\u0648 \u0627\u0644\u0636\u063A\u0637 \u0639\u0644\u0649 \xAB\u062D\u0630\u0641 \u0627\u0644\u0635\u0646\u0641\xBB \u0644\u0625\u0632\u0627\u0644\u062A\u0647 \u0645\u0646 \u0627\u0644\u0633\u0644\u0629:",
+              [
+                { content_type: "text", title: "+10 \u0648\u062C\u0628\u0627\u062A", payload: "CART_DELTA:10" },
+                { content_type: "text", title: "\u062D\u0630\u0641 \u0627\u0644\u0635\u0646\u0641", payload: `CART_REMOVE:${idx}` },
+                { content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0633\u0644\u0629", payload: "VIEW_CART" }
+              ]
+            );
+            return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+          }
+          session.items[idx].quantity = nextQty;
+          session.editingCartIndex = void 0;
+          session.step = "CART_REVIEW";
+          await messengerSessionStore.saveSessionAsync(session);
+          const cartReply = buildCartReviewReply(
+            session.items,
+            meals,
+            `\u2705 \u062A\u0645 \u062A\u0639\u062F\u064A\u0644 \u0643\u0645\u064A\u0629 ${targetItem.mealCode} \u0625\u0644\u0649 ${nextQty} \u0648\u062C\u0628\u0629 \u0648\u062A\u062D\u062F\u064A\u062B \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A.`
+          );
+          const replySent2 = await dispatchReply(
+            cartReply.text,
+            cartReply.quickReplies,
+            true,
+            cartReply.attachment
+          );
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            action: "DATA_COLLECTED",
+            totalDistributorPrice: cartReply.summary.totalDistributorPrice,
+            replySent: replySent2
+          };
+        }
+        const mealPayloadCode = command.startsWith("SELECT_MEAL:") ? command.slice("SELECT_MEAL:".length).trim() : null;
+        if (mealPayloadCode || ["IDLE", "BROWSING_CATEGORY", "SELECTING_MEAL", "SELECTING_QTY", "CART_REVIEW"].includes(
+          session.step
+        ) && /sale[-\s]?\d{1,2}/i.test(command)) {
+          const parsed = mealPayloadCode ? parseMealSelectionText(mealPayloadCode, meals) : parseMealSelectionText(command, meals);
+          if (!parsed) {
+            const replySent3 = await dispatchReply(
+              "\u0644\u0645 \u0623\u062A\u0639\u0631\u0641 \u0639\u0644\u0649 \u0643\u0648\u062F \u0627\u0644\u0648\u062C\u0628\u0629. \u064A\u0631\u062C\u0649 \u0643\u062A\u0627\u0628\u0629 \u0627\u0644\u0643\u0648\u062F \u0645\u0646 Sale-01 \u0625\u0644\u0649 Sale-18."
+            );
+            return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+          }
+          const meal = meals.find((m) => m.code === parsed.mealCode);
+          if (parsed.quantity) {
+            addOrMergeCartItem(session, {
+              mealCode: meal.code,
+              quantity: parsed.quantity,
+              drinkOption: parsed.drinkOption || "standard",
+              orientalSweetOption: parsed.orientalSweetOption || "none"
+            });
+            session.pendingMealCode = void 0;
+            session.pendingQuantity = void 0;
+            session.pendingDrinkOption = void 0;
+            session.editingCartIndex = void 0;
+            session.step = "CART_REVIEW";
+            await messengerSessionStore.saveSessionAsync(session);
+            const cartReply = buildCartReviewReply(
+              session.items,
+              meals,
+              `\u2705 \u062A\u0645\u062A \u0625\u0636\u0627\u0641\u0629 ${meal.code} \u0644\u0644\u0633\u0644\u0629 \u0628\u0646\u062C\u0627\u062D.`
+            );
+            const replySent3 = await dispatchReply(
+              cartReply.text,
+              cartReply.quickReplies,
+              true,
+              cartReply.attachment
+            );
+            return {
+              handled: true,
+              psid,
+              step: session.step,
+              action: "ITEM_ADDED",
+              totalDistributorPrice: cartReply.summary.totalDistributorPrice,
+              replySent: replySent3
+            };
+          }
+          session.pendingMealCode = meal.code;
+          session.selectedCategory = meal.category;
+          session.step = "SELECTING_QTY";
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent2 = await dispatchReply(
+            `\u2705 \u062A\u0645 \u0627\u062E\u062A\u064A\u0627\u0631: ${meal.code} \u2014 ${meal.name}
 \u0627\u0644\u0645\u0643\u0648\u0646\u0627\u062A: ${meal.ingredients}
 \u0627\u0644\u0633\u0639\u0631 \u0627\u0644\u0645\u0639\u062A\u0645\u062F: ${meal.distributorPrice} \u062C\u0646\u064A\u0647 \u0644\u0644\u0648\u062C\u0628\u0629
 
 \u0643\u0645 \u0639\u062F\u062F \u0627\u0644\u0648\u062C\u0628\u0627\u062A \u0627\u0644\u0645\u0637\u0644\u0648\u0628 \u0645\u0646 \u0647\u0630\u0627 \u0627\u0644\u0635\u0646\u0641\u061F
 \u064A\u0645\u0643\u0646\u0643 \u0627\u062E\u062A\u064A\u0627\u0631 \u0639\u062F\u062F \u0633\u0631\u064A\u0639 \u0628\u0627\u0644\u0623\u0633\u0641\u0644 \u0623\u0648 \u0643\u062A\u0627\u0628\u0629 \u0623\u064A \u0631\u0642\u0645 (\u0645\u062B\u0627\u0644: 50):`,
-        [
-          { content_type: "text", title: "50 \u0648\u062C\u0628\u0629", payload: "SELECT_QTY:50" },
-          { content_type: "text", title: "75 \u0648\u062C\u0628\u0629", payload: "SELECT_QTY:75" },
-          { content_type: "text", title: "100 \u0648\u062C\u0628\u0629", payload: "SELECT_QTY:100" },
-          { content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0642\u0627\u0626\u0645\u0629", payload: "BACK_TO_MENU" },
-          { content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0623\u0642\u0633\u0627\u0645", payload: "BACK_TO_CATEGORIES" }
-        ]
-      );
-      return { handled: true, psid, step: session.step, action: "MEAL_SELECTED", replySent: replySent2 };
-    }
-    if (session.step === "SELECTING_QTY" && session.pendingMealCode) {
-      const qtySource = command.startsWith("SELECT_QTY:") ? command.slice("SELECT_QTY:".length).trim() : command;
-      const qtyNum = Number(normalizeArabicDigits(qtySource).replace(/[^\d]/g, ""));
-      if (!Number.isFinite(qtyNum) || qtyNum <= 0 || qtyNum > 5e3) {
-        const replySent3 = await dispatchReply(
-          "\u064A\u0631\u062C\u0649 \u0625\u062F\u062E\u0627\u0644 \u0639\u062F\u062F \u0635\u062D\u064A\u062D \u0644\u0644\u0648\u062C\u0628\u0627\u062A (\u0645\u062B\u0627\u0644: 50 \u0623\u0648 25) \u0623\u0648 \u0627\u0633\u062A\u062E\u062F\u0627\u0645 \u0623\u0632\u0631\u0627\u0631 \u0627\u0644\u062A\u0646\u0642\u0644 \u0628\u0627\u0644\u0623\u0633\u0641\u0644:",
-          [
-            { content_type: "text", title: "50 \u0648\u062C\u0628\u0629", payload: "SELECT_QTY:50" },
-            { content_type: "text", title: "75 \u0648\u062C\u0628\u0629", payload: "SELECT_QTY:75" },
-            { content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0642\u0627\u0626\u0645\u0629", payload: "BACK_TO_MENU" }
-          ]
-        );
-        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
-      }
-      session.pendingQuantity = Math.floor(qtyNum);
-      session.step = "SELECTING_DRINK";
-      await messengerSessionStore.saveSessionAsync(session);
-      const replySent2 = await dispatchReply(
-        `\u062A\u0645 \u062A\u062D\u062F\u064A\u062F ${session.pendingQuantity} \u0648\u062C\u0628\u0629 \u0645\u0646 ${session.pendingMealCode}.
+            [
+              { content_type: "text", title: "50 \u0648\u062C\u0628\u0629", payload: "SELECT_QTY:50" },
+              { content_type: "text", title: "75 \u0648\u062C\u0628\u0629", payload: "SELECT_QTY:75" },
+              { content_type: "text", title: "100 \u0648\u062C\u0628\u0629", payload: "SELECT_QTY:100" },
+              { content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0642\u0627\u0626\u0645\u0629", payload: "BACK_TO_MENU" },
+              { content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0623\u0642\u0633\u0627\u0645", payload: "BACK_TO_CATEGORIES" }
+            ]
+          );
+          return { handled: true, psid, step: session.step, action: "MEAL_SELECTED", replySent: replySent2 };
+        }
+        if (session.step === "SELECTING_QTY" && session.pendingMealCode) {
+          const qtySource = command.startsWith("SELECT_QTY:") ? command.slice("SELECT_QTY:".length).trim() : command;
+          const qtyNum = Number(normalizeArabicDigits(qtySource).replace(/[^\d]/g, ""));
+          if (!Number.isFinite(qtyNum) || qtyNum <= 0 || qtyNum > 5e3) {
+            const replySent3 = await dispatchReply(
+              "\u064A\u0631\u062C\u0649 \u0625\u062F\u062E\u0627\u0644 \u0639\u062F\u062F \u0635\u062D\u064A\u062D \u0644\u0644\u0648\u062C\u0628\u0627\u062A (\u0645\u062B\u0627\u0644: 50 \u0623\u0648 25) \u0623\u0648 \u0627\u0633\u062A\u062E\u062F\u0627\u0645 \u0623\u0632\u0631\u0627\u0631 \u0627\u0644\u062A\u0646\u0642\u0644 \u0628\u0627\u0644\u0623\u0633\u0641\u0644:",
+              [
+                { content_type: "text", title: "50 \u0648\u062C\u0628\u0629", payload: "SELECT_QTY:50" },
+                { content_type: "text", title: "75 \u0648\u062C\u0628\u0629", payload: "SELECT_QTY:75" },
+                { content_type: "text", title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0642\u0627\u0626\u0645\u0629", payload: "BACK_TO_MENU" }
+              ]
+            );
+            return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+          }
+          session.pendingQuantity = Math.floor(qtyNum);
+          session.step = "SELECTING_DRINK";
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent2 = await dispatchReply(
+            `\u062A\u0645 \u062A\u062D\u062F\u064A\u062F ${session.pendingQuantity} \u0648\u062C\u0628\u0629 \u0645\u0646 ${session.pendingMealCode}.
 \u0627\u062E\u062A\u0631 \u062A\u0641\u0636\u064A\u0644 \u0627\u0644\u0645\u0634\u0631\u0648\u0628:`,
-        [
-          { content_type: "text", title: "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 (\u0645\u062C\u0627\u0646\u064A)", payload: "DRINK:standard" },
-          { content_type: "text", title: "\u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631 (-5 \u062C)", payload: "DRINK:no_juice" },
-          { content_type: "text", title: "\u0628\u064A\u0628\u0633\u064A (+10 \u062C)", payload: "DRINK:pepsi" }
-        ]
-      );
-      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
-    }
-    if (session.step === "SELECTING_DRINK" && session.pendingMealCode && session.pendingQuantity) {
-      let drink = null;
-      if (command === "DRINK:standard" || /عصير\s*بخيرة|مجاني|standard/i.test(lowerCmd)) {
-        drink = "standard";
-      } else if (command === "DRINK:no_juice" || /بدون\s*عصير|no_juice/i.test(lowerCmd)) {
-        drink = "no_juice";
-      } else if (command === "DRINK:pepsi" || /بيبسي|pepsi/i.test(lowerCmd)) {
-        drink = "pepsi";
-      }
-      if (!drink) {
-        const replySent3 = await dispatchReply("\u0627\u062E\u062A\u0631 \u0623\u062D\u062F \u062E\u064A\u0627\u0631\u0627\u062A \u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0627\u0644\u062A\u0627\u0644\u064A\u0629:", [
-          { content_type: "text", title: "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 (\u0645\u062C\u0627\u0646\u064A)", payload: "DRINK:standard" },
-          { content_type: "text", title: "\u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631 (-5 \u062C)", payload: "DRINK:no_juice" },
-          { content_type: "text", title: "\u0628\u064A\u0628\u0633\u064A (+10 \u062C)", payload: "DRINK:pepsi" }
-        ]);
-        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
-      }
-      session.pendingDrinkOption = drink;
-      session.step = "SELECTING_SWEET";
-      await messengerSessionStore.saveSessionAsync(session);
-      const replySent2 = await dispatchReply(
-        "\u0647\u0644 \u062A\u0631\u063A\u0628 \u0641\u064A \u0625\u0636\u0627\u0641\u0629 \u062D\u0644\u0648\u0649 \u0634\u0631\u0642\u064A \u0644\u0644\u0639\u0644\u0628\u0629\u061F",
-        [
-          { content_type: "text", title: "\u0628\u062F\u0648\u0646 \u062D\u0644\u0648\u0649 \u0634\u0631\u0642\u064A", payload: "SWEET:none" },
-          { content_type: "text", title: "\u0625\u0636\u0627\u0641\u0629 \u0634\u0631\u0642\u064A (+20 \u062C)", payload: "SWEET:add_with_juice" },
-          { content_type: "text", title: "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 (+15 \u062C)", payload: "SWEET:replace_juice" }
-        ]
-      );
-      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
-    }
-    if (session.step === "SELECTING_SWEET" && session.pendingMealCode && session.pendingQuantity) {
-      let sweet = null;
-      if (command === "SWEET:none" || /بدون\s*حلو|لا|none/i.test(lowerCmd)) {
-        sweet = "none";
-      } else if (command === "SWEET:add_with_juice" || /اضافة|إضافة|20|add_with_juice/i.test(lowerCmd)) {
-        sweet = "add_with_juice";
-      } else if (command === "SWEET:replace_juice" || /استبدال|15|replace_juice/i.test(lowerCmd)) {
-        sweet = "replace_juice";
-      }
-      if (!sweet) {
-        const replySent3 = await dispatchReply("\u0627\u062E\u062A\u0631 \u0623\u062D\u062F \u062E\u064A\u0627\u0631\u0627\u062A \u0627\u0644\u062D\u0644\u0648\u0649 \u0627\u0644\u0634\u0631\u0642\u064A:", [
-          { content_type: "text", title: "\u0628\u062F\u0648\u0646 \u062D\u0644\u0648\u0649 \u0634\u0631\u0642\u064A", payload: "SWEET:none" },
-          { content_type: "text", title: "\u0625\u0636\u0627\u0641\u0629 \u0634\u0631\u0642\u064A (+20 \u062C)", payload: "SWEET:add_with_juice" },
-          { content_type: "text", title: "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 (+15 \u062C)", payload: "SWEET:replace_juice" }
-        ]);
-        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
-      }
-      session.items.push({
-        mealCode: session.pendingMealCode,
-        quantity: session.pendingQuantity,
-        drinkOption: session.pendingDrinkOption || "standard",
-        orientalSweetOption: sweet
-      });
-      session.pendingMealCode = void 0;
-      session.pendingQuantity = void 0;
-      session.pendingDrinkOption = void 0;
-      session.step = "CART_REVIEW";
-      await messengerSessionStore.saveSessionAsync(session);
-      const summary = calculateMessengerCartPricing(session.items, meals);
-      const replySent2 = await dispatchReply(formatCartText(summary), [
-        { content_type: "text", title: "\u0625\u0636\u0627\u0641\u0629 \u0648\u062C\u0628\u0629 \u0623\u062E\u0631\u0649", payload: "ADD_MORE_MEALS" },
-        ...summary.meetsMinimumOrder ? [{ content_type: "text", title: "\u0625\u062A\u0645\u0627\u0645 \u0627\u0644\u0637\u0644\u0628", payload: "PROCEED_CHECKOUT" }] : []
-      ]);
-      return {
-        handled: true,
-        psid,
-        step: session.step,
-        action: "ITEM_ADDED",
-        totalDistributorPrice: summary.totalDistributorPrice,
-        replySent: replySent2
-      };
-    }
-    if (session.step === "COLLECT_NAME") {
-      if (rawText.length < 2) {
-        const replySent3 = await dispatchReply("\u064A\u0631\u062C\u0649 \u0625\u062F\u062E\u0627\u0644 \u0627\u0633\u0645 \u0627\u0644\u0639\u0645\u064A\u0644 \u0628\u0634\u0643\u0644 \u0635\u062D\u064A\u062D (\u062D\u0631\u0641\u0627\u0646 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644).");
-        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
-      }
-      session.customerName = rawText;
-      const next = promptNextMissingDetail(session);
-      session.step = next.step;
-      await messengerSessionStore.saveSessionAsync(session);
-      const replySent2 = await dispatchReply(next.text, next.quickReplies);
-      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
-    }
-    if (session.step === "COLLECT_PHONE") {
-      const phone = parseEgyptianPhone(rawText);
-      if (!phone) {
-        const replySent3 = await dispatchReply(
-          "\u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062A\u0641 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D. \u064A\u0631\u062C\u0649 \u0625\u062F\u062E\u0627\u0644 \u0631\u0642\u0645 \u0645\u0648\u0628\u0627\u064A\u0644 \u0645\u0635\u0631\u064A \u0635\u062D\u064A\u062D \u0645\u0643\u0648\u0646 \u0645\u0646 11 \u0631\u0642\u0645 (\u0645\u062B\u0627\u0644: 01000000001)."
+            [
+              { content_type: "text", title: "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 (\u0645\u062C\u0627\u0646\u064A)", payload: "DRINK:standard" },
+              { content_type: "text", title: "\u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631 (-5 \u062C)", payload: "DRINK:no_juice" },
+              { content_type: "text", title: "\u0628\u064A\u0628\u0633\u064A (+10 \u062C)", payload: "DRINK:pepsi" }
+            ]
+          );
+          return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+        }
+        if (session.step === "SELECTING_DRINK" && session.pendingMealCode && session.pendingQuantity) {
+          let drink = null;
+          if (command === "DRINK:standard" || /عصير\s*بخيرة|مجاني|standard/i.test(lowerCmd)) {
+            drink = "standard";
+          } else if (command === "DRINK:no_juice" || /بدون\s*عصير|no_juice/i.test(lowerCmd)) {
+            drink = "no_juice";
+          } else if (command === "DRINK:pepsi" || /بيبسي|pepsi/i.test(lowerCmd)) {
+            drink = "pepsi";
+          }
+          if (!drink) {
+            const replySent3 = await dispatchReply("\u0627\u062E\u062A\u0631 \u0623\u062D\u062F \u062E\u064A\u0627\u0631\u0627\u062A \u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0627\u0644\u062A\u0627\u0644\u064A\u0629:", [
+              { content_type: "text", title: "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 (\u0645\u062C\u0627\u0646\u064A)", payload: "DRINK:standard" },
+              { content_type: "text", title: "\u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631 (-5 \u062C)", payload: "DRINK:no_juice" },
+              { content_type: "text", title: "\u0628\u064A\u0628\u0633\u064A (+10 \u062C)", payload: "DRINK:pepsi" }
+            ]);
+            return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+          }
+          session.pendingDrinkOption = drink;
+          session.step = "SELECTING_SWEET";
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent2 = await dispatchReply(
+            "\u0647\u0644 \u062A\u0631\u063A\u0628 \u0641\u064A \u0625\u0636\u0627\u0641\u0629 \u062D\u0644\u0648\u0649 \u0634\u0631\u0642\u064A \u0644\u0644\u0639\u0644\u0628\u0629\u061F",
+            [
+              { content_type: "text", title: "\u0628\u062F\u0648\u0646 \u062D\u0644\u0648\u0649 \u0634\u0631\u0642\u064A", payload: "SWEET:none" },
+              { content_type: "text", title: "\u0625\u0636\u0627\u0641\u0629 \u0634\u0631\u0642\u064A (+20 \u062C)", payload: "SWEET:add_with_juice" },
+              { content_type: "text", title: "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 (+15 \u062C)", payload: "SWEET:replace_juice" }
+            ]
+          );
+          return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+        }
+        if (session.step === "SELECTING_SWEET" && session.pendingMealCode && session.pendingQuantity) {
+          let sweet = null;
+          if (command === "SWEET:none" || /بدون\s*حلو|لا|none/i.test(lowerCmd)) {
+            sweet = "none";
+          } else if (command === "SWEET:add_with_juice" || /اضافة|إضافة|20|add_with_juice/i.test(lowerCmd)) {
+            sweet = "add_with_juice";
+          } else if (command === "SWEET:replace_juice" || /استبدال|15|replace_juice/i.test(lowerCmd)) {
+            sweet = "replace_juice";
+          }
+          if (!sweet) {
+            const replySent3 = await dispatchReply("\u0627\u062E\u062A\u0631 \u0623\u062D\u062F \u062E\u064A\u0627\u0631\u0627\u062A \u0627\u0644\u062D\u0644\u0648\u0649 \u0627\u0644\u0634\u0631\u0642\u064A:", [
+              { content_type: "text", title: "\u0628\u062F\u0648\u0646 \u062D\u0644\u0648\u0649 \u0634\u0631\u0642\u064A", payload: "SWEET:none" },
+              { content_type: "text", title: "\u0625\u0636\u0627\u0641\u0629 \u0634\u0631\u0642\u064A (+20 \u062C)", payload: "SWEET:add_with_juice" },
+              { content_type: "text", title: "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 (+15 \u062C)", payload: "SWEET:replace_juice" }
+            ]);
+            return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+          }
+          addOrMergeCartItem(session, {
+            mealCode: session.pendingMealCode,
+            quantity: session.pendingQuantity,
+            drinkOption: session.pendingDrinkOption || "standard",
+            orientalSweetOption: sweet
+          });
+          session.pendingMealCode = void 0;
+          session.pendingQuantity = void 0;
+          session.pendingDrinkOption = void 0;
+          session.editingCartIndex = void 0;
+          session.step = "CART_REVIEW";
+          await messengerSessionStore.saveSessionAsync(session);
+          const cartReply = buildCartReviewReply(
+            session.items,
+            meals,
+            "\u2705 \u062A\u0645\u062A \u0625\u0636\u0627\u0641\u0629 \u0627\u0644\u0635\u0646\u0641 \u0625\u0644\u0649 \u0627\u0644\u0633\u0644\u0629."
+          );
+          const replySent2 = await dispatchReply(
+            cartReply.text,
+            cartReply.quickReplies,
+            true,
+            cartReply.attachment
+          );
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            action: "ITEM_ADDED",
+            totalDistributorPrice: cartReply.summary.totalDistributorPrice,
+            replySent: replySent2
+          };
+        }
+        if (session.step === "COLLECT_NAME") {
+          if (rawText.length < 2) {
+            const replySent3 = await dispatchReply("\u064A\u0631\u062C\u0649 \u0625\u062F\u062E\u0627\u0644 \u0627\u0633\u0645 \u0627\u0644\u0639\u0645\u064A\u0644 \u0628\u0634\u0643\u0644 \u0635\u062D\u064A\u062D (\u062D\u0631\u0641\u0627\u0646 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644).");
+            return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+          }
+          session.customerName = rawText;
+          const next = promptNextMissingDetail(session);
+          session.step = next.step;
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent2 = await dispatchReply(next.text, next.quickReplies);
+          return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+        }
+        if (session.step === "COLLECT_PHONE") {
+          const phone = parseEgyptianPhone(rawText);
+          if (!phone) {
+            const replySent3 = await dispatchReply(
+              "\u0631\u0642\u0645 \u0627\u0644\u0647\u0627\u062A\u0641 \u063A\u064A\u0631 \u0635\u062D\u064A\u062D. \u064A\u0631\u062C\u0649 \u0625\u062F\u062E\u0627\u0644 \u0631\u0642\u0645 \u0645\u0648\u0628\u0627\u064A\u0644 \u0645\u0635\u0631\u064A \u0635\u062D\u064A\u062D \u0645\u0643\u0648\u0646 \u0645\u0646 11 \u0631\u0642\u0645 (\u0645\u062B\u0627\u0644: 01000000001)."
+            );
+            return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+          }
+          session.customerPhone = phone;
+          const next = promptNextMissingDetail(session);
+          session.step = next.step;
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent2 = await dispatchReply(next.text, next.quickReplies);
+          return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+        }
+        if (session.step === "COLLECT_EVENT_NAME") {
+          const evName = command.startsWith("EVENT:") ? command.slice(6).trim() : rawText;
+          if (evName.length < 2) {
+            const replySent3 = await dispatchReply("\u064A\u0631\u062C\u0649 \u062A\u0648\u0636\u064A\u062D \u0646\u0648\u0639 \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629 (\u0645\u062B\u0627\u0644: \u0645\u0624\u062A\u0645\u0631\u060C \u062D\u0641\u0644\u060C \u0627\u062C\u062A\u0645\u0627\u0639).");
+            return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+          }
+          session.eventName = evName;
+          const next = promptNextMissingDetail(session);
+          session.step = next.step;
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent2 = await dispatchReply(next.text, next.quickReplies);
+          return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+        }
+        if (session.step === "COLLECT_EVENT_DATE") {
+          const parsedDate = parseExplicitDate(rawText);
+          if (!parsedDate) {
+            const replySent3 = await dispatchReply(
+              "\u062A\u0627\u0631\u064A\u062E \u063A\u064A\u0631 \u0635\u0627\u0644\u062D. \u064A\u0631\u062C\u0649 \u0643\u062A\u0627\u0628\u0629 \u0627\u0644\u062A\u0627\u0631\u064A\u062E \u0635\u0631\u0627\u062D\u0629\u064B \u0628\u0635\u064A\u063A\u0629 YYYY-MM-DD \u0623\u0648 DD/MM/YYYY (\u0645\u062B\u0627\u0644: 2026-12-25)."
+            );
+            return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+          }
+          session.eventDate = parsedDate;
+          const next = promptNextMissingDetail(session);
+          session.step = next.step;
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent2 = await dispatchReply(next.text, next.quickReplies);
+          return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+        }
+        if (session.step === "COLLECT_DELIVERY_TIME") {
+          const parsedTime = parseExplicitTime(rawText);
+          if (!parsedTime) {
+            const replySent3 = await dispatchReply(
+              "\u064A\u0631\u062C\u0649 \u062A\u062D\u062F\u064A\u062F \u0633\u0627\u0639\u0629 \u0627\u0644\u062A\u0633\u0644\u064A\u0645 \u0628\u0648\u0636\u0648\u062D (\u0645\u062B\u0627\u0644: 14:00 \u0623\u0648 2 \u0638\u0647\u0631\u0627\u064B)."
+            );
+            return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+          }
+          session.deliveryTime = parsedTime;
+          const next = promptNextMissingDetail(session);
+          session.step = next.step;
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent2 = await dispatchReply(next.text, next.quickReplies);
+          return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+        }
+        if (session.step === "COLLECT_GOVERNORATE") {
+          const gov = command.startsWith("GOV:") ? command.slice(4).trim() : rawText;
+          if (gov.length < 2) {
+            const replySent3 = await dispatchReply("\u064A\u0631\u062C\u0649 \u0625\u062F\u062E\u0627\u0644 \u0627\u0633\u0645 \u0627\u0644\u0645\u062D\u0627\u0641\u0638\u0629 \u0628\u0634\u0643\u0644 \u0635\u062D\u064A\u062D.");
+            return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+          }
+          session.deliveryGovernorate = gov;
+          const next = promptNextMissingDetail(session);
+          session.step = next.step;
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent2 = await dispatchReply(next.text, next.quickReplies);
+          return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+        }
+        if (session.step === "COLLECT_ADDRESS") {
+          if (rawText.length < 5) {
+            const replySent3 = await dispatchReply("\u064A\u0631\u062C\u0649 \u0625\u062F\u062E\u0627\u0644 \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u062A\u0633\u0644\u064A\u0645 \u0627\u0644\u062A\u0641\u0635\u064A\u0644\u064A (5 \u0623\u062D\u0631\u0641 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644).");
+            return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+          }
+          session.deliveryAddress = rawText;
+          const next = promptNextMissingDetail(session);
+          session.step = next.step;
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent2 = await dispatchReply(next.text, next.quickReplies);
+          return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+        }
+        if (session.step === "COLLECT_NOTES") {
+          if (command === "KEEP_NOTES") {
+            session.notes = session.notes || "";
+          } else {
+            session.notes = command === "SKIP_NOTES" || /^(لا يوجد|تخطي|لا|skip|none)$/i.test(command) ? "" : rawText;
+          }
+          const summary = calculateMessengerCartPricing(session.items, meals);
+          if (!summary.meetsMinimumOrder || !hasRequiredDeliveryDetails(session)) {
+            const next = promptNextMissingDetail(session);
+            session.step = next.step;
+            await messengerSessionStore.saveSessionAsync(session);
+            const replySent3 = await dispatchReply(next.text, next.quickReplies);
+            return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent3 };
+          }
+          session.step = "AWAITING_CONFIRMATION";
+          await messengerSessionStore.saveSessionAsync(session);
+          const replySent2 = await dispatchReply(formatFinalSummaryMessage(session, summary), [
+            { content_type: "text", title: "\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062D\u062C\u0632", payload: "CONFIRM_BOOKING" },
+            { content_type: "text", title: "\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0633\u0644\u0629", payload: "EDIT" },
+            { content_type: "text", title: "\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A", payload: "EDIT_DETAILS" },
+            { content_type: "text", title: "\u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u062D\u062C\u0632", payload: "CANCEL_BOOKING" }
+          ]);
+          return {
+            handled: true,
+            psid,
+            step: session.step,
+            action: "SUMMARY_SHOWN",
+            totalDistributorPrice: summary.totalDistributorPrice,
+            replySent: replySent2
+          };
+        }
+        const fallbackWelcome = buildWelcomeCategoryReply(
+          "\u0644\u0628\u062F\u0621 \u0627\u0644\u062D\u062C\u0632 \u0627\u062E\u062A\u0631 \u0627\u0644\u0642\u0633\u0645 \u0627\u0644\u0645\u0637\u0644\u0648\u0628 \u0623\u0648 \u0627\u0636\u063A\u0637 \u0639\u0644\u0649 \u0627\u0644\u0632\u0631 \u0623\u062F\u0646\u0627\u0647:"
         );
-        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
-      }
-      session.customerPhone = phone;
-      const next = promptNextMissingDetail(session);
-      session.step = next.step;
-      await messengerSessionStore.saveSessionAsync(session);
-      const replySent2 = await dispatchReply(next.text, next.quickReplies);
-      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
-    }
-    if (session.step === "COLLECT_EVENT_NAME") {
-      if (rawText.length < 2) {
-        const replySent3 = await dispatchReply("\u064A\u0631\u062C\u0649 \u062A\u0648\u0636\u064A\u062D \u0646\u0648\u0639 \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629 (\u0645\u062B\u0627\u0644: \u0645\u0624\u062A\u0645\u0631\u060C \u062D\u0641\u0644\u060C \u0627\u062C\u062A\u0645\u0627\u0639).");
-        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
-      }
-      session.eventName = rawText;
-      const next = promptNextMissingDetail(session);
-      session.step = next.step;
-      await messengerSessionStore.saveSessionAsync(session);
-      const replySent2 = await dispatchReply(next.text, next.quickReplies);
-      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
-    }
-    if (session.step === "COLLECT_EVENT_DATE") {
-      const parsedDate = parseExplicitDate(rawText);
-      if (!parsedDate) {
-        const replySent3 = await dispatchReply(
-          "\u062A\u0627\u0631\u064A\u062E \u063A\u064A\u0631 \u0635\u0627\u0644\u062D. \u064A\u0631\u062C\u0649 \u0643\u062A\u0627\u0628\u0629 \u0627\u0644\u062A\u0627\u0631\u064A\u062E \u0635\u0631\u0627\u062D\u0629\u064B \u0628\u0635\u064A\u063A\u0629 YYYY-MM-DD \u0623\u0648 DD/MM/YYYY (\u0645\u062B\u0627\u0644: 2026-12-25)."
+        const replySent = await dispatchReply(
+          fallbackWelcome.text,
+          [
+            { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
+            ...fallbackWelcome.quickReplies
+          ],
+          true,
+          fallbackWelcome.attachment
         );
-        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+        return {
+          handled: true,
+          psid,
+          step: session.step,
+          action: "GREETING",
+          replySent
+        };
+      })();
+      if (lastDeliveryFailed) {
+        flowResult.deliveryFailed = true;
       }
-      session.eventDate = parsedDate;
-      const next = promptNextMissingDetail(session);
-      session.step = next.step;
-      await messengerSessionStore.saveSessionAsync(session);
-      const replySent2 = await dispatchReply(next.text, next.quickReplies);
-      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
-    }
-    if (session.step === "COLLECT_DELIVERY_TIME") {
-      const parsedTime = parseExplicitTime(rawText);
-      if (!parsedTime) {
-        const replySent3 = await dispatchReply(
-          "\u064A\u0631\u062C\u0649 \u062A\u062D\u062F\u064A\u062F \u0633\u0627\u0639\u0629 \u0627\u0644\u062A\u0633\u0644\u064A\u0645 \u0628\u0648\u0636\u0648\u062D (\u0645\u062B\u0627\u0644: 14:00 \u0623\u0648 2 \u0638\u0647\u0631\u0627\u064B)."
-        );
-        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+      if (eventClaimed && eventKey && flowResult.action === "DB_ERROR") {
+        await messengerSessionStore.releaseEventClaimAsync(psid, eventKey);
       }
-      session.deliveryTime = parsedTime;
-      const next = promptNextMissingDetail(session);
-      session.step = next.step;
-      await messengerSessionStore.saveSessionAsync(session);
-      const replySent2 = await dispatchReply(next.text, next.quickReplies);
-      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
-    }
-    if (session.step === "COLLECT_GOVERNORATE") {
-      const gov = command.startsWith("GOV:") ? command.slice(4).trim() : rawText;
-      if (gov.length < 2) {
-        const replySent3 = await dispatchReply("\u064A\u0631\u062C\u0649 \u0625\u062F\u062E\u0627\u0644 \u0627\u0633\u0645 \u0627\u0644\u0645\u062D\u0627\u0641\u0638\u0629 \u0628\u0634\u0643\u0644 \u0635\u062D\u064A\u062D.");
-        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
+      return flowResult;
+    } catch (unexpectedErr) {
+      if (eventClaimed && eventKey) {
+        await messengerSessionStore.releaseEventClaimAsync(psid, eventKey);
       }
-      session.deliveryGovernorate = gov;
-      const next = promptNextMissingDetail(session);
-      session.step = next.step;
-      await messengerSessionStore.saveSessionAsync(session);
-      const replySent2 = await dispatchReply(next.text, next.quickReplies);
-      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
+      throw unexpectedErr;
+    } finally {
+      await messengerSessionStore.releasePsidLockAsync(psidLock);
     }
-    if (session.step === "COLLECT_ADDRESS") {
-      if (rawText.length < 5) {
-        const replySent3 = await dispatchReply("\u064A\u0631\u062C\u0649 \u0625\u062F\u062E\u0627\u0644 \u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u062A\u0633\u0644\u064A\u0645 \u0627\u0644\u062A\u0641\u0635\u064A\u0644\u064A (5 \u0623\u062D\u0631\u0641 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644).");
-        return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
-      }
-      session.deliveryAddress = rawText;
-      const next = promptNextMissingDetail(session);
-      session.step = next.step;
-      await messengerSessionStore.saveSessionAsync(session);
-      const replySent2 = await dispatchReply(next.text, next.quickReplies);
-      return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
-    }
-    if (session.step === "COLLECT_NOTES") {
-      session.notes = command === "SKIP_NOTES" || /^(لا يوجد|تخطي|لا|skip|none)$/i.test(command) ? "" : rawText;
-      const summary = calculateMessengerCartPricing(session.items, meals);
-      if (!summary.meetsMinimumOrder || !hasRequiredDeliveryDetails(session)) {
-        const next = promptNextMissingDetail(session);
-        session.step = next.step;
-        await messengerSessionStore.saveSessionAsync(session);
-        const replySent3 = await dispatchReply(next.text, next.quickReplies);
-        return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent3 };
-      }
-      session.step = "AWAITING_CONFIRMATION";
-      await messengerSessionStore.saveSessionAsync(session);
-      const replySent2 = await dispatchReply(formatFinalSummaryMessage(session, summary), [
-        { content_type: "text", title: "\u062A\u0623\u0643\u064A\u062F \u0627\u0644\u062D\u062C\u0632", payload: "CONFIRM_BOOKING" },
-        { content_type: "text", title: "\u062A\u0639\u062F\u064A\u0644", payload: "EDIT" },
-        { content_type: "text", title: "\u0625\u0644\u063A\u0627\u0621 \u0627\u0644\u062D\u062C\u0632", payload: "CANCEL_BOOKING" }
-      ]);
-      return {
-        handled: true,
-        psid,
-        step: session.step,
-        action: "SUMMARY_SHOWN",
-        totalDistributorPrice: summary.totalDistributorPrice,
-        replySent: replySent2
-      };
-    }
-    const fallbackWelcome = buildWelcomeCategoryReply(
-      "\u0644\u0628\u062F\u0621 \u0627\u0644\u062D\u062C\u0632 \u0627\u062E\u062A\u0631 \u0627\u0644\u0642\u0633\u0645 \u0627\u0644\u0645\u0637\u0644\u0648\u0628 \u0623\u0648 \u0627\u0636\u063A\u0637 \u0639\u0644\u0649 \u0627\u0644\u0632\u0631 \u0623\u062F\u0646\u0627\u0647:"
-    );
-    const replySent = await dispatchReply(
-      fallbackWelcome.text,
-      [
-        { content_type: "text", title: "\u0628\u062F\u0621 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F", payload: "START_BOOKING" },
-        ...fallbackWelcome.quickReplies
-      ],
-      true,
-      fallbackWelcome.attachment
-    );
-    return {
-      handled: true,
-      psid,
-      step: session.step,
-      action: "GREETING",
-      replySent
-    };
-  } finally {
-    messengerSessionStore.releaseLock(lockKey);
-  }
+  });
 }
 
 // src/server/messengerWebhook.ts
@@ -9125,7 +10781,53 @@ apiRouter.get("/bookings/track", async (req, res) => {
       res.status(404).json({ error: "\u0644\u0645 \u064A\u062A\u0645 \u0627\u0644\u0639\u062B\u0648\u0631 \u0639\u0644\u0649 \u062D\u062C\u0632 \u064A\u0637\u0627\u0628\u0642 \u0647\u0630\u0627 \u0627\u0644\u0631\u0642\u0645\u060C \u064A\u0631\u062C\u0649 \u0627\u0644\u062A\u0623\u0643\u062F \u0645\u0646 \u0643\u062A\u0627\u0628\u0629 \u0631\u0642\u0645 \u0627\u0644\u062D\u062C\u0632 \u0623\u0648 \u0631\u0645\u0632 \u0627\u0644\u062A\u062D\u0642\u0642 \u0628\u0634\u0643\u0644 \u0635\u062D\u064A\u062D." });
       return;
     }
-    res.json({ success: true, booking });
+    const publicBooking = {
+      id: booking.id,
+      bookingCode: booking.bookingCode,
+      securityCode: booking.securityCode,
+      customerName: booking.customerName,
+      customerPhone: booking.customerPhone,
+      customerWhatsapp: booking.customerWhatsapp,
+      preferredContact: booking.preferredContact,
+      eventName: booking.eventName,
+      eventDate: booking.eventDate,
+      deliveryTime: booking.deliveryTime,
+      deliveryGovernorate: booking.deliveryGovernorate,
+      deliveryAddress: booking.deliveryAddress,
+      notes: booking.notes || "",
+      totalMealsCount: booking.totalMealsCount,
+      totalDistributorPrice: booking.totalDistributorPrice,
+      paidAmount: booking.paidAmount,
+      remainingAmount: booking.remainingAmount,
+      status: booking.status,
+      statusNotes: booking.statusNotes || "",
+      version: booking.version,
+      createdAt: booking.createdAt,
+      updatedAt: booking.updatedAt,
+      items: (booking.items || []).map((it) => ({
+        mealId: it.mealId,
+        mealCode: it.mealCode,
+        mealName: it.mealName,
+        category: it.category,
+        ingredients: it.ingredients,
+        quantity: it.quantity,
+        drinkOption: it.drinkOption,
+        orientalSweetOption: it.orientalSweetOption || "none",
+        ...it.orientalSweetLabel ? { orientalSweetLabel: it.orientalSweetLabel } : {},
+        baseDistributorPrice: it.baseDistributorPrice,
+        unitDistributorPrice: it.unitDistributorPrice,
+        totalDistributorPrice: it.totalDistributorPrice
+      })),
+      payments: (booking.payments || []).map((p) => ({
+        id: p.id,
+        bookingId: p.bookingId,
+        amount: p.amount,
+        method: p.method,
+        date: p.date,
+        createdAt: p.createdAt
+      }))
+    };
+    res.json({ success: true, booking: publicBooking });
   } catch (err) {
     res.status(500).json({ error: err.message || "\u062E\u0637\u0623 \u0623\u062B\u0646\u0627\u0621 \u0627\u0644\u0627\u0633\u062A\u0639\u0644\u0627\u0645 \u0639\u0646 \u0627\u0644\u062D\u062C\u0632" });
   }

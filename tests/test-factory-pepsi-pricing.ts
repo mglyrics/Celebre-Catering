@@ -25,9 +25,11 @@ async function runTests() {
   // Verify constant definition
   assert(
     FACTORY_PEPSI_ACCOUNTING.juiceCostDeduction === 5 &&
+    FACTORY_PEPSI_ACCOUNTING.packageCostDeduction === 1 &&
+    FACTORY_PEPSI_ACCOUNTING.totalJuiceDeduction === 6 &&
     FACTORY_PEPSI_ACCOUNTING.pepsiCostAddition === 10 &&
-    FACTORY_PEPSI_ACCOUNTING.netAdjustment === 5,
-    'ثوابت معادلة البيبسي للمصنع: خصم 5 ج (عصير) وإضافة 10 ج (بيبسي) = صافي +5 ج'
+    FACTORY_PEPSI_ACCOUNTING.netAdjustment === 4,
+    'ثوابت معادلة البيبسي للمصنع: خصم 5 ج (عصير) و1 ج (عبوة) = 6 ج، وإضافة 10 ج (بيبسي) = صافي +4 ج'
   );
 
   // Get meal Sale-12 (باتية) whose base factory price is exactly 32 EGP
@@ -117,19 +119,19 @@ async function runTests() {
     'إجمالي صنف العصير القياسي للمصنع = 20 * 32 = 640 ج'
   );
 
-  // Case 3: Base 32 + No Juice -> no Pepsi added (32 - 5 = 27 EGP)
+  // Case 3: Base 32 + No Juice -> no Pepsi added (32 - 6 = 26 EGP)
   assert(
-    noJuiceItem !== undefined && noJuiceItem.unitFactoryPrice === 27,
-    'الحالة 3: وجبة تم حذف العصير منها دون استبداله: لا يضاف سعر البيبسي (27 ج بدلاً من 32 ج أو 36 ج)',
+    noJuiceItem !== undefined && noJuiceItem.unitFactoryPrice === 26,
+    'الحالة 3: وجبة تم حذف العصير منها دون استبداله: لا يضاف سعر البيبسي (26 ج بدلاً من 32 ج أو 36 ج)',
     `سعر الوحدة للمصنع: ${noJuiceItem?.unitFactoryPrice} ج`
   );
   assert(
-    noJuiceItem?.totalFactoryPrice === 10 * 27,
-    'إجمالي صنف بدون عصير للمصنع = 10 * 27 = 270 ج'
+    noJuiceItem?.totalFactoryPrice === 10 * 26,
+    'إجمالي صنف بدون عصير للمصنع = 10 * 26 = 260 ج'
   );
 
   // Overall factory cost
-  const expectedFactoryTotal = (20 * 36) + (20 * 32) + (10 * 27); // 720 + 640 + 270 = 1630
+  const expectedFactoryTotal = (20 * 36) + (20 * 32) + (10 * 26); // 720 + 640 + 260 = 1620
   assert(
     preview.totalFactoryCost === expectedFactoryTotal,
     'إجمالي تكلفة أمر المصنع بعد تطبيق التعديلات صحيح بالكامل',

@@ -23,13 +23,17 @@ async function runComprehensiveFactoryTests() {
   }
 
   try {
-    // Clean up any test factory payments from previous runs
+    // Clean up any test factory payments from previous runs (respecting CELEBRE_TEST_DB_DIR)
     const fs = await import('fs');
+    const path = await import('path');
+    const dbFilePath = process.env.CELEBRE_TEST_DB_DIR
+      ? path.resolve(process.env.CELEBRE_TEST_DB_DIR, 'db.json')
+      : path.resolve(process.cwd(), 'data', 'db.json');
     try {
-      const dbRaw = JSON.parse(fs.readFileSync('data/db.json', 'utf8'));
+      const dbRaw = JSON.parse(fs.readFileSync(dbFilePath, 'utf8'));
       if (dbRaw.factoryPayments) {
         dbRaw.factoryPayments = dbRaw.factoryPayments.filter((p: any) => !p.receiptNumber?.includes('-FO-'));
-        fs.writeFileSync('data/db.json', JSON.stringify(dbRaw, null, 2), 'utf8');
+        fs.writeFileSync(dbFilePath, JSON.stringify(dbRaw, null, 2), 'utf8');
       }
     } catch {}
 
@@ -52,9 +56,11 @@ async function runComprehensiveFactoryTests() {
 
     assert(
       FACTORY_PEPSI_ACCOUNTING.juiceCostDeduction === 5 &&
+      FACTORY_PEPSI_ACCOUNTING.packageCostDeduction === 1 &&
+      FACTORY_PEPSI_ACCOUNTING.totalJuiceDeduction === 6 &&
       FACTORY_PEPSI_ACCOUNTING.pepsiCostAddition === 10 &&
-      FACTORY_PEPSI_ACCOUNTING.netAdjustment === 5,
-      'معادلة المصنع المعتمدة: خصم 5 ج (عصير) + إضافة 10 ج (بيبسي) = صافي +5 ج'
+      FACTORY_PEPSI_ACCOUNTING.netAdjustment === 4,
+      'معادلة المصنع المعتمدة: خصم 5 ج (عصير) و1 ج (عبوة) = 6 ج، وإضافة 10 ج (بيبسي) = صافي +4 ج'
     );
 
     // ------------------------------------------------------------------------
@@ -85,24 +91,24 @@ async function runComprehensiveFactoryTests() {
     });
 
     // ------------------------------------------------------------------------
-    // [اختبار 1]: حذف العصير: خصم 5 جنيهات من سعر المصنع فقط
+    // [اختبار 1]: حذف العصير: خصم 6 جنيهات (5 عصير + 1 عبوة) من سعر المصنع فقط
     // ------------------------------------------------------------------------
     const preview = await db.getFactoryOrderPreview(testBooking.id);
     const noJuiceFactItem = preview.items.find(it => it.drinkOption === 'no_juice');
     assert(
-      noJuiceFactItem !== undefined && noJuiceFactItem.unitFactoryPrice === (baseFactPrice - 5),
-      'اختبار 1: حذف العصير -> خصم 5 ج من سعر المصنع فقط (32 - 5 = 27 ج)',
-      `سعر الوحدة للمصنع بدون عصير: ${noJuiceFactItem?.unitFactoryPrice} ج (المتوقع: 27 ج)`
+      noJuiceFactItem !== undefined && noJuiceFactItem.unitFactoryPrice === (baseFactPrice - FACTORY_PEPSI_ACCOUNTING.totalJuiceDeduction),
+      'اختبار 1: حذف العصير -> خصم 6 ج (5 عصير + 1 عبوة) من سعر المصنع فقط (32 - 6 = 26 ج)',
+      `سعر الوحدة للمصنع بدون عصير: ${noJuiceFactItem?.unitFactoryPrice} ج (المتوقع: 26 ج)`
     );
 
     // ------------------------------------------------------------------------
-    // [اختبار 2]: استبدال العصير ببيبسي: خصم 5 وإضافة 10 جنيهات (صافي +5 ج)
+    // [اختبار 2]: استبدال العصير ببيبسي: خصم 6 وإضافة 10 جنيهات (صافي +4 ج)
     // ------------------------------------------------------------------------
     const pepsiFactItem = preview.items.find(it => it.drinkOption === 'pepsi');
     assert(
-      pepsiFactItem !== undefined && pepsiFactItem.unitFactoryPrice === (baseFactPrice + 5),
-      'اختبار 2: استبدال العصير ببيبسي -> خصم 5 وإضافة 10 ج (32 - 5 + 10 = 37 ج)',
-      `سعر الوحدة للمصنع مع البيبسي: ${pepsiFactItem?.unitFactoryPrice} ج (المتوقع: 37 ج)`
+      pepsiFactItem !== undefined && pepsiFactItem.unitFactoryPrice === (baseFactPrice + FACTORY_PEPSI_ACCOUNTING.netAdjustment),
+      'اختبار 2: استبدال العصير ببيبسي -> خصم 6 وإضافة 10 ج (32 - 6 + 10 = 36 ج)',
+      `سعر الوحدة للمصنع مع البيبسي: ${pepsiFactItem?.unitFactoryPrice} ج (المتوقع: 36 ج)`
     );
 
     // العصير القياسي يظل 32 ج دون أي زيادة أو خصم
@@ -129,14 +135,14 @@ async function runComprehensiveFactoryTests() {
     );
 
     // حساب إجمالي المصنع المتوقع:
-    // 20 * 37 = 740 ج
+    // 20 * 36 = 720 ج
     // 20 * 32 = 640 ج
-    // 10 * 27 = 270 ج
-    // الإجمالي = 740 + 640 + 270 = 1650 ج
-    const expectedFactoryCost = (20 * 37) + (20 * 32) + (10 * 27);
+    // 10 * 26 = 260 ج
+    // الإجمالي = 720 + 640 + 260 = 1620 ج
+    const expectedFactoryCost = (20 * 36) + (20 * 32) + (10 * 26);
     assert(
       preview.totalFactoryCost === expectedFactoryCost,
-      'إجمالي تكلفة أمر المصنع المالي بعد تطبيق القواعد = 1650 ج.م',
+      'إجمالي تكلفة أمر المصنع المالي بعد تطبيق القواعد = 1620 ج.م',
       `إجمالي المصنع: ${preview.totalFactoryCost} ج.م (المتوقع: ${expectedFactoryCost} ج.م)`
     );
 
@@ -152,7 +158,7 @@ async function runComprehensiveFactoryTests() {
       factoryOrder.paidToFactoryAmount === 0 &&
       factoryOrder.remainingToFactoryAmount === expectedFactoryCost &&
       factoryOrder.paymentStatus === 'UNPAID',
-      'إصدار أمر التشغيل بالقيم المالية الأولية الصحيحة: تكلفة 1650 ج، مسدد 0 ج، متبقي 1650 ج، الحالة UNPAID'
+      'إصدار أمر التشغيل بالقيم المالية الأولية الصحيحة: تكلفة 1620 ج، مسدد 0 ج، متبقي 1620 ج، الحالة UNPAID'
     );
 
     // ------------------------------------------------------------------------
@@ -171,7 +177,7 @@ async function runComprehensiveFactoryTests() {
     assert(
       rec1.payment.amount === 650 &&
       rec1.factoryOrder.paidToFactoryAmount === 650 &&
-      rec1.factoryOrder.remainingToFactoryAmount === 1000 &&
+      rec1.factoryOrder.remainingToFactoryAmount === 970 &&
       rec1.factoryOrder.paymentStatus === 'PARTIALLY_PAID',
       'اختبار 4: تسجيل دفعة للمصنع وتحديث الرصيد بنجاح',
       `المسدد الجديد للمصنع: ${rec1.factoryOrder.paidToFactoryAmount} ج، المتبقي: ${rec1.factoryOrder.remainingToFactoryAmount} ج، الحالة: ${rec1.factoryOrder.paymentStatus}`
@@ -211,26 +217,26 @@ async function runComprehensiveFactoryTests() {
       updatedPayResult.payment.amount === 1000 &&
       updatedPayResult.payment.method === 'bank_transfer' &&
       updatedPayResult.factoryOrder.paidToFactoryAmount === 1000 &&
-      updatedPayResult.factoryOrder.remainingToFactoryAmount === 650 &&
+      updatedPayResult.factoryOrder.remainingToFactoryAmount === 620 &&
       updatedPayResult.factoryOrder.paymentStatus === 'PARTIALLY_PAID',
       'اختبار 5: تعديل دفعة المصنع وإعادة احتساب المسدد والمتبقي تلقائياً',
       `المسدد بعد التعديل: ${updatedPayResult.factoryOrder.paidToFactoryAmount} ج، المتبقي: ${updatedPayResult.factoryOrder.remainingToFactoryAmount} ج`
     );
 
-    // إضافة دفعة ثانية بقيمة 650 ج لإكمال السداد
+    // إضافة دفعة ثانية بقيمة 620 ج لإكمال السداد
     const rec2 = await db.addFactoryPayment({
       factoryOrderId: factoryOrder.id,
-      amount: 650,
+      amount: 620,
       method: 'cash',
       receiptNumber: 'CASH-FO-002',
       notes: 'سداد باقي قيمة أمر التشغيل بالكامل',
     }, 'المحاسب كريم');
 
     assert(
-      rec2.factoryOrder.paidToFactoryAmount === 1650 &&
+      rec2.factoryOrder.paidToFactoryAmount === 1620 &&
       rec2.factoryOrder.remainingToFactoryAmount === 0 &&
       rec2.factoryOrder.paymentStatus === 'FULLY_PAID',
-      'إكمال السداد بالكامل: المسدد 1650 ج والمتبقي 0 ج وحالة السداد FULLY_PAID'
+      'إكمال السداد بالكامل: المسدد 1620 ج والمتبقي 0 ج وحالة السداد FULLY_PAID'
     );
 
     // ------------------------------------------------------------------------
@@ -246,9 +252,9 @@ async function runComprehensiveFactoryTests() {
     assert(
       deleteRes.success &&
       deleteRes.factoryOrder.paidToFactoryAmount === 1000 &&
-      deleteRes.factoryOrder.remainingToFactoryAmount === 650 &&
+      deleteRes.factoryOrder.remainingToFactoryAmount === 620 &&
       deleteRes.factoryOrder.paymentStatus === 'PARTIALLY_PAID',
-      'اختبار 6: حذف الدفعة وإعادة حساب الأرصدة تلقائياً (المسدد عاد 1000 ج والمتبقي 650 ج)',
+      'اختبار 6: حذف الدفعة وإعادة حساب الأرصدة تلقائياً (المسدد عاد 1000 ج والمتبقي 620 ج)',
       `المسدد: ${deleteRes.factoryOrder.paidToFactoryAmount} ج، المتبقي: ${deleteRes.factoryOrder.remainingToFactoryAmount} ج`
     );
 
@@ -258,7 +264,7 @@ async function runComprehensiveFactoryTests() {
       deleteLog !== undefined &&
       deleteLog.bookingCode === testBooking.bookingCode &&
       deleteLog.details.includes('المسدد الجديد: 1000 ج') &&
-      deleteLog.details.includes('المتبقي: 650 ج'),
+      deleteLog.details.includes('المتبقي: 620 ج'),
       'توثيق عملية حذف دفعة المصنع بالكامل في سجل التدقيق (Audit Logs) مع السبب والأرصدة',
       deleteLog?.details
     );
@@ -271,7 +277,7 @@ async function runComprehensiveFactoryTests() {
     // مع وجود دفعة سابقة مسجلة بقيمة 1000 ج (أي يصبح هناك سداد بالزيادة قدره 200 ج للمصنع)
     const updatedBooking = await db.updateBookingByAdmin(testBooking.id, {
       items: [
-        { mealCode: 'Sale-12', quantity: 50, drinkOption: 'no_juice' }, // 50 * 27 = 1350 ج
+        { mealCode: 'Sale-12', quantity: 50, drinkOption: 'no_juice' }, // 50 * 26 = 1300 ج
       ],
     }, 'الإدارة المركزية');
 
@@ -300,9 +306,9 @@ async function runComprehensiveFactoryTests() {
 
     assert(
       orderV2.version === 2 &&
-      orderV2.items[0].unitFactoryPrice === 27,
-      'اختبار 8: عدم تكرار الخصم عند إعادة إصدار أمر المصنع v2 (ظل 27 ج ولم يخصم مرتين)',
-      `الإصدار: v${orderV2.version}، سعر المصنع للبوكس: ${orderV2.items[0].unitFactoryPrice} ج (32 - 5 = 27 ج)`
+      orderV2.items[0].unitFactoryPrice === 26,
+      'اختبار 8: عدم تكرار الخصم عند إعادة إصدار أمر المصنع v2 (ظل 26 ج ولم يخصم مرتين)',
+      `الإصدار: v${orderV2.version}، سعر المصنع للبوكس: ${orderV2.items[0].unitFactoryPrice} ج (32 - 6 = 26 ج)`
     );
 
     // تنظيف الحجز التجريبي
