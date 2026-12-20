@@ -415,3 +415,55 @@ export async function passThreadControl(
   };
   return callThreadControlEndpoint('pass_thread_control', psid, payload, targetAppId, options?.metadata);
 }
+
+/**
+ * Official Meta Messenger Profile payload (`POST /v27.0/me/messenger_profile`).
+ * Ensures the «اطلب فورًا» button starts the interactive booking flow via Postback
+ * instead of opening any external or invalid Vercel URL.
+ * Pure configuration builder — never executes network calls automatically.
+ */
+export function buildMessengerProfileConfig(officialSiteUrl = 'https://www.celebre-eg.com'): {
+  get_started: { payload: string };
+  persistent_menu: Array<{
+    locale: string;
+    composer_input_disabled: boolean;
+    call_to_actions: MessengerButton[];
+  }>;
+  ice_breakers: Array<{ question: string; payload: string }>;
+} {
+  const cleanSiteUrl = officialSiteUrl.replace(/\/+$/, '');
+  return {
+    get_started: {
+      payload: 'GET_STARTED',
+    },
+    persistent_menu: [
+      {
+        locale: 'default',
+        composer_input_disabled: false,
+        call_to_actions: [
+          {
+            type: 'postback',
+            title: 'اطلب فورًا',
+            payload: 'ORDER_NOW',
+          },
+          {
+            type: 'postback',
+            title: 'متابعة الحجز',
+            payload: 'TRACK_BOOKING',
+          },
+          {
+            type: 'web_url',
+            title: 'موقع سيليبري الرسمي',
+            url: `${cleanSiteUrl}/`,
+            webview_height_ratio: 'full',
+          },
+        ],
+      },
+    ],
+    ice_breakers: [
+      { question: 'اطلب فورًا', payload: 'ORDER_NOW' },
+      { question: 'متابعة الحجز', payload: 'TRACK_BOOKING' },
+    ],
+  };
+}
+

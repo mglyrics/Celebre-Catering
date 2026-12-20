@@ -93,6 +93,8 @@ const MEALS_PER_CAROUSEL_PAGE = 6;
 const EXPLICIT_BOOKING_PAYLOADS = new Set([
   'GET_STARTED',
   'START_BOOKING',
+  'ORDER_NOW',
+  'INSTANT_ORDER',
   'BACK_TO_CATEGORIES',
   'BACK_TO_MENU',
   'CATEGORY:mix_box',
@@ -247,7 +249,7 @@ export function isExplicitBookingIntent(command: string, rawPayload?: string): b
   }
 
   if (
-    /^(بدء حجز جديد|بدء حجز|ابدأ حجز|ابدا حجز|حجز جديد|حجز وجبات|احجز وجبات|احجز الآن|احجز الان|حجز|احجز|ابدأ الطلب|ابدا الطلب|طلب جديد|طلب حجز|طلب وجبات|اطلب وجبات|أطلب وجبات|عايز احجز|عاوز احجز|عايزة احجز|اريد حجز|أريد حجز|ابغى احجز|عايز اطلب|عاوز اطلب|ميكس بوكس|سندوتش بوكس|ساندوتش بوكس|متابعة الحجز|متابعة حالة الحجز|تتبع الحجز|متابعة الطلب|حالة الحجز|متابعة حجز آخر|ادخال رقم حجز آخر|إدخال رقم حجز آخر|العودة للقائمة الرئيسية|القائمة الرئيسية|العودة للأقسام|العوده للاقسام|mix\s*box|sandwich\s*box|start\s*booking|book\s*now|new\s*booking|track\s*booking)$/i.test(
+    /^(بدء حجز جديد|بدء حجز|ابدأ حجز|ابدا حجز|حجز جديد|حجز وجبات|احجز وجبات|احجز الآن|احجز الان|حجز|احجز|ابدأ الطلب|ابدا الطلب|طلب جديد|طلب حجز|طلب وجبات|اطلب فورًا|اطلب فورا|أطلب فورًا|أطلب فورا|اطلب الآن|اطلب الان|أطلب الآن|أطلب الان|اطلب وجبات|أطلب وجبات|عايز احجز|عاوز احجز|عايزة احجز|اريد حجز|أريد حجز|ابغى احجز|عايز اطلب|عاوز اطلب|ميكس بوكس|سندوتش بوكس|ساندوتش بوكس|متابعة الحجز|متابعة حالة الحجز|تتبع الحجز|متابعة الطلب|حالة الحجز|متابعة حجز آخر|ادخال رقم حجز آخر|إدخال رقم حجز آخر|العودة للقائمة الرئيسية|القائمة الرئيسية|العودة للأقسام|العوده للاقسام|mix\s*box|sandwich\s*box|start\s*booking|book\s*now|order\s*now|new\s*booking|track\s*booking)$/i.test(
       normalized
     )
   ) {
@@ -1570,6 +1572,8 @@ export async function processMessengerEvent(
     const isFreshStartOrTrack =
       command === 'GET_STARTED' ||
       command === 'START_BOOKING' ||
+      command === 'ORDER_NOW' ||
+      command === 'INSTANT_ORDER' ||
       command === 'BACK_TO_CATEGORIES' ||
       command === 'TRACK_BOOKING' ||
       command === 'TRACK_ANOTHER_BOOKING' ||
@@ -1898,6 +1902,8 @@ export async function processMessengerEvent(
     if (
       command === 'GET_STARTED' ||
       command === 'START_BOOKING' ||
+      command === 'ORDER_NOW' ||
+      command === 'INSTANT_ORDER' ||
       command === 'BACK_TO_CATEGORIES' ||
       /^(العودة للأقسام|العوده للاقسام|الأقسام|الاقسام|القائمة الرئيسية|العودة للقائمة الرئيسية)$/i.test(
         command

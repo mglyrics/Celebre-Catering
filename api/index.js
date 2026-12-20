@@ -6299,6 +6299,8 @@ var MEALS_PER_CAROUSEL_PAGE = 6;
 var EXPLICIT_BOOKING_PAYLOADS = /* @__PURE__ */ new Set([
   "GET_STARTED",
   "START_BOOKING",
+  "ORDER_NOW",
+  "INSTANT_ORDER",
   "BACK_TO_CATEGORIES",
   "BACK_TO_MENU",
   "CATEGORY:mix_box",
@@ -6382,7 +6384,7 @@ function isExplicitBookingIntent(command, rawPayload) {
   if (/\bSale[-\s]?(0?[1-9]|1[0-8])\b/i.test(normalized)) {
     return true;
   }
-  if (/^(بدء حجز جديد|بدء حجز|ابدأ حجز|ابدا حجز|حجز جديد|حجز وجبات|احجز وجبات|احجز الآن|احجز الان|حجز|احجز|ابدأ الطلب|ابدا الطلب|طلب جديد|طلب حجز|طلب وجبات|اطلب وجبات|أطلب وجبات|عايز احجز|عاوز احجز|عايزة احجز|اريد حجز|أريد حجز|ابغى احجز|عايز اطلب|عاوز اطلب|ميكس بوكس|سندوتش بوكس|ساندوتش بوكس|متابعة الحجز|متابعة حالة الحجز|تتبع الحجز|متابعة الطلب|حالة الحجز|متابعة حجز آخر|ادخال رقم حجز آخر|إدخال رقم حجز آخر|العودة للقائمة الرئيسية|القائمة الرئيسية|العودة للأقسام|العوده للاقسام|mix\s*box|sandwich\s*box|start\s*booking|book\s*now|new\s*booking|track\s*booking)$/i.test(
+  if (/^(بدء حجز جديد|بدء حجز|ابدأ حجز|ابدا حجز|حجز جديد|حجز وجبات|احجز وجبات|احجز الآن|احجز الان|حجز|احجز|ابدأ الطلب|ابدا الطلب|طلب جديد|طلب حجز|طلب وجبات|اطلب فورًا|اطلب فورا|أطلب فورًا|أطلب فورا|اطلب الآن|اطلب الان|أطلب الآن|أطلب الان|اطلب وجبات|أطلب وجبات|عايز احجز|عاوز احجز|عايزة احجز|اريد حجز|أريد حجز|ابغى احجز|عايز اطلب|عاوز اطلب|ميكس بوكس|سندوتش بوكس|ساندوتش بوكس|متابعة الحجز|متابعة حالة الحجز|تتبع الحجز|متابعة الطلب|حالة الحجز|متابعة حجز آخر|ادخال رقم حجز آخر|إدخال رقم حجز آخر|العودة للقائمة الرئيسية|القائمة الرئيسية|العودة للأقسام|العوده للاقسام|mix\s*box|sandwich\s*box|start\s*booking|book\s*now|order\s*now|new\s*booking|track\s*booking)$/i.test(
     normalized
   )) {
     return true;
@@ -7407,7 +7409,7 @@ async function processMessengerEvent(event, deps) {
       const flowResult = await (async () => {
         const sessionAgeExpired = isSessionExpired(session);
         const staleIdleOrConfirmedClick = (session.step === "IDLE" || session.step === "CONFIRMED") && isStaleDraftAction(command, rawPayload);
-        const isFreshStartOrTrack = command === "GET_STARTED" || command === "START_BOOKING" || command === "BACK_TO_CATEGORIES" || command === "TRACK_BOOKING" || command === "TRACK_ANOTHER_BOOKING" || command.startsWith("TRACK_BOOKING:") || command === "CANCEL_BOOKING";
+        const isFreshStartOrTrack = command === "GET_STARTED" || command === "START_BOOKING" || command === "ORDER_NOW" || command === "INSTANT_ORDER" || command === "BACK_TO_CATEGORIES" || command === "TRACK_BOOKING" || command === "TRACK_ANOTHER_BOOKING" || command.startsWith("TRACK_BOOKING:") || command === "CANCEL_BOOKING";
         if (staleIdleOrConfirmedClick || sessionAgeExpired && !isFreshStartOrTrack) {
           if (session.step === "CONFIRMED" && session.confirmedBookingCode) {
             session.threadOwner = "AGENT";
@@ -7700,7 +7702,7 @@ async function processMessengerEvent(event, deps) {
             replySent: replySent2
           };
         }
-        if (command === "GET_STARTED" || command === "START_BOOKING" || command === "BACK_TO_CATEGORIES" || /^(العودة للأقسام|العوده للاقسام|الأقسام|الاقسام|القائمة الرئيسية|العودة للقائمة الرئيسية)$/i.test(
+        if (command === "GET_STARTED" || command === "START_BOOKING" || command === "ORDER_NOW" || command === "INSTANT_ORDER" || command === "BACK_TO_CATEGORIES" || /^(العودة للأقسام|العوده للاقسام|الأقسام|الاقسام|القائمة الرئيسية|العودة للقائمة الرئيسية)$/i.test(
           command
         ) || session.step === "IDLE" && bookingIntent && !/^(ميكس بوكس|سندوتش بوكس|ساندوتش بوكس|CATEGORY:|MENU_PAGE:|MEAL_DETAILS:|SELECT_MEAL:|Sale[-\s]?\d)/i.test(
           command
