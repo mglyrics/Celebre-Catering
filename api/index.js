@@ -16,79 +16,78 @@ import bcrypt from "bcryptjs";
 
 // src/data/defaultMeals.ts
 var INITIAL_MEALS = [
-  // --- أولاً: ميكس بوكس ---
   {
     code: "Sale-01",
-    name: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633 01 - \u062C\u0627\u062A\u0648\u0647 \u0648\u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A \u0648\u0644\u0627\u0646\u0634\u0648\u0646",
-    category: "mix_box",
-    ingredients: "\u0642\u0637\u0639\u0629 \u062C\u0627\u062A\u0648\u0629 \u0645\u063A\u0644\u0641\u0629 + \u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u062A\u064A \u0628\u0627\u0646 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A + \u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u062A\u064A \u0628\u0627\u0646 \u0644\u0627\u0646\u0634\u0648\u0646 \u0643\u0648\u0631\u062F\u0646 \u0628\u064A\u0641 + \u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
-    distributorPrice: 50,
-    factoryPrice: 35,
+    name: "\u0639\u0631\u0636 Sale-01 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A \u0643\u0631\u064A\u0645\u064A \u0648\u0628\u0627\u062A\u0648\u0646 \u0633\u0627\u0644\u064A\u0647",
+    category: "standard",
+    ingredients: "\u062C\u0627\u062A\u0648\u0647 + \u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A \u0643\u0631\u064A\u0645\u064A + \u0628\u0627\u062A\u0648\u0646 \u0633\u0627\u0644\u064A\u0647 + \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    distributorPrice: 45,
+    factoryPrice: 30,
     hasJuice: true,
     isActive: true,
     image: "/assets/aistudio/________________7b046020.jpg"
   },
   {
     code: "Sale-02",
-    name: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633 02 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0628\u0627\u0646\u064A\u0629 \u0628\u0644\u062F\u064A \u0648\u0633\u0637",
-    category: "mix_box",
-    ingredients: "\u0642\u0637\u0639\u0629 \u062C\u0627\u062A\u0648\u0629 \u0645\u063A\u0644\u0641\u0629 + \u0633\u0646\u062F\u0648\u062A\u0634 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637 \u0641\u0631\u0627\u062E \u0628\u0627\u0646\u064A\u0629 \u0628\u0644\u062F\u064A + \u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
-    distributorPrice: 55,
-    factoryPrice: 37,
+    name: "\u0639\u0631\u0636 Sale-02 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A \u0643\u0631\u064A\u0645\u064A \u0648\u0645\u064A\u0646\u064A \u0628\u064A\u062A\u0632\u0627 \u0648\u0628\u0627\u062A\u0648\u0646 \u0633\u0627\u0644\u064A\u0647",
+    category: "standard",
+    ingredients: "\u062C\u0627\u062A\u0648\u0647 + \u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A \u0643\u0631\u064A\u0645\u064A + \u0645\u064A\u0646\u064A \u0628\u064A\u062A\u0632\u0627 + \u0628\u0627\u062A\u0648\u0646 \u0633\u0627\u0644\u064A\u0647 + \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    distributorPrice: 46,
+    factoryPrice: 31,
     hasJuice: true,
     isActive: true,
     image: "/assets/aistudio/________________47cab4f5.jpg"
   },
   {
     code: "Sale-03",
-    name: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633 03 - \u062C\u0627\u062A\u0648\u0647 \u0648\u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A \u0648\u062A\u0631\u0643\u064A \u0645\u062F\u062E\u0646",
-    category: "mix_box",
-    ingredients: "\u0642\u0637\u0639\u0629 \u062C\u0627\u062A\u0648\u0629 \u0645\u063A\u0644\u0641\u0629 + \u0633\u0646\u062F\u0648\u062A\u0634 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A + \u0633\u0646\u062F\u0648\u062A\u0634 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637 \u062A\u0631\u0643\u064A \u0645\u062F\u062E\u0646 + \u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
-    distributorPrice: 60,
-    factoryPrice: 41,
+    name: "\u0639\u0631\u0636 Sale-03 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A \u0643\u0631\u064A\u0645\u064A \u0648\u0641\u064A\u062A\u0627/\u0628\u0633\u0637\u0631\u0645\u0629",
+    category: "standard",
+    ingredients: "\u062C\u0627\u062A\u0648\u0647 + \u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A \u0643\u0631\u064A\u0645\u064A + \u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u062C\u0628\u0646\u0629 \u0641\u064A\u062A\u0627/\u0628\u0633\u0637\u0631\u0645\u0629 + \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    distributorPrice: 47,
+    factoryPrice: 32,
     hasJuice: true,
     isActive: true,
     image: "/assets/aistudio/________________7b046020.jpg"
   },
   {
     code: "Sale-04",
-    name: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633 04 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629 \u0648\u0628\u0627\u0646\u064A\u0629 \u0628\u062A\u064A \u0628\u0627\u0646",
-    category: "mix_box",
-    ingredients: "\u0642\u0637\u0639\u0629 \u062C\u0627\u062A\u0648\u0629 \u0645\u063A\u0644\u0641\u0629 + \u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u062A\u064A \u0628\u0627\u0646 \u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629 \u0639 \u0627\u0644\u0641\u062D\u0645 + \u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u062A\u064A \u0628\u0627\u0646 \u0641\u0631\u0627\u062E \u0628\u0627\u0646\u064A\u0629 \u0628\u0644\u062F\u064A + \u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
-    distributorPrice: 65,
-    factoryPrice: 47,
+    name: "\u0639\u0631\u0636 Sale-04 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0628\u0627\u062A\u064A\u0647 \u0628\u0627\u0644\u0632\u0628\u062F\u0629 \u0628\u0623\u0637\u0639\u0645\u0629 \u0648\u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A/\u0632\u064A\u062A\u0648\u0646/\u0641\u064A\u062A\u0627/\u0628\u0633\u0637\u0631\u0645\u0629",
+    category: "standard",
+    ingredients: "\u062C\u0627\u062A\u0648\u0647 + \u0628\u0627\u062A\u064A\u0647 \u0628\u0627\u0644\u0632\u0628\u062F\u0629 \u0628\u0623\u0637\u0639\u0645\u0629 + \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A \u0643\u0631\u064A\u0645\u064A/\u0632\u064A\u062A\u0648\u0646/\u0641\u064A\u062A\u0627/\u0628\u0633\u0637\u0631\u0645\u0629 + \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    distributorPrice: 49,
+    factoryPrice: 34,
     hasJuice: true,
     isActive: true,
     image: "/assets/aistudio/________________47cab4f5.jpg"
   },
   {
     code: "Sale-05",
-    name: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633 05 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0643\u0641\u062A\u0629 \u0648\u0628\u0627\u0646\u064A\u0629 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637",
-    category: "mix_box",
-    ingredients: "\u0642\u0637\u0639\u0629 \u062C\u0627\u062A\u0648\u0629 \u0645\u063A\u0644\u0641\u0629 + \u0633\u0646\u062F\u0648\u062A\u0634 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637 \u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629 + \u0633\u0646\u062F\u0648\u062A\u0634 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637 \u0641\u0631\u0627\u062E \u0628\u0627\u0646\u064A\u0629 + \u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
-    distributorPrice: 80,
-    factoryPrice: 56,
+    name: "\u0639\u0631\u0636 Sale-05 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0644\u0627\u0646\u0634\u0648\u0646 \u0643\u0648\u0631\u062F\u0646 \u0628\u064A\u0641/\u0628\u0633\u0637\u0631\u0645\u0629",
+    category: "standard",
+    ingredients: "\u062C\u0627\u062A\u0648\u0647 + \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0644\u0627\u0646\u0634\u0648\u0646 \u0643\u0648\u0631\u062F\u0646 \u0628\u064A\u0641/\u0628\u0633\u0637\u0631\u0645\u0629 + \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    distributorPrice: 51,
+    factoryPrice: 36,
     hasJuice: true,
     isActive: true,
     image: "/assets/aistudio/________________7b046020.jpg"
   },
   {
     code: "Sale-06",
-    name: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633 06 - \u0628\u0648\u0643\u0633 \u0627\u0644\u062C\u0627\u062A\u0648\u0647 \u0627\u0644\u0633\u0631\u064A\u0639",
-    category: "mix_box",
-    ingredients: "\u0642\u0637\u0639\u0629 \u062C\u0627\u062A\u0648\u0629 \u0645\u063A\u0644\u0641\u0629 + \u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
-    distributorPrice: 35,
-    factoryPrice: 23,
+    name: "\u0639\u0631\u0636 Sale-06 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A \u0648\u0644\u0627\u0646\u0634\u0648\u0646 \u0643\u0648\u0631\u062F\u0646 \u0628\u064A\u0641",
+    category: "standard",
+    ingredients: "\u062C\u0627\u062A\u0648\u0647 + \u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A + \u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u0644\u0627\u0646\u0634\u0648\u0646 \u0643\u0648\u0631\u062F\u0646 \u0628\u064A\u0641 + \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    distributorPrice: 52,
+    factoryPrice: 37,
     hasJuice: true,
     isActive: true,
     image: "/assets/aistudio/________________47cab4f5.jpg"
   },
   {
     code: "Sale-07",
-    name: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633 07 - \u062C\u0627\u062A\u0648\u0647 \u0648\u062D\u0644\u0648\u064A\u0627\u062A \u0634\u0631\u0642\u064A\u0629",
-    category: "mix_box",
-    ingredients: "\u0642\u0637\u0639\u0629 \u062C\u0627\u062A\u0648\u0629 \u0645\u063A\u0644\u0641\u0629 + 2 \u0642\u0637\u0639\u0629 \u062D\u0644\u0648\u064A\u0627\u062A \u0634\u0631\u0642\u064A + \u0639\u0635\u064A\u0631 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
-    distributorPrice: 50,
+    name: "\u0639\u0631\u0636 Sale-07 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0641\u0631\u0646\u0633\u0627\u0648\u064A \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A",
+    category: "standard",
+    ingredients: "\u062C\u0627\u062A\u0648\u0647 + \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A + \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    distributorPrice: 52,
     factoryPrice: 37,
     hasJuice: true,
     isActive: true,
@@ -96,125 +95,135 @@ var INITIAL_MEALS = [
   },
   {
     code: "Sale-08",
-    name: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633 08 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0645\u064A\u0646\u064A \u0628\u064A\u062A\u0632\u0627 \u0648\u0628\u0627\u062A\u0648\u0646 \u0633\u0627\u0644\u064A\u0629",
-    category: "mix_box",
-    ingredients: "\u0642\u0637\u0639\u0629 \u062C\u0627\u062A\u0648\u0629 \u0645\u063A\u0644\u0641\u0629 + 2 \u0642 \u0645\u064A\u0646\u064A \u0628\u064A\u062A\u0632\u0627 + 2 \u0628\u0627\u062A\u0648\u0646 \u0633\u0627\u0644\u064A\u0629 + \u0639\u0635\u064A\u0631 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
-    distributorPrice: 45,
-    factoryPrice: 29,
+    name: "\u0639\u0631\u0636 Sale-08 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0641\u0631\u0646\u0633\u0627\u0648\u064A \u062A\u0631\u0643\u064A \u0645\u062F\u062E\u0646",
+    category: "standard",
+    ingredients: "\u062C\u0627\u062A\u0648\u0647 + \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u062A\u0631\u0643\u064A \u0645\u062F\u062E\u0646 + \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    distributorPrice: 53,
+    factoryPrice: 38,
     hasJuice: true,
     isActive: true,
     image: "/assets/aistudio/________________47cab4f5.jpg"
   },
   {
     code: "Sale-09",
-    name: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633 09 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0645\u064A\u0646\u064A \u0628\u064A\u062A\u0632\u0627 \u0648\u062D\u0644\u0648\u0649 \u0634\u0631\u0642\u064A",
-    category: "mix_box",
-    ingredients: "\u0642\u0637\u0639\u0629 \u062C\u0627\u062A\u0648\u0629 \u0645\u063A\u0644\u0641\u0629 + 2 \u0642 \u0645\u064A\u0646\u064A \u0628\u064A\u062A\u0632\u0627 + \u0642\u0637\u0639\u0629 \u062D\u0644\u0648\u0649 \u0634\u0631\u0642\u064A + \u0639\u0635\u064A\u0631 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
-    distributorPrice: 50,
-    factoryPrice: 35,
+    name: "\u0639\u0631\u0636 Sale-09 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A \u0648\u062A\u0631\u0643\u064A \u0645\u062F\u062E\u0646",
+    category: "standard",
+    ingredients: "\u062C\u0627\u062A\u0648\u0647 + \u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A + \u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u062A\u0631\u0643\u064A \u0645\u062F\u062E\u0646 + \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    distributorPrice: 55,
+    factoryPrice: 40,
     hasJuice: true,
     isActive: true,
     image: "/assets/aistudio/________________7b046020.jpg"
   },
   {
     code: "Sale-10",
-    name: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633 10 - \u062A\u0631\u064A\u0648 \u0633\u0646\u062F\u0648\u062A\u0634\u0627\u062A \u0628\u062A\u064A \u0628\u0627\u0646 \u0643\u0641\u062A\u0629 \u0648\u0631\u0648\u0645\u064A \u0648\u062A\u0631\u0643\u064A",
-    category: "mix_box",
-    ingredients: "\u0633\u0646\u062F\u0648\u062A\u0634 \u0643\u0641\u062A\u0629 \u0628\u062A\u064A \u0628\u0627\u0646 + \u0633\u0646\u062F\u0648\u062A\u0634 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A \u0628\u062A\u064A \u0628\u0627\u0646 + \u0633\u0646\u062F\u0648\u062A\u0634 \u062A\u0631\u0643\u064A \u0645\u062F\u062E\u0646/\u0644\u0627\u0646\u0634\u0648\u0646/\u0628\u0633\u0637\u0631\u0645\u0629 + \u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
-    distributorPrice: 45,
-    factoryPrice: 31,
+    name: "\u0639\u0631\u0636 Sale-10 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629",
+    category: "standard",
+    ingredients: "\u062C\u0627\u062A\u0648\u0647 + \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629 + \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    distributorPrice: 57,
+    factoryPrice: 42,
     hasJuice: true,
     isActive: true,
     image: "/assets/aistudio/________________47cab4f5.jpg"
   },
   {
     code: "Sale-11",
-    name: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633 11 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0645\u062E\u0628\u0648\u0632\u0627\u062A \u0648\u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u062A\u064A \u0628\u0627\u0646",
-    category: "mix_box",
-    ingredients: "\u0642\u0637\u0639\u0629 \u062C\u0627\u062A\u0648\u0629 \u0645\u063A\u0644\u0641\u0629 + \u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u062A\u064A \u0628\u0627\u0646 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A/\u0641\u064A\u062A\u0627/\u0628\u0633\u0637\u0631\u0645\u0629 + \u0642 \u0628\u0627\u062A\u0648\u0646 \u0633\u0627\u0644\u064A\u0629 + \u0642 \u0645\u064A\u0646\u064A \u0628\u064A\u062A\u0632\u0627 + \u0639\u0635\u064A\u0631 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
-    distributorPrice: 39,
-    factoryPrice: 29,
+    name: "\u0639\u0631\u0636 Sale-11 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0628\u0627\u0646\u064A\u0647",
+    category: "standard",
+    ingredients: "\u062C\u0627\u062A\u0648\u0647 + \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0628\u0627\u0646\u064A\u0647 + \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    distributorPrice: 57,
+    factoryPrice: 42,
     hasJuice: true,
     isActive: true,
     image: "/assets/aistudio/________________7b046020.jpg"
   },
   {
     code: "Sale-12",
-    name: "\u0628\u0627\u062A\u064A\u0629",
-    category: "mix_box",
-    ingredients: "\u0642\u0637\u0639\u0629 \u062C\u0627\u062A\u0648\u0629 \u0645\u063A\u0644\u0641\u0629 + \u0628\u0627\u062A\u064A\u0629 + \u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
-    distributorPrice: 44,
-    factoryPrice: 32,
+    name: "\u0639\u0631\u0636 Sale-12 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0641\u0631\u0646\u0633\u0627\u0648\u064A \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A \u0648\u0644\u0627\u0646\u0634\u0648\u0646 \u0628\u0633\u0637\u0631\u0645\u0629",
+    category: "standard",
+    ingredients: "\u062C\u0627\u062A\u0648\u0647 + \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A + \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0644\u0627\u0646\u0634\u0648\u0646 \u0628\u0633\u0637\u0631\u0645\u0629 + \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    distributorPrice: 59,
+    factoryPrice: 44,
     hasJuice: true,
     isActive: true,
     image: "/assets/aistudio/________________47cab4f5.jpg"
   },
-  // --- ثانياً: سندوتش بوكس ---
   {
     code: "Sale-13",
-    name: "\u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633 13 - \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A \u0648\u0644\u0627\u0646\u0634\u0648\u0646 \u0643\u0648\u0631\u062F\u0646 \u0628\u064A\u0641",
-    category: "sandwich_box",
-    ingredients: "\u0633\u0646\u062F\u0648\u062A\u0634 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A + \u0633\u0646\u062F\u0648\u062A\u0634 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637 \u0644\u0627\u0646\u0634\u0648\u0646 \u0643\u0648\u0631\u062F\u0646 \u0628\u064A\u0641 + \u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0647 + \u0645\u0646\u062F\u064A\u0644 \u0645\u0639\u0637\u0631",
-    distributorPrice: 42,
-    factoryPrice: 32,
+    name: "\u0639\u0631\u0636 Sale-13 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u0628\u0627\u0646\u064A\u0647 \u0628\u0644\u062F\u064A \u0648\u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A",
+    category: "standard",
+    ingredients: "\u062C\u0627\u062A\u0648\u0647 + \u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u0628\u0627\u0646\u064A\u0647 \u0628\u0644\u062F\u064A + \u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A + \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    distributorPrice: 60,
+    factoryPrice: 45,
     hasJuice: true,
     isActive: true,
     image: "/assets/aistudio/________________7b046020.jpg"
   },
   {
     code: "Sale-14",
-    name: "\u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633 14 - \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A \u0648\u062A\u0631\u0643\u064A \u0645\u062F\u062E\u0646 \u0648\u0644\u0627\u0646\u0634\u0648\u0646",
-    category: "sandwich_box",
-    ingredients: "\u0633\u0646\u062F\u0648\u062A\u0634 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A + \u0633\u0646\u062F\u0648\u062A\u0634 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637 \u062A\u0631\u0643\u064A \u0645\u062F\u062E\u0646 + \u0633\u0646\u062F\u0648\u062A\u0634 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637 \u0644\u0627\u0646\u0634\u0648\u0646 \u0643\u0648\u0631\u062F\u0646 \u0628\u064A\u0641 + \u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0647 + \u0645\u0646\u062F\u064A\u0644 \u0645\u0639\u0637\u0631",
-    distributorPrice: 48,
-    factoryPrice: 38,
+    name: "\u0639\u0631\u0636 Sale-14 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629 \u0648\u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A",
+    category: "standard",
+    ingredients: "\u062C\u0627\u062A\u0648\u0647 + \u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629 + \u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A + \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    distributorPrice: 60,
+    factoryPrice: 45,
     hasJuice: true,
     isActive: true,
     image: "/assets/aistudio/________________47cab4f5.jpg"
   },
   {
     code: "Sale-15",
-    name: "\u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633 15 - \u0641\u0631\u0627\u062E \u0628\u0627\u0646\u064A\u0629 \u0648\u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A \u0648\u0633\u0637",
-    category: "sandwich_box",
-    ingredients: "\u0633\u0646\u062F\u0648\u062A\u0634 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637 \u0641\u0631\u0627\u062E \u0628\u0627\u0646\u064A\u0629 + \u0633\u0646\u062F\u0648\u062A\u0634 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A + \u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0647 + \u0645\u0646\u062F\u064A\u0644 \u0645\u0639\u0637\u0631",
-    distributorPrice: 48,
-    factoryPrice: 38,
+    name: "\u0639\u0631\u0636 Sale-15 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0641\u0631\u0646\u0633\u0627\u0648\u064A \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A \u0648\u062A\u0631\u0643\u064A \u0645\u062F\u062E\u0646",
+    category: "standard",
+    ingredients: "\u062C\u0627\u062A\u0648\u0647 + \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A + \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u062A\u0631\u0643\u064A \u0645\u062F\u062E\u0646 + \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    distributorPrice: 61,
+    factoryPrice: 46,
     hasJuice: true,
     isActive: true,
     image: "/assets/aistudio/________________7b046020.jpg"
   },
   {
     code: "Sale-16",
-    name: "\u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633 16 - \u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629 \u0648\u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A \u0648\u0633\u0637",
-    category: "sandwich_box",
-    ingredients: "\u0633\u0646\u062F\u0648\u062A\u0634 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637 \u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629 + \u0633\u0646\u062F\u0648\u062A\u0634 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A + \u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0647 + \u0645\u0646\u062F\u064A\u0644 \u0645\u0639\u0637\u0631",
-    distributorPrice: 48,
-    factoryPrice: 38,
+    name: "\u0639\u0631\u0636 Sale-16 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u0628\u0627\u0646\u064A\u0647 \u0628\u0644\u062F\u064A \u0648\u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629",
+    category: "standard",
+    ingredients: "\u062C\u0627\u062A\u0648\u0647 + \u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u0628\u0627\u0646\u064A\u0647 \u0628\u0644\u062F\u064A + \u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629 + \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    distributorPrice: 64,
+    factoryPrice: 49,
     hasJuice: true,
     isActive: true,
     image: "/assets/aistudio/________________47cab4f5.jpg"
   },
   {
     code: "Sale-17",
-    name: "\u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633 17 - \u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629 \u0648\u0641\u0631\u0627\u062E \u0628\u0627\u0646\u064A\u0629 \u0648\u0633\u0637",
-    category: "sandwich_box",
-    ingredients: "\u0633\u0646\u062F\u0648\u062A\u0634 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637 \u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629 + \u0633\u0646\u062F\u0648\u062A\u0634 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637 \u0641\u0631\u0627\u062E \u0628\u0627\u0646\u064A\u0629 + \u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0647 + \u0645\u0646\u062F\u064A\u0644 \u0645\u0639\u0637\u0631",
-    distributorPrice: 55,
-    factoryPrice: 43,
+    name: "\u0639\u0631\u0636 Sale-17 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0628\u0627\u0646\u064A\u0647 \u0648\u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A",
+    category: "standard",
+    ingredients: "\u062C\u0627\u062A\u0648\u0647 + \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0628\u0627\u0646\u064A\u0647 + \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A + \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    distributorPrice: 73,
+    factoryPrice: 53,
     hasJuice: true,
     isActive: true,
     image: "/assets/aistudio/________________7b046020.jpg"
   },
   {
     code: "Sale-18",
-    name: "\u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633 18 - \u062B\u0644\u0627\u062B\u064A \u0641\u0627\u062E\u0631: \u0643\u0641\u062A\u0629 \u0648\u0628\u0627\u0646\u064A\u0629 \u0648\u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A",
-    category: "sandwich_box",
-    ingredients: "\u0633\u0646\u062F\u0648\u062A\u0634 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637 \u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629 + \u0633\u0646\u062F\u0648\u062A\u0634 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637 \u0641\u0631\u0627\u062E \u0628\u0627\u0646\u064A\u0629 + \u0633\u0646\u062F\u0648\u062A\u0634 \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0648\u0633\u0637 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A + \u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0647 + \u0645\u0646\u062F\u064A\u0644 \u0645\u0639\u0637\u0631",
-    distributorPrice: 65,
-    factoryPrice: 50,
+    name: "\u0639\u0631\u0636 Sale-18 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629 \u0648\u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A",
+    category: "standard",
+    ingredients: "\u062C\u0627\u062A\u0648\u0647 + \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629 + \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A + \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    distributorPrice: 73,
+    factoryPrice: 53,
     hasJuice: true,
     isActive: true,
     image: "/assets/aistudio/________________47cab4f5.jpg"
+  },
+  {
+    code: "Sale-19",
+    name: "\u0639\u0631\u0636 Sale-19 - \u062C\u0627\u062A\u0648\u0647 \u0648\u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629 \u0648\u0628\u0627\u0646\u064A\u0647",
+    category: "standard",
+    ingredients: "\u062C\u0627\u062A\u0648\u0647 + \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629 + \u0641\u0631\u0646\u0633\u0627\u0648\u064A \u0628\u0627\u0646\u064A\u0647 + \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    distributorPrice: 80,
+    factoryPrice: 60,
+    hasJuice: true,
+    isActive: true,
+    image: "/assets/aistudio/________________7b046020.jpg"
   }
 ];
 var CELEBRE_CONFIG = {
@@ -238,8 +247,8 @@ var CELEBRE_CONFIG = {
     // 1 EGP package cost deduction
     factoryNoJuiceDiscount: 6,
     // 5 EGP juice + 1 EGP package = -6 EGP from factory
-    pepsiExtra: 10,
-    factoryPepsiAddition: 10
+    pepsiExtra: 12,
+    factoryPepsiAddition: 12
   },
   orientalSweetAdjustments: {
     addWithJuiceCustomer: 20,
@@ -830,22 +839,6 @@ async function ensureSchemaReady(client) {
         }).catch(() => {
         });
       }
-    } else {
-      await client.meal.updateMany({
-        where: { code: "Sale-12" },
-        data: {
-          name: "\u0628\u0627\u062A\u064A\u0629",
-          ingredients: "\u0642\u0637\u0639\u0629 \u062C\u0627\u062A\u0648\u0629 \u0645\u063A\u0644\u0641\u0629 + \u0628\u0627\u062A\u064A\u0629 + \u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644"
-        }
-      }).catch(() => {
-      });
-      await client.meal.updateMany({
-        where: { code: "Sale-05" },
-        data: {
-          factoryPrice: 56
-        }
-      }).catch(() => {
-      });
     }
   } catch {
   }
@@ -1014,8 +1007,8 @@ var FACTORY_PEPSI_ACCOUNTING = {
   juiceCostDeduction: 5,
   packageCostDeduction: 1,
   totalJuiceDeduction: 6,
-  pepsiCostAddition: 10,
-  netAdjustment: 4
+  pepsiCostAddition: 12,
+  netAdjustment: 6
 };
 var VALID_FACTORY_PAYMENT_TYPES = ["DEPOSIT", "INSTALLMENT", "FINAL_SETTLEMENT", "GENERAL"];
 var VALID_FACTORY_PAYMENT_METHODS = ["instapay", "bank_transfer", "cash", "vodafone_cash", "other"];
@@ -1242,7 +1235,7 @@ function loadLocalDB() {
     const raw = fs2.readFileSync(DB_FILE, "utf8");
     const parsed = JSON.parse(raw);
     if (!parsed.factoryPayments) parsed.factoryPayments = [];
-    if (!parsed.meals || parsed.meals.length < 18) {
+    if (!parsed.meals || parsed.meals.filter((m) => m.isActive).length === 0) {
       const initial = getInitialData();
       parsed.meals = initial.meals;
       try {
@@ -1489,7 +1482,7 @@ var db = {
           orderBy: { code: "asc" }
         });
         if (dbMeals && dbMeals.length > 0) {
-          return dbMeals.map((m) => {
+          return dbMeals.filter((m) => includeSecret || m.isActive !== false).map((m) => {
             const meal = {
               id: m.id,
               code: m.code,
@@ -1511,7 +1504,7 @@ var db = {
       }
     }
     memoryDB = loadLocalDB();
-    return memoryDB.meals.map((m) => {
+    return memoryDB.meals.filter((m) => includeSecret || m.isActive !== false).map((m) => {
       if (includeSecret) {
         return m;
       }
@@ -1637,9 +1630,9 @@ var db = {
     let totalDistributorPrice = 0;
     let totalFactoryPrice = 0;
     const validatedItems = data.items.map((item) => {
-      const meal = mealPool.find((m) => m.code === item.mealCode) || memoryDB.meals.find((m) => m.code === item.mealCode);
+      const meal = mealPool.find((m) => m.code === item.mealCode && m.isActive !== false) || memoryDB.meals.find((m) => m.code === item.mealCode && m.isActive !== false);
       if (!meal) {
-        throw new Error(`\u0627\u0644\u0648\u062C\u0628\u0629 ${item.mealCode} \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629 \u0641\u064A \u0627\u0644\u0645\u0646\u064A\u0648 \u0627\u0644\u0631\u0633\u0645\u064A`);
+        throw new Error(`\u0627\u0644\u0648\u062C\u0628\u0629 ${item.mealCode} \u063A\u064A\u0631 \u0645\u0648\u062C\u0648\u062F\u0629 \u0623\u0648 \u063A\u064A\u0631 \u0645\u062A\u0627\u062D\u0629 \u0641\u064A \u0627\u0644\u0645\u0646\u064A\u0648 \u0627\u0644\u0631\u0633\u0645\u064A`);
       }
       const quantity = Math.max(1, Math.floor(Number(item.quantity) || 0));
       const sweetOpt = item.orientalSweetOption === "add_with_juice" || item.orientalSweetOption === "replace_juice" ? item.orientalSweetOption : "none";
@@ -2598,7 +2591,7 @@ var db = {
                         mealId: it.mealId || it.mealCode,
                         mealCode: it.mealCode,
                         mealName: it.mealName,
-                        category: it.category || "mix_box",
+                        category: it.category || "standard",
                         ingredients: it.ingredients || "",
                         quantity: it.quantity,
                         drinkOption: it.drinkOption || "standard",
@@ -3103,23 +3096,23 @@ var db = {
         sweetLabel = "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A (+5 \u062C \u0644\u0644\u0645\u0635\u0646\u0639)";
       }
       let factoryDrinkDelta = 0;
-      let drinkLabel = "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 \u0627\u0644\u0642\u064A\u0627\u0633\u064A";
-      let specialInstructions = "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 \u0627\u0644\u0642\u064A\u0627\u0633\u064A";
+      let drinkLabel = "\u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 \u0627\u0644\u0642\u064A\u0627\u0633\u064A";
+      let specialInstructions = "\u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 \u0627\u0644\u0642\u064A\u0627\u0633\u064A";
       if (sweetOpt === "replace_juice") {
         drinkLabel = "\u0627\u0644\u0639\u0635\u064A\u0631 \u0645\u0633\u062A\u0628\u062F\u0644 \u0628\u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A";
         specialInstructions = "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A \u062D\u0644\u0648\u064A\u0627\u062A";
       } else if (hasJuice) {
         if (item.drinkOption === "pepsi") {
           factoryDrinkDelta = FACTORY_PEPSI_ACCOUNTING.netAdjustment;
-          drinkLabel = "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0643\u0627\u0646\u0632 \u0628\u064A\u0628\u0633\u064A";
-          specialInstructions = "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0643\u0627\u0646\u0632 \u0628\u064A\u0628\u0633\u064A";
+          drinkLabel = "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0643\u0627\u0646\u0632";
+          specialInstructions = "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0643\u0627\u0646\u0632";
         } else if (item.drinkOption === "no_juice") {
           factoryDrinkDelta = -FACTORY_PEPSI_ACCOUNTING.totalJuiceDeduction;
           drinkLabel = "\u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631";
           specialInstructions = "\u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631";
         } else {
-          drinkLabel = "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 \u0627\u0644\u0642\u064A\u0627\u0633\u064A";
-          specialInstructions = "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 \u0627\u0644\u0642\u064A\u0627\u0633\u064A";
+          drinkLabel = "\u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 \u0627\u0644\u0642\u064A\u0627\u0633\u064A";
+          specialInstructions = "\u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 \u0627\u0644\u0642\u064A\u0627\u0633\u064A";
         }
       } else {
         drinkLabel = "\u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631 (\u0623\u0635\u0644\u064A\u0629)";
@@ -3278,7 +3271,7 @@ var db = {
       (it) => it.drinkOption === "pepsi" && (it.factoryDrinkAdjustment ?? 0) === FACTORY_PEPSI_ACCOUNTING.netAdjustment
     );
     const pepsiQty = pepsiAdjustedItems.reduce((acc, it) => acc + it.quantity, 0);
-    const pepsiAuditNote = pepsiQty > 0 ? ` [\u062A\u0645 \u062A\u0637\u0628\u064A\u0642 \u0645\u0639\u0627\u062F\u0644\u0629 \u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0627\u0644\u0628\u064A\u0628\u0633\u064A \u0644\u0644\u0645\u0635\u0646\u0639: -5 \u062C \u0639\u0635\u064A\u0631 -1 \u062C \u0639\u0628\u0648\u0629 +10 \u062C \u0643\u0627\u0646\u0632 = +4 \u062C \u0639\u0644\u0649 ${pepsiQty} \u0648\u062C\u0628\u0629]` : "";
+    const pepsiAuditNote = pepsiQty > 0 ? ` [\u062A\u0645 \u062A\u0637\u0628\u064A\u0642 \u0645\u0639\u0627\u062F\u0644\u0629 \u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0643\u0627\u0646\u0632 \u0644\u0644\u0645\u0635\u0646\u0639: -${FACTORY_PEPSI_ACCOUNTING.juiceCostDeduction} \u062C \u0639\u0635\u064A\u0631 -${FACTORY_PEPSI_ACCOUNTING.packageCostDeduction} \u062C \u0639\u0628\u0648\u0629 +${FACTORY_PEPSI_ACCOUNTING.pepsiCostAddition} \u062C \u0643\u0627\u0646\u0632 = +${FACTORY_PEPSI_ACCOUNTING.netAdjustment} \u062C \u0639\u0644\u0649 ${pepsiQty} \u0648\u062C\u0628\u0629]` : "";
     const auditText = options?.customAuditDetails ? options.customAuditDetails : `\u062A\u0645 \u0625\u0635\u062F\u0627\u0631 \u0623\u0645\u0631 \u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u0645\u0635\u0646\u0639 ${orderNumber} (\u0627\u0644\u0625\u0635\u062F\u0627\u0631 v${version}) \u0628\u0625\u062C\u0645\u0627\u0644\u064A ${booking.totalMealsCount} \u0648\u062C\u0628\u0629 \u0648\u062A\u0643\u0644\u0641\u0629 \u0645\u0635\u0646\u0639 ${preview.totalFactoryCost} \u062C (\u062E\u0627\u0644\u064D \u062A\u0645\u0627\u0645\u0627\u064B \u0645\u0646 \u0647\u0648\u0627\u0645\u0634 \u0631\u0628\u062D \u0627\u0644\u0645\u0648\u0632\u0639).${pepsiAuditNote}`;
     this.addAuditLog({
       bookingId: booking.id,
@@ -3911,16 +3904,16 @@ var db = {
           sweetLabel = "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A (+5 \u062C \u0644\u0644\u0645\u0635\u0646\u0639)";
         }
         let drinkDelta = 0;
-        let drinkLabel = "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 \u0627\u0644\u0642\u064A\u0627\u0633\u064A";
-        let specialInstructions = "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 \u0627\u0644\u0642\u064A\u0627\u0633\u064A";
+        let drinkLabel = "\u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 \u0627\u0644\u0642\u064A\u0627\u0633\u064A";
+        let specialInstructions = "\u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 \u0627\u0644\u0642\u064A\u0627\u0633\u064A";
         if (sweetOpt === "replace_juice") {
           drinkLabel = "\u0627\u0644\u0639\u0635\u064A\u0631 \u0645\u0633\u062A\u0628\u062F\u0644 \u0628\u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A";
           specialInstructions = "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A \u062D\u0644\u0648\u064A\u0627\u062A";
         } else if (hasJuice) {
           if (it.drinkOption === "pepsi") {
             drinkDelta = FACTORY_PEPSI_ACCOUNTING.netAdjustment;
-            drinkLabel = "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0643\u0627\u0646\u0632 \u0628\u064A\u0628\u0633\u064A";
-            specialInstructions = "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0643\u0627\u0646\u0632 \u0628\u064A\u0628\u0633\u064A";
+            drinkLabel = "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0643\u0627\u0646\u0632";
+            specialInstructions = "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0643\u0627\u0646\u0632";
           } else if (it.drinkOption === "no_juice") {
             drinkDelta = -FACTORY_PEPSI_ACCOUNTING.totalJuiceDeduction;
             drinkLabel = "\u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631";
@@ -5098,11 +5091,11 @@ var db = {
 };
 function buildFactoryWhatsAppMessage(factoryOrder, booking, factoryPhone) {
   const itemsText = factoryOrder.items.map((it, idx) => {
-    let drinkText = "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 \u0627\u0644\u0642\u064A\u0627\u0633\u064A";
+    let drinkText = "\u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 \u0627\u0644\u0642\u064A\u0627\u0633\u064A";
     if (it.orientalSweetOption === "replace_juice") {
       drinkText = "\u0627\u0644\u0639\u0635\u064A\u0631 \u0645\u0633\u062A\u0628\u062F\u0644 \u0628\u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A";
     } else if (it.drinkOption === "pepsi") {
-      drinkText = "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0643\u0627\u0646\u0632 \u0628\u064A\u0628\u0633\u064A";
+      drinkText = "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0643\u0627\u0646\u0632";
     } else if (it.drinkOption === "no_juice") {
       drinkText = "\u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631";
     } else if (it.drinkLabel) {
@@ -5282,7 +5275,7 @@ function getMetaDiagnosticStatus() {
 }
 function buildBookingWhatsAppMessage(booking) {
   const itemsSummary = booking.items.map((it) => {
-    let drinkLabel = it.drinkOption === "no_juice" ? "\u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631 (-5\u062C)" : it.drinkOption === "pepsi" ? "\u0628\u064A\u0628\u0633\u064A (+10\u062C)" : "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629";
+    let drinkLabel = it.drinkOption === "no_juice" ? "\u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631 (-5\u062C)" : it.drinkOption === "pepsi" ? "\u0643\u0627\u0646\u0632 (+12\u062C)" : "\u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629";
     if (it.orientalSweetOption === "replace_juice") {
       drinkLabel = "\u0627\u0644\u0639\u0635\u064A\u0631 \u0645\u0633\u062A\u0628\u062F\u0644 \u0628\u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A (+15\u062C)";
     } else if (it.orientalSweetOption === "add_with_juice") {
@@ -5517,24 +5510,25 @@ var SITE_URL = "https://www.celebre-eg.com";
 var DEFAULT_OG_IMAGE = `${SITE_URL}${CELEBRE_CONFIG.boxImage}`;
 var DEFAULT_LOGO_URL = `${SITE_URL}${CELEBRE_CONFIG.logoUrl}`;
 var MEAL_SLUGS = {
-  "Sale-01": "sale-01-mix-box-gateau-roumi-luncheon",
-  "Sale-02": "sale-02-mix-box-gateau-chicken-pane",
-  "Sale-03": "sale-03-mix-box-gateau-roumi-smoked-turkey",
-  "Sale-04": "sale-04-mix-box-gateau-kofta-pane-petit-pain",
-  "Sale-05": "sale-05-mix-box-gateau-kofta-pane-french",
-  "Sale-06": "sale-06-mix-box-gateau-express",
-  "Sale-07": "sale-07-mix-box-gateau-oriental-sweets",
-  "Sale-08": "sale-08-mix-box-gateau-mini-pizza-baton-sale",
-  "Sale-09": "sale-09-mix-box-gateau-mini-pizza-oriental",
-  "Sale-10": "sale-10-mix-box-trio-kofta-roumi-turkey",
-  "Sale-11": "sale-11-mix-box-gateau-bakery-sandwich",
-  "Sale-12": "sale-12-mix-box-gateau-pate",
-  "Sale-13": "sale-13-sandwich-box-roumi-luncheon",
-  "Sale-14": "sale-14-sandwich-box-roumi-turkey-luncheon",
-  "Sale-15": "sale-15-sandwich-box-chicken-pane-roumi",
-  "Sale-16": "sale-16-sandwich-box-kofta-roumi",
-  "Sale-17": "sale-17-sandwich-box-kofta-chicken-pane",
-  "Sale-18": "sale-18-sandwich-box-deluxe-trio"
+  "Sale-01": "sale-01-gateau-roumi-creamy-baton-sale",
+  "Sale-02": "sale-02-gateau-roumi-creamy-mini-pizza-baton-sale",
+  "Sale-03": "sale-03-gateau-roumi-creamy-feta-pastrami",
+  "Sale-04": "sale-04-gateau-butter-pate-cheese-olives",
+  "Sale-05": "sale-05-gateau-french-cordon-bleu-pastrami",
+  "Sale-06": "sale-06-gateau-roumi-cordon-bleu-petit-pain",
+  "Sale-07": "sale-07-gateau-french-roumi-cheese",
+  "Sale-08": "sale-08-gateau-french-smoked-turkey",
+  "Sale-09": "sale-09-gateau-roumi-smoked-turkey-petit-pain",
+  "Sale-10": "sale-10-gateau-french-grilled-kofta",
+  "Sale-11": "sale-11-gateau-french-chicken-pane",
+  "Sale-12": "sale-12-gateau-french-roumi-pastrami",
+  "Sale-13": "sale-13-gateau-pane-baladi-roumi-petit-pain",
+  "Sale-14": "sale-14-gateau-kofta-roumi-petit-pain",
+  "Sale-15": "sale-15-gateau-french-roumi-smoked-turkey",
+  "Sale-16": "sale-16-gateau-pane-baladi-kofta-petit-pain",
+  "Sale-17": "sale-17-gateau-french-pane-roumi",
+  "Sale-18": "sale-18-gateau-french-kofta-roumi",
+  "Sale-19": "sale-19-gateau-french-kofta-pane"
 };
 var PUBLIC_MEAL_CATALOG = INITIAL_MEALS.map((m) => {
   const slug = MEAL_SLUGS[m.code] || m.code.toLowerCase();
@@ -5545,7 +5539,7 @@ var PUBLIC_MEAL_CATALOG = INITIAL_MEALS.map((m) => {
     slug,
     name: m.name,
     category: m.category,
-    categoryLabel: m.category === "mix_box" ? "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633" : "\u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633",
+    categoryLabel: "\u0639\u0631\u0648\u0636 \u0633\u064A\u0644\u064A\u0628\u0631\u064A",
     ingredients: m.ingredients,
     distributorPrice: m.distributorPrice,
     hasJuice: m.hasJuice,
@@ -6295,7 +6289,7 @@ var messengerSessionStore = {
 
 // src/server/messengerBookingFlow.ts
 var MINIMUM_ORDER_MEALS = 50;
-var MEALS_PER_CAROUSEL_PAGE = 6;
+var MEALS_PER_CAROUSEL_PAGE = 7;
 var EXPLICIT_BOOKING_PAYLOADS = /* @__PURE__ */ new Set([
   "GET_STARTED",
   "START_BOOKING",
@@ -6303,10 +6297,7 @@ var EXPLICIT_BOOKING_PAYLOADS = /* @__PURE__ */ new Set([
   "INSTANT_ORDER",
   "BACK_TO_CATEGORIES",
   "BACK_TO_MENU",
-  "CATEGORY:mix_box",
-  "CATEGORY:sandwich_box",
-  "MIX_BOX",
-  "SANDWICH_BOX",
+  "MENU_ALL",
   "ADD_MORE_MEALS",
   "VIEW_CART",
   "CART_CLEAR",
@@ -6449,7 +6440,7 @@ function calculateMessengerCartPricing(cartItems, mealsPool) {
       sweetLabel = ORIENTAL_SWEET_CONFIG.replace_juice.customerLabel;
     }
     let drinkDelta = 0;
-    let drinkLabel = "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629";
+    let drinkLabel = "\u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629";
     if (sweetOpt === "replace_juice") {
       drinkLabel = "\u0627\u0644\u0639\u0635\u064A\u0631 \u0645\u0633\u062A\u0628\u062F\u0644 \u0628\u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A (+15 \u062C)";
     } else if (meal.hasJuice) {
@@ -6458,7 +6449,7 @@ function calculateMessengerCartPricing(cartItems, mealsPool) {
         drinkLabel = "\u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631 (-5 \u062C)";
       } else if (effectiveDrink === "pepsi") {
         drinkDelta = CELEBRE_CONFIG.drinkAdjustments.pepsiExtra;
-        drinkLabel = "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0628\u0628\u064A\u0628\u0633\u064A (+10 \u062C)";
+        drinkLabel = `\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0628\u0643\u0627\u0646\u0632 (+${CELEBRE_CONFIG.drinkAdjustments.pepsiExtra} \u062C)`;
       }
     }
     const unitDistributorPrice = Math.max(0, meal.distributorPrice + drinkDelta + sweetDelta);
@@ -6609,8 +6600,8 @@ function toAbsolutePublicImageUrl(imgPath) {
   if (raw.startsWith("/")) return `${SITE_URL}${raw}`;
   return `${SITE_URL}${CELEBRE_CONFIG.boxImage}`;
 }
-function getSortedCategoryMeals(meals, category) {
-  return meals.filter((m) => m.isActive && m.category === category).sort((a, b) => a.code.localeCompare(b.code, void 0, { numeric: true }));
+function getSortedActiveMeals(meals) {
+  return meals.filter((m) => m.isActive).sort((a, b) => a.code.localeCompare(b.code, void 0, { numeric: true }));
 }
 function buildWelcomeCategoryReply(introPrefix) {
   const header = introPrefix ? `${introPrefix}
@@ -6619,8 +6610,8 @@ function buildWelcomeCategoryReply(introPrefix) {
   const text = `${header}${CELEBRE_CONFIG.name}
 \xAB${CELEBRE_CONFIG.tagline}\xBB
 
-\u0623\u0647\u0644\u0627\u064B \u0628\u0643! \u064A\u0645\u0643\u0646\u0643 \u0627\u0633\u062A\u0643\u0645\u0627\u0644 \u062D\u062C\u0632 \u0648\u062C\u0628\u0627\u062A \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0627\u062A \u0628\u0627\u0644\u0643\u0627\u0645\u0644 \u0647\u0646\u0627 \u062F\u0627\u062E\u0644 \u0645\u0627\u0633\u0646\u062C\u0631 (\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u0637\u0644\u0628 ${MINIMUM_ORDER_MEALS} \u0648\u062C\u0628\u0629).
-\u0627\u062E\u062A\u0631 \u0627\u0644\u0642\u0633\u0645 \u0627\u0644\u0630\u064A \u062A\u0648\u062F \u0627\u0633\u062A\u0639\u0631\u0627\u0636\u0647:`;
+\u0623\u0647\u0644\u0627\u064B \u0628\u0643! \u064A\u0645\u0643\u0646\u0643 \u0627\u0633\u062A\u0643\u0645\u0627\u0644 \u062D\u062C\u0632 \u0639\u0631\u0648\u0636 \u0648\u062C\u0628\u0627\u062A \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0627\u062A (19 \u0639\u0631\u0636\u064B\u0627 \u0645\u0639\u062A\u0645\u062F\u064B\u0627 \u0645\u0646 Sale-01 \u0625\u0644\u0649 Sale-19) \u0628\u0627\u0644\u0643\u0627\u0645\u0644 \u0647\u0646\u0627 \u062F\u0627\u062E\u0644 \u0645\u0627\u0633\u0646\u062C\u0631 (\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u0637\u0644\u0628 ${MINIMUM_ORDER_MEALS} \u0648\u062C\u0628\u0629).
+\u0627\u0636\u063A\u0637 \u0644\u0639\u0631\u0636 \u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0633\u0645\u064A\u0629:`;
   const attachment = {
     type: "template",
     payload: {
@@ -6629,7 +6620,7 @@ function buildWelcomeCategoryReply(introPrefix) {
       elements: [
         {
           title: `${CELEBRE_CONFIG.name} \u2014 \u0648\u062C\u0628\u0627\u062A \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0627\u062A`,
-          subtitle: `\xAB${CELEBRE_CONFIG.tagline}\xBB \u2022 \u0627\u0644\u062D\u062C\u0632 \u0628\u0627\u0644\u0643\u0627\u0645\u0644 \u0647\u0646\u0627 \u2022 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 ${MINIMUM_ORDER_MEALS} \u0648\u062C\u0628\u0629`,
+          subtitle: `\xAB${CELEBRE_CONFIG.tagline}\xBB \u2022 19 \u0639\u0631\u0636\u064B\u0627 \u0645\u0639\u062A\u0645\u062F\u064B\u0627 \u2022 \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 ${MINIMUM_ORDER_MEALS} \u0648\u062C\u0628\u0629`,
           image_url: toAbsolutePublicImageUrl(CELEBRE_CONFIG.boxImage),
           default_action: {
             type: "web_url",
@@ -6638,13 +6629,13 @@ function buildWelcomeCategoryReply(introPrefix) {
           buttons: [
             {
               type: "postback",
-              title: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633 (12 \u0648\u062C\u0628\u0629)",
-              payload: "CATEGORY:mix_box"
+              title: "\u0639\u0631\u0636 \u0627\u0644\u0642\u0627\u0626\u0645\u0629 (19 \u0639\u0631\u0636\u064B\u0627)",
+              payload: "MENU_PAGE:standard:1"
             },
             {
               type: "postback",
-              title: "\u0633\u0627\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633 (6)",
-              payload: "CATEGORY:sandwich_box"
+              title: "\u0645\u062A\u0627\u0628\u0639\u0629 \u0627\u0644\u062D\u062C\u0632",
+              payload: "TRACK_BOOKING"
             },
             {
               type: "web_url",
@@ -6657,18 +6648,21 @@ function buildWelcomeCategoryReply(introPrefix) {
     }
   };
   const quickReplies = [
-    { content_type: "text", title: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633", payload: "CATEGORY:mix_box" },
-    { content_type: "text", title: "\u0633\u0627\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633", payload: "CATEGORY:sandwich_box" }
+    { content_type: "text", title: "\u0627\u0644\u0639\u0631\u0648\u0636 (1-7)", payload: "MENU_PAGE:standard:1" },
+    { content_type: "text", title: "\u0627\u0644\u0639\u0631\u0648\u0636 (8-14)", payload: "MENU_PAGE:standard:2" },
+    { content_type: "text", title: "\u0627\u0644\u0639\u0631\u0648\u0636 (15-19)", payload: "MENU_PAGE:standard:3" }
   ];
   return { text, attachment, quickReplies };
 }
-function buildCategoryMenuReply(meals, category, requestedPage = 1, cartTotalMealsCount = 0) {
-  const filtered = getSortedCategoryMeals(meals, category);
+function buildCategoryMenuReply(meals, _category = "standard", requestedPage = 1, cartTotalMealsCount = 0) {
+  const filtered = getSortedActiveMeals(meals);
   const totalPages = Math.max(1, Math.ceil(filtered.length / MEALS_PER_CAROUSEL_PAGE));
   const page = Math.min(Math.max(1, Math.floor(requestedPage)), totalPages);
   const startIdx = (page - 1) * MEALS_PER_CAROUSEL_PAGE;
   const pageMeals = filtered.slice(startIdx, startIdx + MEALS_PER_CAROUSEL_PAGE);
-  const sectionTitle = category === "mix_box" ? page === 1 ? "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633 \u2014 \u0627\u0644\u0645\u062C\u0645\u0648\u0639\u0629 \u0627\u0644\u0623\u0648\u0644\u0649 (Sale-01 \u0625\u0644\u0649 Sale-06)" : "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633 \u2014 \u0627\u0644\u0645\u062C\u0645\u0648\u0639\u0629 \u0627\u0644\u062B\u0627\u0646\u064A\u0629 (Sale-07 \u0625\u0644\u0649 Sale-12)" : "\u0633\u0627\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633 \u2014 \u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0643\u0627\u0645\u0644\u0629 (Sale-13 \u0625\u0644\u0649 Sale-18)";
+  const firstCode = pageMeals[0]?.code || "Sale-01";
+  const lastCode = pageMeals[pageMeals.length - 1]?.code || "Sale-19";
+  const sectionTitle = `\u0627\u0644\u0639\u0631\u0648\u0636 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0627\u0644\u0645\u0639\u062A\u0645\u062F\u0629 \u2014 \u0635\u0641\u062D\u0629 ${page}/${totalPages} (${firstCode} \u0625\u0644\u0649 ${lastCode})`;
   const lines = pageMeals.map(
     (m) => `\u2022 ${m.code} \u2014 ${m.name}
   \u0627\u0644\u0633\u0639\u0631: ${m.distributorPrice} \u062C | ${m.ingredients}`
@@ -6679,8 +6673,8 @@ function buildCategoryMenuReply(meals, category, requestedPage = 1, cartTotalMea
 ${lines.join("\n\n")}
 
 \u062A\u0646\u0628\u064A\u0647 \u0627\u0644\u0625\u0636\u0627\u0641\u0627\u062A \u0639\u0646\u062F \u0627\u062E\u062A\u064A\u0627\u0631 \u0627\u0644\u0648\u062C\u0628\u0629:
-\u2022 \u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631: \u062E\u0635\u0645 ${CELEBRE_CONFIG.drinkAdjustments.noJuiceDiscount} \u062C
-\u2022 \u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0628\u064A\u0628\u0633\u064A: +${CELEBRE_CONFIG.drinkAdjustments.pepsiExtra} \u062C
+\u2022 \u062D\u0630\u0641 \u0627\u0644\u0639\u0635\u064A\u0631 \u062F\u0648\u0646 \u0628\u062F\u064A\u0644: \u062E\u0635\u0645 ${CELEBRE_CONFIG.drinkAdjustments.noJuiceDiscount} \u062C
+\u2022 \u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0643\u0627\u0646\u0632: +${CELEBRE_CONFIG.drinkAdjustments.pepsiExtra} \u062C \u0635\u0627\u0641\u064A
 \u2022 \u062D\u0644\u0648\u0649 \u0634\u0631\u0642\u064A: +${CELEBRE_CONFIG.orientalSweetAdjustments.addWithJuiceCustomer} \u062C \u0645\u0639 \u0627\u0644\u0639\u0635\u064A\u0631 | +${CELEBRE_CONFIG.orientalSweetAdjustments.replaceJuiceCustomer} \u062C \u0628\u062F\u0644\u0627\u064B \u0645\u0646 \u0627\u0644\u0639\u0635\u064A\u0631
 
 \u0627\u062E\u062A\u0631 \u0627\u0644\u0648\u062C\u0628\u0629 \u0645\u0646 \u0627\u0644\u0628\u0637\u0627\u0642\u0627\u062A \u0623\u0639\u0644\u0627\u0647 \u0623\u0648 \u0627\u0643\u062A\u0628 \u0643\u0648\u062F\u0647\u0627 (\u0645\u062B\u0627\u0644: Sale-11):`;
@@ -6719,37 +6713,19 @@ ${lines.join("\n\n")}
     }
   } : void 0;
   const quickReplies = [];
-  if (category === "mix_box" && totalPages > 1) {
-    if (page === 1) {
-      quickReplies.push({
-        content_type: "text",
-        title: "\u0627\u0644\u0645\u062C\u0645\u0648\u0639\u0629 2 (7-12)",
-        payload: "MENU_PAGE:mix_box:2"
-      });
-    } else {
-      quickReplies.push({
-        content_type: "text",
-        title: "\u0627\u0644\u0645\u062C\u0645\u0648\u0639\u0629 1 (1-6)",
-        payload: "MENU_PAGE:mix_box:1"
-      });
-    }
-  }
-  if (category === "mix_box") {
+  for (let p = 1; p <= totalPages; p++) {
+    if (p === page) continue;
+    const pStart = (p - 1) * MEALS_PER_CAROUSEL_PAGE + 1;
+    const pEnd = Math.min(filtered.length, p * MEALS_PER_CAROUSEL_PAGE);
     quickReplies.push({
       content_type: "text",
-      title: "\u0633\u0627\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633 (6)",
-      payload: "CATEGORY:sandwich_box"
-    });
-  } else {
-    quickReplies.push({
-      content_type: "text",
-      title: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633 (12)",
-      payload: "CATEGORY:mix_box"
+      title: `\u0627\u0644\u0639\u0631\u0648\u0636 (${pStart}-${pEnd})`,
+      payload: `MENU_PAGE:standard:${p}`
     });
   }
   quickReplies.push({
     content_type: "text",
-    title: "\u0627\u0644\u0639\u0648\u062F\u0629 \u0644\u0644\u0623\u0642\u0633\u0627\u0645",
+    title: "\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064A\u0633\u064A\u0629",
     payload: "BACK_TO_CATEGORIES"
   });
   if (cartTotalMealsCount > 0) {
@@ -6769,16 +6745,14 @@ ${lines.join("\n\n")}
   return { page, totalPages, text, attachment, quickReplies };
 }
 function buildMealDetailReply(meal) {
-  const categoryLabel = meal.category === "mix_box" ? "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633" : "\u0633\u0627\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633";
   const text = `${meal.code} \u2014 ${meal.name}
-\u0627\u0644\u0642\u0633\u0645: ${categoryLabel}
 \u0627\u0644\u0633\u0639\u0631 \u0627\u0644\u0645\u0639\u062A\u0645\u062F: ${meal.distributorPrice} \u062C\u0646\u064A\u0647 \u0645\u0635\u0631\u064A
 
 \u0627\u0644\u0645\u0643\u0648\u0646\u0627\u062A \u0627\u0644\u0631\u0633\u0645\u064A\u0629:
 ${meal.ingredients}
 
 \u0627\u0644\u062A\u0639\u0628\u0626\u0629: \u0627\u0644\u0639\u0644\u0628\u0629 \u0627\u0644\u0628\u064A\u0636\u0627\u0621 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0627\u0644\u0645\u0639\u062A\u0645\u062F\u0629 \u0645\u0646 \u0633\u064A\u0644\u064A\u0628\u0631\u064A \u0643\u0627\u062A\u0631\u064A\u0646\u062C.
-\u0627\u0644\u062A\u0639\u062F\u064A\u0644\u0627\u062A \u0627\u0644\u0645\u062A\u0627\u062D\u0629: \u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631 (-${CELEBRE_CONFIG.drinkAdjustments.noJuiceDiscount} \u062C) \u2022 \u0628\u064A\u0628\u0633\u064A (+${CELEBRE_CONFIG.drinkAdjustments.pepsiExtra} \u062C) \u2022 \u0634\u0631\u0642\u064A (+${CELEBRE_CONFIG.orientalSweetAdjustments.replaceJuiceCustomer} / +${CELEBRE_CONFIG.orientalSweetAdjustments.addWithJuiceCustomer} \u062C)`;
+\u0627\u0644\u062A\u0639\u062F\u064A\u0644\u0627\u062A \u0627\u0644\u0645\u062A\u0627\u062D\u0629: \u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631 (-${CELEBRE_CONFIG.drinkAdjustments.noJuiceDiscount} \u062C) \u2022 \u0643\u0627\u0646\u0632 (+${CELEBRE_CONFIG.drinkAdjustments.pepsiExtra} \u062C) \u2022 \u0634\u0631\u0642\u064A (+${CELEBRE_CONFIG.orientalSweetAdjustments.replaceJuiceCustomer} / +${CELEBRE_CONFIG.orientalSweetAdjustments.addWithJuiceCustomer} \u062C)`;
   const attachment = {
     type: "template",
     payload: {
@@ -8181,15 +8155,14 @@ async function processMessengerEvent(event, deps) {
           (sum, it) => sum + Math.max(0, Number(it.quantity) || 0),
           0
         );
-        if (command === "BACK_TO_MENU" || /^(العودة للقائمة|العوده للقائمه)$/i.test(command)) {
-          const cat = session.selectedCategory || "mix_box";
+        if (command === "BACK_TO_MENU" || /^(العودة للقائمة|العوده للقائمه|القائمة|المنيو|العروض)$/i.test(command)) {
           const menu = buildCategoryMenuReply(
             meals,
-            cat,
+            "standard",
             session.menuPage || 1,
             existingCartMealsCount
           );
-          session.selectedCategory = cat;
+          session.selectedCategory = "standard";
           session.menuPage = menu.page;
           session.pendingMealCode = void 0;
           session.pendingQuantity = void 0;
@@ -8198,34 +8171,11 @@ async function processMessengerEvent(event, deps) {
           const replySent2 = await dispatchReply(menu.text, menu.quickReplies, true, menu.attachment);
           return { handled: true, psid, step: session.step, action: "MENU_SHOWN", replySent: replySent2 };
         }
-        const menuPageMatch = command.match(/^MENU_PAGE:(mix_box|sandwich_box):(\d+)$/i);
-        if (menuPageMatch || /^(المجموعة\s*2|المجموعه\s*2|الصفحة\s*التالية|التالي\s*\(7-12\))$/i.test(command) || /^(المجموعة\s*1|المجموعه\s*1|الصفحة\s*السابقة|السابق\s*\(1-6\))$/i.test(command)) {
-          const targetCat = menuPageMatch ? menuPageMatch[1].toLowerCase() : session.selectedCategory || "mix_box";
-          const targetPage = menuPageMatch ? Number(menuPageMatch[2]) : /2|التالية/.test(command) ? 2 : 1;
-          const menu = buildCategoryMenuReply(meals, targetCat, targetPage, existingCartMealsCount);
-          session.selectedCategory = targetCat;
-          session.menuPage = menu.page;
-          session.pendingMealCode = void 0;
-          session.pendingQuantity = void 0;
-          session.step = "SELECTING_MEAL";
-          await messengerSessionStore.saveSessionAsync(session);
-          const replySent2 = await dispatchReply(menu.text, menu.quickReplies, true, menu.attachment);
-          return { handled: true, psid, step: session.step, action: "MENU_SHOWN", replySent: replySent2 };
-        }
-        if (command === "CATEGORY:mix_box" || command === "MIX_BOX" || /^(ميكس بوكس|ميكس|ميكس بوكس \(12\)|ميكس بوكس \(12 وجبة\)|mix\s*box)$/i.test(command)) {
-          const menu = buildCategoryMenuReply(meals, "mix_box", 1, existingCartMealsCount);
-          session.selectedCategory = "mix_box";
-          session.menuPage = menu.page;
-          session.pendingMealCode = void 0;
-          session.pendingQuantity = void 0;
-          session.step = "SELECTING_MEAL";
-          await messengerSessionStore.saveSessionAsync(session);
-          const replySent2 = await dispatchReply(menu.text, menu.quickReplies, true, menu.attachment);
-          return { handled: true, psid, step: session.step, action: "MENU_SHOWN", replySent: replySent2 };
-        }
-        if (command === "CATEGORY:sandwich_box" || command === "SANDWICH_BOX" || /^(سندوتش بوكس|ساندوتش بوكس|سندوتش|ساندوتش|ساندوتش بوكس \(6\)|sandwich\s*box)$/i.test(command)) {
-          const menu = buildCategoryMenuReply(meals, "sandwich_box", 1, existingCartMealsCount);
-          session.selectedCategory = "sandwich_box";
+        const menuPageMatch = command.match(/^MENU_PAGE:(?:standard|mix_box|sandwich_box):(\d+)$/i);
+        if (menuPageMatch || command === "MENU_ALL" || command.startsWith("CATEGORY:") || /^(العروض\s*\(\d+-\d+\)|الصفحة\s*التالية|الصفحة\s*السابقة|عرض القائمة)/i.test(command)) {
+          const targetPage = menuPageMatch ? Number(menuPageMatch[1]) : /8-14|التالية/.test(command) ? 2 : /15-19/.test(command) ? 3 : 1;
+          const menu = buildCategoryMenuReply(meals, "standard", targetPage, existingCartMealsCount);
+          session.selectedCategory = "standard";
           session.menuPage = menu.page;
           session.pendingMealCode = void 0;
           session.pendingQuantity = void 0;
@@ -8239,12 +8189,12 @@ async function processMessengerEvent(event, deps) {
           const parsedDetail = parseMealSelectionText(detailCode, meals);
           if (!parsedDetail) {
             const replySent3 = await dispatchReply(
-              "\u0644\u0645 \u0623\u062A\u0639\u0631\u0641 \u0639\u0644\u0649 \u0643\u0648\u062F \u0627\u0644\u0648\u062C\u0628\u0629. \u064A\u0631\u062C\u0649 \u0627\u062E\u062A\u064A\u0627\u0631 \u0648\u062C\u0628\u0629 \u0645\u0646 \u0627\u0644\u0642\u0627\u0626\u0645\u0629 (Sale-01 \u0625\u0644\u0649 Sale-18)."
+              "\u0644\u0645 \u0623\u062A\u0639\u0631\u0641 \u0639\u0644\u0649 \u0643\u0648\u062F \u0627\u0644\u0648\u062C\u0628\u0629. \u064A\u0631\u062C\u0649 \u0627\u062E\u062A\u064A\u0627\u0631 \u0639\u0631\u0636 \u0645\u0646 \u0627\u0644\u0642\u0627\u0626\u0645\u0629 (Sale-01 \u0625\u0644\u0649 Sale-19)."
             );
             return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
           }
           const meal = meals.find((m) => m.code === parsedDetail.mealCode);
-          session.selectedCategory = meal.category;
+          session.selectedCategory = "standard";
           session.step = "SELECTING_MEAL";
           await messengerSessionStore.saveSessionAsync(session);
           const detailReply = buildMealDetailReply(meal);
@@ -8568,8 +8518,8 @@ ${manageLines.join("\n")}
               `\u26A0\uFE0F \u0639\u0630\u0631\u064B\u0627\u060C \u0627\u0644\u062D\u062F \u0627\u0644\u0623\u062F\u0646\u0649 \u0644\u0644\u062D\u062C\u0632 \u0647\u0648 50 \u0648\u062C\u0628\u0629.
 \u0625\u062C\u0645\u0627\u0644\u064A \u0637\u0644\u0628\u0643 \u0627\u0644\u062D\u0627\u0644\u064A ${summary.totalMealsCount} \u0648\u062C\u0628\u0629\u060C \u064A\u0631\u062C\u0649 \u0625\u0636\u0627\u0641\u0629 ${summary.missingMealsCount} \u0648\u062C\u0628\u0629 \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0644\u0644\u0645\u062A\u0627\u0628\u0639\u0629.`,
               [
-                { content_type: "text", title: "\u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633", payload: "CATEGORY:mix_box" },
-                { content_type: "text", title: "\u0633\u0627\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633", payload: "CATEGORY:sandwich_box" },
+                { content_type: "text", title: "\u0627\u0644\u0639\u0631\u0648\u0636 (1-7)", payload: "MENU_PAGE:standard:1" },
+                { content_type: "text", title: "\u0627\u0644\u0639\u0631\u0648\u0636 (8-14)", payload: "MENU_PAGE:standard:2" },
                 { content_type: "text", title: "\u062A\u0639\u062F\u064A\u0644 / \u062D\u0630\u0641 \u0635\u0646\u0641", payload: "CART_MANAGE_LIST" }
               ]
             );
@@ -8640,7 +8590,7 @@ ${manageLines.join("\n")}
           const parsed = mealPayloadCode ? parseMealSelectionText(mealPayloadCode, meals) : parseMealSelectionText(command, meals);
           if (!parsed) {
             const replySent3 = await dispatchReply(
-              "\u0644\u0645 \u0623\u062A\u0639\u0631\u0641 \u0639\u0644\u0649 \u0643\u0648\u062F \u0627\u0644\u0648\u062C\u0628\u0629. \u064A\u0631\u062C\u0649 \u0643\u062A\u0627\u0628\u0629 \u0627\u0644\u0643\u0648\u062F \u0645\u0646 Sale-01 \u0625\u0644\u0649 Sale-18."
+              "\u0644\u0645 \u0623\u062A\u0639\u0631\u0641 \u0639\u0644\u0649 \u0643\u0648\u062F \u0627\u0644\u0648\u062C\u0628\u0629. \u064A\u0631\u062C\u0649 \u0643\u062A\u0627\u0628\u0629 \u0627\u0644\u0643\u0648\u062F \u0645\u0646 Sale-01 \u0625\u0644\u0649 Sale-19."
             );
             return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
           }
@@ -8720,27 +8670,27 @@ ${manageLines.join("\n")}
             `\u062A\u0645 \u062A\u062D\u062F\u064A\u062F ${session.pendingQuantity} \u0648\u062C\u0628\u0629 \u0645\u0646 ${session.pendingMealCode}.
 \u0627\u062E\u062A\u0631 \u062A\u0641\u0636\u064A\u0644 \u0627\u0644\u0645\u0634\u0631\u0648\u0628:`,
             [
-              { content_type: "text", title: "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 (\u0645\u062C\u0627\u0646\u064A)", payload: "DRINK:standard" },
+              { content_type: "text", title: "\u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 (\u0645\u062C\u0627\u0646\u064A)", payload: "DRINK:standard" },
               { content_type: "text", title: "\u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631 (-5 \u062C)", payload: "DRINK:no_juice" },
-              { content_type: "text", title: "\u0628\u064A\u0628\u0633\u064A (+10 \u062C)", payload: "DRINK:pepsi" }
+              { content_type: "text", title: `\u0643\u0627\u0646\u0632 (+${CELEBRE_CONFIG.drinkAdjustments.pepsiExtra} \u062C)`, payload: "DRINK:pepsi" }
             ]
           );
           return { handled: true, psid, step: session.step, action: "DATA_COLLECTED", replySent: replySent2 };
         }
         if (session.step === "SELECTING_DRINK" && session.pendingMealCode && session.pendingQuantity) {
           let drink = null;
-          if (command === "DRINK:standard" || /عصير\s*بخيرة|مجاني|standard/i.test(lowerCmd)) {
+          if (command === "DRINK:standard" || /عصير\s*(جهينة|بخيرة)|مجاني|standard/i.test(lowerCmd)) {
             drink = "standard";
           } else if (command === "DRINK:no_juice" || /بدون\s*عصير|no_juice/i.test(lowerCmd)) {
             drink = "no_juice";
-          } else if (command === "DRINK:pepsi" || /بيبسي|pepsi/i.test(lowerCmd)) {
+          } else if (command === "DRINK:pepsi" || /كانز|بيبسي|pepsi/i.test(lowerCmd)) {
             drink = "pepsi";
           }
           if (!drink) {
             const replySent3 = await dispatchReply("\u0627\u062E\u062A\u0631 \u0623\u062D\u062F \u062E\u064A\u0627\u0631\u0627\u062A \u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0627\u0644\u062A\u0627\u0644\u064A\u0629:", [
-              { content_type: "text", title: "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 (\u0645\u062C\u0627\u0646\u064A)", payload: "DRINK:standard" },
+              { content_type: "text", title: "\u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 (\u0645\u062C\u0627\u0646\u064A)", payload: "DRINK:standard" },
               { content_type: "text", title: "\u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631 (-5 \u062C)", payload: "DRINK:no_juice" },
-              { content_type: "text", title: "\u0628\u064A\u0628\u0633\u064A (+10 \u062C)", payload: "DRINK:pepsi" }
+              { content_type: "text", title: `\u0643\u0627\u0646\u0632 (+${CELEBRE_CONFIG.drinkAdjustments.pepsiExtra} \u062C)`, payload: "DRINK:pepsi" }
             ]);
             return { handled: true, psid, step: session.step, action: "VALIDATION_ERROR", replySent: replySent3 };
           }
@@ -9254,8 +9204,7 @@ messengerWebhookRouter.post("/", async (req, res) => {
 
 // src/server/menuPdfGenerator.ts
 function generateMenuPdfHtml(meals, autoPrint = false) {
-  const mixBoxMeals = meals.filter((m) => m.category === "mix_box" && m.isActive).sort((a, b) => a.code.localeCompare(b.code, void 0, { numeric: true }));
-  const sandwichBoxMeals = meals.filter((m) => m.category === "sandwich_box" && m.isActive).sort((a, b) => a.code.localeCompare(b.code, void 0, { numeric: true }));
+  const activeMeals = meals.filter((m) => m.isActive).sort((a, b) => a.code.localeCompare(b.code, void 0, { numeric: true }));
   return `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -9559,14 +9508,14 @@ function generateMenuPdfHtml(meals, autoPrint = false) {
       </div>
     </div>
 
-    <!-- Section 1: Mix Box -->
+    <!-- Unified Official Offers Section -->
     <div class="section-header">
-      <span class="section-title">\u0623\u0648\u0644\u0627\u064B: \u0645\u064A\u0643\u0633 \u0628\u0648\u0643\u0633 (Mix Box)</span>
-      <span class="badge">12 \u0648\u062C\u0628\u0629 \u0645\u0639\u062A\u0645\u062F\u0629</span>
+      <span class="section-title">\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0639\u0631\u0648\u0636 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0627\u0644\u0645\u0639\u062A\u0645\u062F\u0629</span>
+      <span class="badge">${activeMeals.length} \u0648\u062C\u0628\u0629 \u0645\u0639\u062A\u0645\u062F\u0629</span>
     </div>
 
     <div class="meals-grid">
-      ${mixBoxMeals.map(
+      ${activeMeals.map(
     (m) => `
         <div class="meal-card">
           <div>
@@ -9577,32 +9526,7 @@ function generateMenuPdfHtml(meals, autoPrint = false) {
             <p class="meal-desc">${m.ingredients}</p>
           </div>
           <div class="meal-footer">
-            \u2713 \u0627\u0644\u062A\u0639\u0628\u0626\u0629: \u0627\u0644\u0639\u0644\u0628\u0629 \u0627\u0644\u0628\u064A\u0636\u0627\u0621 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644 \u0645\u0639\u0637\u0631
-          </div>
-        </div>
-      `
-  ).join("")}
-    </div>
-
-    <!-- Section 2: Sandwich Box -->
-    <div class="section-header page-break">
-      <span class="section-title">\u062B\u0627\u0646\u064A\u0627\u064B: \u0633\u0646\u062F\u0648\u062A\u0634 \u0628\u0648\u0643\u0633 (Sandwich Box)</span>
-      <span class="badge">6 \u0648\u062C\u0628\u0627\u062A \u0645\u0639\u062A\u0645\u062F\u0629</span>
-    </div>
-
-    <div class="meals-grid">
-      ${sandwichBoxMeals.map(
-    (m) => `
-        <div class="meal-card">
-          <div>
-            <div class="meal-top">
-              <span class="meal-code">${m.code}</span>
-              <span class="meal-price">${m.distributorPrice} \u062C.\u0645</span>
-            </div>
-            <p class="meal-desc">${m.ingredients}</p>
-          </div>
-          <div class="meal-footer">
-            \u2713 \u0627\u0644\u062A\u0639\u0628\u0626\u0629: \u0627\u0644\u0639\u0644\u0628\u0629 \u0627\u0644\u0628\u064A\u0636\u0627\u0621 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644 \u0645\u0639\u0637\u0631
+            \u2713 \u0627\u0644\u062A\u0639\u0628\u0626\u0629: \u0627\u0644\u0639\u0644\u0628\u0629 \u0627\u0644\u0628\u064A\u0636\u0627\u0621 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644
           </div>
         </div>
       `
@@ -9613,8 +9537,8 @@ function generateMenuPdfHtml(meals, autoPrint = false) {
     <div class="policy-box">
       <h3 class="policy-title">\u0634\u0631\u0648\u0637 \u0627\u0644\u0645\u0646\u064A\u0648 \u0648\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0645\u0634\u0631\u0648\u0628\u0627\u062A \u0648\u0627\u0644\u062A\u0639\u0628\u0626\u0629 \u0627\u0644\u0631\u0633\u0645\u064A\u0629:</h3>
       <ul class="policy-list">
-        <li><strong>\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0645\u0634\u0631\u0648\u0628\u0627\u062A:</strong> \u0627\u0633\u062A\u0628\u0639\u0627\u062F \u0627\u0644\u0639\u0635\u064A\u0631 \u064A\u062E\u0635\u0645 <strong>5 \u062C\u0646\u064A\u0647</strong> \u0645\u0646 \u0633\u0639\u0631 \u0627\u0644\u0645\u0648\u0632\u0639 \u0644\u0643\u0644 \u0648\u062C\u0628\u0629\u060C \u0648\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0628\u064A\u0628\u0633\u064A \u064A\u0636\u064A\u0641 <strong>10 \u062C\u0646\u064A\u0647</strong> \u0644\u0643\u0644 \u0648\u062C\u0628\u0629 (\u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A \u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629).</li>
-        <li><strong>\u0627\u0644\u0639\u0644\u0628\u0629 \u0627\u0644\u062E\u0627\u0631\u062C\u064A\u0629 \u0627\u0644\u0645\u0639\u062A\u0645\u062F\u0629:</strong> \u062A\u064F\u0639\u0628\u0623 \u062C\u0645\u064A\u0639 \u0627\u0644\u0648\u062C\u0628\u0627\u062A \u0641\u064A \u0627\u0644\u0639\u0644\u0628\u0629 \u0627\u0644\u0628\u064A\u0636\u0627\u0621 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0644\u0640 Celebre \u0628\u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644 \u0645\u0639\u0637\u0631 \u0645\u0639 \u0627\u0644\u0627\u0644\u062A\u0632\u0627\u0645 \u0628\u0623\u0639\u0644\u0649 \u0645\u0639\u0627\u064A\u064A\u0631 \u0633\u0644\u0627\u0645\u0629 \u0627\u0644\u063A\u0630\u0627\u0621.</li>
+        <li><strong>\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0645\u0634\u0631\u0648\u0628\u0627\u062A:</strong> \u062D\u0630\u0641 \u0627\u0644\u0639\u0635\u064A\u0631 \u062F\u0648\u0646 \u0628\u062F\u064A\u0644 \u064A\u062E\u0635\u0645 <strong>5 \u062C\u0646\u064A\u0647</strong> \u0645\u0646 \u0633\u0639\u0631 \u0627\u0644\u0645\u0648\u0632\u0639 \u0644\u0643\u0644 \u0648\u062C\u0628\u0629\u060C \u0648\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0643\u0627\u0646\u0632 \u064A\u0636\u064A\u0641 <strong>12 \u062C\u0646\u064A\u0647</strong> \u0635\u0627\u0641\u064A \u0644\u0643\u0644 \u0648\u062C\u0628\u0629 (\u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629).</li>
+        <li><strong>\u0627\u0644\u0639\u0644\u0628\u0629 \u0627\u0644\u062E\u0627\u0631\u062C\u064A\u0629 \u0627\u0644\u0645\u0639\u062A\u0645\u062F\u0629:</strong> \u062A\u064F\u0639\u0628\u0623 \u062C\u0645\u064A\u0639 \u0627\u0644\u0648\u062C\u0628\u0627\u062A \u0641\u064A \u0627\u0644\u0639\u0644\u0628\u0629 \u0627\u0644\u0628\u064A\u0636\u0627\u0621 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0644\u0640 Celebre \u0628\u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644 \u0645\u0639 \u0627\u0644\u0627\u0644\u062A\u0632\u0627\u0645 \u0628\u0623\u0639\u0644\u0649 \u0645\u0639\u0627\u064A\u064A\u0631 \u0633\u0644\u0627\u0645\u0629 \u0627\u0644\u063A\u0630\u0627\u0621.</li>
         <li><strong>\u0627\u0644\u0627\u0644\u062A\u0632\u0627\u0645 \u0628\u0627\u0644\u0645\u0643\u0648\u0646\u0627\u062A:</strong> \u064A\u062A\u0645 \u0625\u0639\u062F\u0627\u062F \u0627\u0644\u0648\u062C\u0628\u0627\u062A \u0637\u0628\u0642\u0627\u064B \u0644\u0644\u0645\u0643\u0648\u0646\u0627\u062A \u0627\u0644\u0645\u062D\u062F\u062F\u0629 \u062D\u0631\u0641\u064A\u0627\u064B \u0644\u0643\u0644 \u0643\u0648\u062F \u062F\u0648\u0646 \u062A\u063A\u064A\u064A\u0631 \u0641\u064A \u0627\u0644\u0623\u0648\u0632\u0627\u0646 \u0623\u0648 \u0627\u0644\u0623\u0635\u0646\u0627\u0641.</li>
         <li><strong>\u0627\u0644\u062D\u062C\u0632 \u0648\u0627\u0644\u062A\u0623\u0643\u064A\u062F:</strong> \u0627\u0644\u0623\u0633\u0639\u0627\u0631 \u0627\u0644\u0645\u0648\u0636\u062D\u0629 \u0647\u064A \u0623\u0633\u0639\u0627\u0631 \u0627\u0644\u0645\u0648\u0632\u0639 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0628\u062C\u0645\u0647\u0648\u0631\u064A\u0629 \u0645\u0635\u0631 \u0627\u0644\u0639\u0631\u0628\u064A\u0629 \u0644\u0639\u0627\u0645 2026.</li>
       </ul>
@@ -9658,11 +9582,11 @@ function generateBookingPdfHtml(booking, autoPrint = false) {
   const remaining = Math.max(0, total - verifiedPaid);
   const stageLabel = BOOKING_STAGE_LABELS[booking.status] || booking.status;
   const itemsRows = (booking.items || []).map((it, idx) => {
-    let drinkText = "\u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 \u0627\u0644\u0642\u064A\u0627\u0633\u064A";
+    let drinkText = "\u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629 \u0627\u0644\u0642\u064A\u0627\u0633\u064A";
     if (it.orientalSweetOption === "replace_juice") {
       drinkText = "\u0627\u0644\u0639\u0635\u064A\u0631 \u0645\u0633\u062A\u0628\u062F\u0644 \u0628\u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A";
     } else if (it.drinkOption === "pepsi") {
-      drinkText = "\u0643\u0627\u0646\u0632 \u0628\u064A\u0628\u0633\u064A (+10 \u062C)";
+      drinkText = "\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0643\u0627\u0646\u0632 (+12 \u062C)";
     } else if (it.drinkOption === "no_juice") {
       drinkText = "\u0628\u062F\u0648\u0646 \u0639\u0635\u064A\u0631 (-5 \u062C)";
     }
@@ -10671,7 +10595,7 @@ apiRouter.get("/meta/status", (req, res) => {
 apiRouter.get("/meals", async (req, res) => {
   try {
     const meals = await db.getMeals(false);
-    const sorted = [...meals].sort((a, b) => a.code.localeCompare(b.code, void 0, { numeric: true }));
+    const sorted = [...meals].filter((m) => m.isActive !== false).sort((a, b) => a.code.localeCompare(b.code, void 0, { numeric: true }));
     res.json(sorted);
   } catch (err) {
     res.status(500).json({ error: err.message || "\u062E\u0637\u0623 \u0641\u064A \u062C\u0644\u0628 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0648\u062C\u0628\u0627\u062A" });
@@ -11152,8 +11076,10 @@ apiRouter.post("/admin/auth/reset-password", async (req, res) => {
 apiRouter.get("/admin/meals", requireAuth, async (req, res) => {
   try {
     const isSuperOrAdmin = req.user?.role === "super_admin" || req.user?.role === "admin";
+    const includeArchived = req.query.includeArchived === "true";
     const meals = await db.getMeals(isSuperOrAdmin);
-    const sorted = [...meals].sort((a, b) => a.code.localeCompare(b.code, void 0, { numeric: true }));
+    const filtered = includeArchived ? meals : meals.filter((m) => m.isActive !== false);
+    const sorted = [...filtered].sort((a, b) => a.code.localeCompare(b.code, void 0, { numeric: true }));
     res.json(sorted);
   } catch (err) {
     res.status(500).json({ error: err.message });

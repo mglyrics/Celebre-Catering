@@ -254,8 +254,10 @@ apiRouter.get('/meta/status', (req, res) => {
 apiRouter.get('/meals', async (req, res) => {
   try {
     const meals = await db.getMeals(false);
-    // Sort Sale-01 through Sale-18 numerically
-    const sorted = [...meals].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+    // Strictly active meals sorted Sale-01 through Sale-19 numerically
+    const sorted = [...meals]
+      .filter((m) => m.isActive !== false)
+      .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
     res.json(sorted);
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'خطأ في جلب قائمة الوجبات' });
@@ -857,8 +859,10 @@ apiRouter.get('/admin/meals', requireAuth, async (req: AuthenticatedRequest, res
   try {
     // If role is factory, hide profit / distributor prices or show required data
     const isSuperOrAdmin = req.user?.role === 'super_admin' || req.user?.role === 'admin';
+    const includeArchived = req.query.includeArchived === 'true';
     const meals = await db.getMeals(isSuperOrAdmin);
-    const sorted = [...meals].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+    const filtered = includeArchived ? meals : meals.filter((m) => m.isActive !== false);
+    const sorted = [...filtered].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
     res.json(sorted);
   } catch (err: any) {
     res.status(500).json({ error: err.message });

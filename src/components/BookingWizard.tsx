@@ -455,7 +455,7 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
                     <option value="" disabled>+ إضافة وجبة أخرى للقائمة</option>
                     {meals.map(m => (
                       <option key={m.code} value={m.code}>
-                        {m.code} - {m.distributorPrice} ج ({m.category === 'mix_box' ? 'ميكس' : 'سندوتش'})
+                        {m.code} - {m.distributorPrice} ج
                       </option>
                     ))}
                   </select>
@@ -552,9 +552,9 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
                             onChange={(e) => handleUpdateDrink(idx, e.target.value as DrinkModification)}
                             className="text-xs bg-white border border-slate-200 rounded-lg px-2 py-1.5 font-medium text-slate-700 focus:ring-1 focus:ring-[#7A0C2E]"
                           >
-                            <option value="standard">عصير بخيرة القياسي (شامل)</option>
-                            <option value="no_juice">استبعاد العصير (-5 ج للوجبة)</option>
-                            <option value="pepsi">استبدال ببيبسي (+10 ج للوجبة)</option>
+                            <option value="standard">عصير جهينة القياسي (شامل)</option>
+                            <option value="no_juice">حذف العصير دون بديل (-5 ج للوجبة)</option>
+                            <option value="pepsi">استبدال بكانز (+12 ج للوجبة)</option>
                           </select>
                         )}
                       </div>
@@ -837,8 +837,8 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
                             : item.drinkOption === 'no_juice' 
                             ? 'بدون عصير (-5ج)' 
                             : item.drinkOption === 'pepsi' 
-                            ? 'بيبسي (+10ج)' 
-                            : 'عصير بخيرة القياسي'}
+                            ? 'كانز (+12ج)' 
+                            : 'عصير جهينة القياسي'}
                         </td>
                         <td className="p-2.5 text-slate-600 font-medium">
                           {item.orientalSweetOption === 'add_with_juice'

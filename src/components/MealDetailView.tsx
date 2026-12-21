@@ -31,7 +31,7 @@ export const MealDetailView: React.FC<MealDetailViewProps> = ({
   onNavigate,
 }) => {
   const relatedMeals = allMeals
-    .filter((m) => m.isActive && m.category === meal.category && m.code !== meal.code)
+    .filter((m) => m.isActive && m.code !== meal.code)
     .slice(0, 4);
 
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, path: string) => {
@@ -59,7 +59,7 @@ export const MealDetailView: React.FC<MealDetailViewProps> = ({
             onClick={(e) => handleNavClick(e, '/menu/')}
             className="text-[#7A0C2E] font-bold hover:underline"
           >
-            المنيو الرسمي (18 وجبة)
+            المنيو الرسمي (19 عرضًا)
           </a>
           <span>/</span>
           <span className="text-slate-700 font-semibold">{catalogEntry.categoryLabel}</span>
@@ -150,12 +150,12 @@ export const MealDetailView: React.FC<MealDetailViewProps> = ({
                   تفاصيل التجهيز وخيارات التعديل للمناسبات
                 </h2>
                 <p className="text-sm text-slate-600 leading-relaxed">
-                  تُعد وجبة <strong>{meal.name} ({meal.code})</strong> خياراً عملياً وأنيقاً في خدمات كاترينج المناسبات، وجبات حفلات الزفاف، وكاترينج المؤتمرات والفعاليات في مصر. تتضمن التعبئة العلبة البيضاء الرسمية مع شوكة ومنديل معطر وعصير بخيرة.
+                  تُعد وجبة <strong>{meal.name} ({meal.code})</strong> خياراً عملياً وأنيقاً في خدمات كاترينج المناسبات، وجبات حفلات الزفاف، وكاترينج المؤتمرات والفعاليات في مصر. تتضمن التعبئة العلبة البيضاء الرسمية مع شوكة ومنديل وعصير جهينة.
                 </p>
                 <div className="flex items-start gap-2 text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200">
                   <Coffee className="w-4 h-4 text-[#C59B27] shrink-0 mt-0.5" />
                   <span>
-                    يمكن عند الطلب تعديل المشروب (استبعاد العصير بخصم 5ج أو استبداله ببيبسي +10ج) أو إضافة قطعة حلويات شرقية (+15ج أو +20ج).
+                    يمكن عند الطلب تعديل المشروب (حذف العصير دون بديل بخصم 5ج أو استبداله بكانز +12ج) أو إضافة قطعة حلويات شرقية (+15ج أو +20ج).
                   </span>
                 </div>
               </div>
@@ -204,14 +204,14 @@ export const MealDetailView: React.FC<MealDetailViewProps> = ({
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-xl sm:text-2xl font-extrabold text-[#560820]">
-                وجبات أخرى في قسم {catalogEntry.categoryLabel}
+                عروض أخرى قد تناسب مناسبتك
               </h2>
               <a
                 href="/menu/"
                 onClick={(e) => handleNavClick(e, '/menu/')}
                 className="text-xs sm:text-sm font-bold text-[#7A0C2E] hover:underline"
               >
-                عرض جميع الوجبات (18) ←
+                عرض جميع العروض (19) ←
               </a>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

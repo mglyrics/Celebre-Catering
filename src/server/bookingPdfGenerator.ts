@@ -42,11 +42,11 @@ export function generateBookingPdfHtml(booking: Booking, autoPrint: boolean = fa
 
   const itemsRows = (booking.items || []).map((it, idx) => {
     // Drink label
-    let drinkText = 'عصير بخيرة القياسي';
+    let drinkText = 'عصير جهينة القياسي';
     if (it.orientalSweetOption === 'replace_juice') {
       drinkText = 'العصير مستبدل بقطعة شرقي';
     } else if (it.drinkOption === 'pepsi') {
-      drinkText = 'كانز بيبسي (+10 ج)';
+      drinkText = 'استبدال العصير بكانز (+12 ج)';
     } else if (it.drinkOption === 'no_juice') {
       drinkText = 'بدون عصير (-5 ج)';
     }

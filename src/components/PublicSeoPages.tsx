@@ -44,10 +44,10 @@ export const MenuPageView: React.FC<PublicPageProps> = ({
             الرئيسية
           </a>
           <span>/</span>
-          <span className="font-semibold text-slate-700">المنيو الرسمي (18 وجبة)</span>
+          <span className="font-semibold text-slate-700">المنيو الرسمي (19 عرضًا)</span>
         </nav>
         <h1 className="text-2xl sm:text-4xl font-black text-[#560820]">
-          المنيو الرسمي لـ سيليبري كاترينج: ميكس بوكس وسندوتش بوكس (18 وجبة)
+          المنيو الرسمي لـ سيليبري كاترينج (19 عرضًا)
         </h1>
       </div>
       <MenuSection
@@ -168,7 +168,7 @@ export const ContactPageView: React.FC<{
               className="flex items-center gap-2 px-5 py-3 bg-white text-[#7A0C2E] border border-[#C59B27] font-bold rounded-xl hover:bg-[#FAF8F5]"
             >
               <ArrowRight className="w-4 h-4" />
-              <span>استعرض المنيو الرسمي (18 وجبة)</span>
+              <span>استعرض المنيو الرسمي (19 عرضًا)</span>
             </a>
           </div>
         </div>
@@ -222,7 +222,7 @@ export const PoliciesPageView: React.FC<{
               <div>
                 <h2 className="font-bold text-[#560820]">موعد الحجز والحد الأدنى للطلب</h2>
                 <p className="text-sm text-slate-600 mt-0.5">
-                  يجب تسجيل الحجز قبل موعد المناسبة بأسبوع على الأقل. الحد الأدنى للطلب 50 وجبة ويمكن توزيعها بحرية بين الأصناف الـ 18.
+                  يجب تسجيل الحجز قبل موعد المناسبة بأسبوع على الأقل. الحد الأدنى للطلب 50 وجبة ويمكن توزيعها بحرية بين العروض الـ 19.
                 </p>
               </div>
             </div>
@@ -232,7 +232,7 @@ export const PoliciesPageView: React.FC<{
               <div>
                 <h2 className="font-bold text-[#560820]">تعديل المشروبات والحلويات الشرقية</h2>
                 <p className="text-sm text-slate-600 mt-0.5">
-                  استبعاد عصير بخيرة يخصم 5 جنيه للوجبة، واستبداله بكانز بيبسي يضيف 10 جنيه. تتوفر أيضاً إضافات الحلويات الشرقية (+15ج أو +20ج).
+                  حذف عصير جهينة دون بديل يخصم 5 جنيه للوجبة، واستبداله بكانز يضيف 12 جنيه صافي. تتوفر أيضاً إضافات الحلويات الشرقية (+15ج أو +20ج).
                 </p>
               </div>
             </div>
@@ -267,7 +267,7 @@ export const PoliciesPageView: React.FC<{
               className="flex items-center gap-2 px-5 py-3 bg-white text-[#7A0C2E] border border-[#C59B27] font-bold rounded-xl hover:bg-[#FAF8F5]"
             >
               <ArrowRight className="w-4 h-4" />
-              <span>الانتقال إلى المنيو الرسمي (18 وجبة)</span>
+              <span>الانتقال إلى المنيو الرسمي (19 عرضًا)</span>
             </a>
           </div>
         </div>

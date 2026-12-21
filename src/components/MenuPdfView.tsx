@@ -25,12 +25,8 @@ export const MenuPdfView: React.FC<MenuPdfViewProps> = ({ isOpen, onClose, meals
 
   if (!isOpen) return null;
 
-  const mixBoxMeals = meals
-    .filter((m) => m.category === 'mix_box' && m.isActive)
-    .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
-
-  const sandwichBoxMeals = meals
-    .filter((m) => m.category === 'sandwich_box' && m.isActive)
+  const activeMeals = meals
+    .filter((m) => m.isActive)
     .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
 
   const handlePrint = () => {
@@ -117,62 +113,19 @@ export const MenuPdfView: React.FC<MenuPdfViewProps> = ({ isOpen, onClose, meals
             </div>
           </div>
 
-          {/* Section 1: Mix Box (Sale-01 to Sale-12) */}
-          <div className="mb-10">
-            <div className="bg-[#7A0C2E] text-white px-4 py-2.5 rounded-xl mb-4 flex items-center justify-between">
-              <h2 className="font-extrabold text-lg sm:text-xl">
-                أولاً: ميكس بوكس (Mix Box)
-              </h2>
-              <span className="text-xs bg-[#C59B27] text-slate-900 px-2.5 py-0.5 rounded-md font-black">
-                12 وجبة معتمدة
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {mixBoxMeals.map((meal) => (
-                <div
-                  key={meal.code}
-                  className="p-3.5 rounded-xl border border-[#E2D5BA] bg-[#FAF8F5] flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="flex items-center justify-between border-b border-[#E8DCC0] pb-1.5 mb-2 gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-black text-xs text-[#7A0C2E] bg-white px-2 py-0.5 rounded border border-[#EBDDC3]">
-                          {meal.code}
-                        </span>
-                        <span className="font-bold text-xs text-[#7A0C2E]">
-                          {meal.name}
-                        </span>
-                      </div>
-                      <span className="font-black text-sm text-[#7A0C2E] whitespace-nowrap">
-                        {meal.distributorPrice} جنيه
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-800 leading-relaxed font-semibold">
-                      {meal.ingredients}
-                    </p>
-                  </div>
-                  <div className="text-[10px] text-slate-500 mt-2 pt-1 border-t border-slate-200/60">
-                    العلبة البيضاء الرسمية + شوكة ومنديل معطر
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Section 2: Sandwich Box (Sale-13 to Sale-18) */}
+          {/* Unified Official Offers Section (Sale-01 to Sale-19) */}
           <div className="mb-8">
             <div className="bg-[#7A0C2E] text-white px-4 py-2.5 rounded-xl mb-4 flex items-center justify-between">
               <h2 className="font-extrabold text-lg sm:text-xl">
-                ثانياً: سندوتش بوكس (Sandwich Box)
+                قائمة العروض الرسمية المعتمدة
               </h2>
               <span className="text-xs bg-[#C59B27] text-slate-900 px-2.5 py-0.5 rounded-md font-black">
-                6 وجبات معتمدة
+                {activeMeals.length} وجبة معتمدة
               </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {sandwichBoxMeals.map((meal) => (
+              {activeMeals.map((meal) => (
                 <div
                   key={meal.code}
                   className="p-3.5 rounded-xl border border-[#E2D5BA] bg-[#FAF8F5] flex flex-col justify-between"
@@ -196,7 +149,7 @@ export const MenuPdfView: React.FC<MenuPdfViewProps> = ({ isOpen, onClose, meals
                     </p>
                   </div>
                   <div className="text-[10px] text-slate-500 mt-2 pt-1 border-t border-slate-200/60">
-                    العلبة البيضاء الرسمية + شوكة ومنديل معطر
+                    العلبة البيضاء الرسمية + شوكة ومنديل
                   </div>
                 </div>
               ))}
@@ -210,10 +163,10 @@ export const MenuPdfView: React.FC<MenuPdfViewProps> = ({ isOpen, onClose, meals
             </h4>
             <ul className="space-y-1 text-slate-700 leading-relaxed list-disc list-inside">
               <li>
-                <strong>تعديل المشروبات:</strong> استبعاد العصير يخصم <strong>5 جنيه</strong> من سعر الموزع لكل وجبة، واستبدال العصير ببيبسي يضيف <strong>10 جنيه</strong> لكل وجبة.
+                <strong>تعديل المشروبات:</strong> حذف العصير دون بديل يخصم <strong>5 جنيه</strong> من سعر الموزع لكل وجبة، واستبدال العصير بكانز يضيف <strong>12 جنيه</strong> صافي لكل وجبة.
               </li>
               <li>
-                <strong>العلبة الرسمية المعتمدة:</strong> تُعبأ جميع الوجبات بالكامل في العلبة البيضاء الرسمية المرفقة بشوكة ومنديل معطر وفحص الجودة.
+                <strong>العلبة الرسمية المعتمدة:</strong> تُعبأ جميع الوجبات بالكامل في العلبة البيضاء الرسمية المرفقة بشوكة ومنديل وفحص الجودة.
               </li>
               <li>
                 <strong>المكونات المعتمدة:</strong> تجهيز محتويات كل وجبة طبقاً لوصف كود الوجبة حرفياً دون أي تغيير.

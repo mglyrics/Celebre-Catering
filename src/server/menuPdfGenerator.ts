@@ -7,12 +7,8 @@ import { Meal } from '../types';
 import { CELEBRE_CONFIG } from '../data/defaultMeals';
 
 export function generateMenuPdfHtml(meals: Meal[], autoPrint: boolean = false): string {
-  const mixBoxMeals = meals
-    .filter((m) => m.category === 'mix_box' && m.isActive)
-    .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
-
-  const sandwichBoxMeals = meals
-    .filter((m) => m.category === 'sandwich_box' && m.isActive)
+  const activeMeals = meals
+    .filter((m) => m.isActive)
     .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
 
   return `<!DOCTYPE html>
@@ -318,14 +314,14 @@ export function generateMenuPdfHtml(meals: Meal[], autoPrint: boolean = false): 
       </div>
     </div>
 
-    <!-- Section 1: Mix Box -->
+    <!-- Unified Official Offers Section -->
     <div class="section-header">
-      <span class="section-title">أولاً: ميكس بوكس (Mix Box)</span>
-      <span class="badge">12 وجبة معتمدة</span>
+      <span class="section-title">قائمة العروض الرسمية المعتمدة</span>
+      <span class="badge">${activeMeals.length} وجبة معتمدة</span>
     </div>
 
     <div class="meals-grid">
-      ${mixBoxMeals
+      ${activeMeals
         .map(
           (m) => `
         <div class="meal-card">
@@ -337,34 +333,7 @@ export function generateMenuPdfHtml(meals: Meal[], autoPrint: boolean = false): 
             <p class="meal-desc">${m.ingredients}</p>
           </div>
           <div class="meal-footer">
-            ✓ التعبئة: العلبة البيضاء الرسمية + شوكة ومنديل معطر
-          </div>
-        </div>
-      `
-        )
-        .join('')}
-    </div>
-
-    <!-- Section 2: Sandwich Box -->
-    <div class="section-header page-break">
-      <span class="section-title">ثانياً: سندوتش بوكس (Sandwich Box)</span>
-      <span class="badge">6 وجبات معتمدة</span>
-    </div>
-
-    <div class="meals-grid">
-      ${sandwichBoxMeals
-        .map(
-          (m) => `
-        <div class="meal-card">
-          <div>
-            <div class="meal-top">
-              <span class="meal-code">${m.code}</span>
-              <span class="meal-price">${m.distributorPrice} ج.م</span>
-            </div>
-            <p class="meal-desc">${m.ingredients}</p>
-          </div>
-          <div class="meal-footer">
-            ✓ التعبئة: العلبة البيضاء الرسمية + شوكة ومنديل معطر
+            ✓ التعبئة: العلبة البيضاء الرسمية + شوكة ومنديل
           </div>
         </div>
       `
@@ -376,8 +345,8 @@ export function generateMenuPdfHtml(meals: Meal[], autoPrint: boolean = false): 
     <div class="policy-box">
       <h3 class="policy-title">شروط المنيو وتعديل المشروبات والتعبئة الرسمية:</h3>
       <ul class="policy-list">
-        <li><strong>تعديل المشروبات:</strong> استبعاد العصير يخصم <strong>5 جنيه</strong> من سعر الموزع لكل وجبة، واستبدال العصير ببيبسي يضيف <strong>10 جنيه</strong> لكل وجبة (المشروب الافتراضي عصير بخيرة).</li>
-        <li><strong>العلبة الخارجية المعتمدة:</strong> تُعبأ جميع الوجبات في العلبة البيضاء الرسمية لـ Celebre بشوكة ومنديل معطر مع الالتزام بأعلى معايير سلامة الغذاء.</li>
+        <li><strong>تعديل المشروبات:</strong> حذف العصير دون بديل يخصم <strong>5 جنيه</strong> من سعر الموزع لكل وجبة، واستبدال العصير بكانز يضيف <strong>12 جنيه</strong> صافي لكل وجبة (المشروب الافتراضي عصير جهينة).</li>
+        <li><strong>العلبة الخارجية المعتمدة:</strong> تُعبأ جميع الوجبات في العلبة البيضاء الرسمية لـ Celebre بشوكة ومنديل مع الالتزام بأعلى معايير سلامة الغذاء.</li>
         <li><strong>الالتزام بالمكونات:</strong> يتم إعداد الوجبات طبقاً للمكونات المحددة حرفياً لكل كود دون تغيير في الأوزان أو الأصناف.</li>
         <li><strong>الحجز والتأكيد:</strong> الأسعار الموضحة هي أسعار الموزع الرسمية بجمهورية مصر العربية لعام 2026.</li>
       </ul>

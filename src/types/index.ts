@@ -2,7 +2,7 @@ export interface Meal {
   id: string;
   code: string; // e.g. "Sale-01"
   name: string;
-  category: 'mix_box' | 'sandwich_box';
+  category: 'standard' | 'mix_box' | 'sandwich_box' | string;
   ingredients: string; // Exact Arabic text
   distributorPrice: number; // Public price
   factoryPrice?: number; // Secret factory cost (only sent to admin)
@@ -22,7 +22,7 @@ export interface BookingMealItem {
   mealCode: string;
   mealName: string;
   ingredients: string;
-  category: 'mix_box' | 'sandwich_box';
+  category: 'standard' | 'mix_box' | 'sandwich_box' | string;
   quantity: number;
   drinkOption: DrinkModification;
   orientalSweetOption?: OrientalSweetOption;

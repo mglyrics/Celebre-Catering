@@ -145,8 +145,8 @@ export function buildBookingWhatsAppMessage(booking: Booking): { messageText: st
         it.drinkOption === 'no_juice'
           ? 'بدون عصير (-5ج)'
           : it.drinkOption === 'pepsi'
-          ? 'بيبسي (+10ج)'
-          : 'عصير بخيرة';
+          ? 'كانز (+12ج)'
+          : 'عصير جهينة';
 
       if (it.orientalSweetOption === 'replace_juice') {
         drinkLabel = 'العصير مستبدل بقطعة شرقي (+15ج)';

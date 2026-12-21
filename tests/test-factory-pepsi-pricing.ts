@@ -27,9 +27,9 @@ async function runTests() {
     FACTORY_PEPSI_ACCOUNTING.juiceCostDeduction === 5 &&
     FACTORY_PEPSI_ACCOUNTING.packageCostDeduction === 1 &&
     FACTORY_PEPSI_ACCOUNTING.totalJuiceDeduction === 6 &&
-    FACTORY_PEPSI_ACCOUNTING.pepsiCostAddition === 10 &&
-    FACTORY_PEPSI_ACCOUNTING.netAdjustment === 4,
-    'ثوابت معادلة البيبسي للمصنع: خصم 5 ج (عصير) و1 ج (عبوة) = 6 ج، وإضافة 10 ج (بيبسي) = صافي +4 ج'
+    FACTORY_PEPSI_ACCOUNTING.pepsiCostAddition === 12 &&
+    FACTORY_PEPSI_ACCOUNTING.netAdjustment === 6,
+    'ثوابت معادلة الكانز للمصنع: خصم 5 ج (عصير) و1 ج (عبوة) = 6 ج، وإضافة 12 ج (كانز) = صافي +6 ج'
   );
 
   // Get meal Sale-12 (باتية) whose base factory price is exactly 32 EGP

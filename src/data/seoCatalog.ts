@@ -7,31 +7,32 @@ export const DEFAULT_OG_IMAGE = `${SITE_URL}${CELEBRE_CONFIG.boxImage}`;
 export const DEFAULT_LOGO_URL = `${SITE_URL}${CELEBRE_CONFIG.logoUrl}`;
 
 export const MEAL_SLUGS: Record<string, string> = {
-  'Sale-01': 'sale-01-mix-box-gateau-roumi-luncheon',
-  'Sale-02': 'sale-02-mix-box-gateau-chicken-pane',
-  'Sale-03': 'sale-03-mix-box-gateau-roumi-smoked-turkey',
-  'Sale-04': 'sale-04-mix-box-gateau-kofta-pane-petit-pain',
-  'Sale-05': 'sale-05-mix-box-gateau-kofta-pane-french',
-  'Sale-06': 'sale-06-mix-box-gateau-express',
-  'Sale-07': 'sale-07-mix-box-gateau-oriental-sweets',
-  'Sale-08': 'sale-08-mix-box-gateau-mini-pizza-baton-sale',
-  'Sale-09': 'sale-09-mix-box-gateau-mini-pizza-oriental',
-  'Sale-10': 'sale-10-mix-box-trio-kofta-roumi-turkey',
-  'Sale-11': 'sale-11-mix-box-gateau-bakery-sandwich',
-  'Sale-12': 'sale-12-mix-box-gateau-pate',
-  'Sale-13': 'sale-13-sandwich-box-roumi-luncheon',
-  'Sale-14': 'sale-14-sandwich-box-roumi-turkey-luncheon',
-  'Sale-15': 'sale-15-sandwich-box-chicken-pane-roumi',
-  'Sale-16': 'sale-16-sandwich-box-kofta-roumi',
-  'Sale-17': 'sale-17-sandwich-box-kofta-chicken-pane',
-  'Sale-18': 'sale-18-sandwich-box-deluxe-trio',
+  'Sale-01': 'sale-01-gateau-roumi-creamy-baton-sale',
+  'Sale-02': 'sale-02-gateau-roumi-creamy-mini-pizza-baton-sale',
+  'Sale-03': 'sale-03-gateau-roumi-creamy-feta-pastrami',
+  'Sale-04': 'sale-04-gateau-butter-pate-cheese-olives',
+  'Sale-05': 'sale-05-gateau-french-cordon-bleu-pastrami',
+  'Sale-06': 'sale-06-gateau-roumi-cordon-bleu-petit-pain',
+  'Sale-07': 'sale-07-gateau-french-roumi-cheese',
+  'Sale-08': 'sale-08-gateau-french-smoked-turkey',
+  'Sale-09': 'sale-09-gateau-roumi-smoked-turkey-petit-pain',
+  'Sale-10': 'sale-10-gateau-french-grilled-kofta',
+  'Sale-11': 'sale-11-gateau-french-chicken-pane',
+  'Sale-12': 'sale-12-gateau-french-roumi-pastrami',
+  'Sale-13': 'sale-13-gateau-pane-baladi-roumi-petit-pain',
+  'Sale-14': 'sale-14-gateau-kofta-roumi-petit-pain',
+  'Sale-15': 'sale-15-gateau-french-roumi-smoked-turkey',
+  'Sale-16': 'sale-16-gateau-pane-baladi-kofta-petit-pain',
+  'Sale-17': 'sale-17-gateau-french-pane-roumi',
+  'Sale-18': 'sale-18-gateau-french-kofta-roumi',
+  'Sale-19': 'sale-19-gateau-french-kofta-pane',
 };
 
 export interface PublicMealCatalogEntry {
   code: string;
   slug: string;
   name: string;
-  category: 'mix_box' | 'sandwich_box';
+  category: string;
   categoryLabel: string;
   ingredients: string;
   distributorPrice: number;
@@ -51,7 +52,7 @@ export const PUBLIC_MEAL_CATALOG: PublicMealCatalogEntry[] = INITIAL_MEALS.map((
     slug,
     name: m.name,
     category: m.category,
-    categoryLabel: m.category === 'mix_box' ? 'ميكس بوكس' : 'سندوتش بوكس',
+    categoryLabel: 'عروض سيليبري',
     ingredients: m.ingredients,
     distributorPrice: m.distributorPrice,
     hasJuice: m.hasJuice,
@@ -123,7 +124,7 @@ export function getOrganizationJsonLd(): Record<string, unknown> {
     logo: DEFAULT_LOGO_URL,
     image: DEFAULT_OG_IMAGE,
     description:
-      'سيليبري كاترينج لتجهيز وجبات المناسبات والأفراح والمؤتمرات في مصر (ميكس بوكس وسندوتش بوكس) في العلبة البيضاء الرسمية المعتمدة.',
+      'سيليبري كاترينج لتجهيز وجبات المناسبات والأفراح والمؤتمرات في مصر (19 عرضًا معتمدًا) في العلبة البيضاء الرسمية المعتمدة.',
     telephone: `+2${CELEBRE_CONFIG.hotline}`,
     areaServed: {
       '@type': 'Country',
@@ -139,9 +140,6 @@ export function getOrganizationJsonLd(): Record<string, unknown> {
 }
 
 export function getMenuJsonLd(catalog: PublicMealCatalogEntry[] = PUBLIC_MEAL_CATALOG): Record<string, unknown> {
-  const mixItems = catalog.filter((m) => m.category === 'mix_box');
-  const sandwichItems = catalog.filter((m) => m.category === 'sandwich_box');
-
   const toMenuItem = (m: PublicMealCatalogEntry) => ({
     '@type': 'MenuItem',
     '@id': `${m.canonicalUrl}#menuitem`,
@@ -162,27 +160,21 @@ export function getMenuJsonLd(catalog: PublicMealCatalogEntry[] = PUBLIC_MEAL_CA
     '@context': 'https://schema.org',
     '@type': 'Menu',
     '@id': `${SITE_URL}/menu/#menu`,
-    name: 'منيو وجبات سيليبري كاترينج الرسمي (18 وجبة)',
+    name: 'منيو وجبات سيليبري كاترينج الرسمي (19 عرضًا)',
     url: `${SITE_URL}/menu/`,
     inLanguage: 'ar',
     hasMenuSection: [
       {
         '@type': 'MenuSection',
-        name: 'أولاً: ميكس بوكس (Sale-01 إلى Sale-12)',
-        hasMenuItem: mixItems.map(toMenuItem),
-      },
-      {
-        '@type': 'MenuSection',
-        name: 'ثانياً: سندوتش بوكس (Sale-13 إلى Sale-18)',
-        hasMenuItem: sandwichItems.map(toMenuItem),
+        name: 'العروض الرسمية المعتمدة (Sale-01 إلى Sale-19)',
+        hasMenuItem: catalog.map(toMenuItem),
       },
     ],
   };
 }
 
 export function getMealSeoMetadata(entry: PublicMealCatalogEntry): SeoMetadata {
-  const categoryAr = entry.category === 'mix_box' ? 'ميكس بوكس' : 'سندوتش بوكس';
-  const title = `${entry.name} (${entry.code}) | ${categoryAr} - سيليبري كاترينج`;
+  const title = `${entry.name} (${entry.code}) | سيليبري كاترينج`;
   const description = `اطلب ${entry.name} (${entry.code}) بسعر ${entry.distributorPrice} جنيه مصري من سيليبري كاترينج. المكونات: ${entry.ingredients}. تجهيز وجبات المناسبات والأفراح والمؤتمرات في مصر.`;
   const ogImageAlt = `${entry.name} - ${entry.code} - بوكس وجبات سيليبري كاترينج بالعلبة البيضاء الرسمية`;
 
@@ -261,9 +253,9 @@ export type PublicStaticPageKey = 'home' | 'menu' | 'about' | 'contact' | 'polic
 export function getPublicPageSeoMetadata(page: PublicStaticPageKey): SeoMetadata {
   switch (page) {
     case 'menu': {
-      const title = 'المنيو الرسمي (18 وجبة) | ميكس بوكس وسندوتش بوكس - سيليبري كاترينج';
+      const title = 'المنيو الرسمي (19 عرضًا) | سيليبري كاترينج';
       const description =
-        'استعرض قائمة الوجبات الرسمية الـ 18 من سيليبري كاترينج (Sale-01 إلى Sale-18) في قسمي ميكس بوكس وسندوتش بوكس بأسعار الموزع المعتمدة لحفلات الزفاف والمؤتمرات في مصر.';
+        'استعرض قائمة العروض الرسمية الـ 19 من سيليبري كاترينج (Sale-01 إلى Sale-19) بأسعار الموزع المعتمدة لحفلات الزفاف والمؤتمرات في مصر.';
       const canonicalUrl = `${SITE_URL}/menu/`;
       return {
         title,
@@ -385,7 +377,7 @@ export function getPublicPageSeoMetadata(page: PublicStaticPageKey): SeoMetadata
     default: {
       const title = 'CÉLÈBRE Catering | سيليبري كاترينج وجبات المناسبات والأفراح في مصر';
       const description =
-        'سيليبري كاترينج لتجهيز وجبات المناسبات والحفلات والمؤتمرات في مصر. 18 وجبة معتمدة (ميكس بوكس وسندوتش بوكس) بالعلبة البيضاء الرسمية وبأسعار الموزع.';
+        'سيليبري كاترينج لتجهيز وجبات المناسبات والحفلات والمؤتمرات في مصر. 19 عرضًا معتمدًا (Sale-01 إلى Sale-19) بالعلبة البيضاء الرسمية وبأسعار الموزع.';
       const canonicalUrl = `${SITE_URL}/`;
       return {
         title,

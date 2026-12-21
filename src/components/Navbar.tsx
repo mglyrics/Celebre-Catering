@@ -89,7 +89,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }}
               className="hover:text-[#7A0C2E] transition-colors py-1"
             >
-              قائمة الوجبات (18 وجبة)
+              قائمة العروض (19 وجبة)
             </a>
             <a
               href="/#packaging"
@@ -209,7 +209,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
             className="block py-2 text-base font-semibold text-slate-800 hover:text-[#7A0C2E]"
           >
-            قائمة الوجبات والأسعار (18 وجبة)
+            قائمة العروض والأسعار (19 وجبة)
           </a>
           <a
             href="/#packaging"

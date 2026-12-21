@@ -42,7 +42,7 @@ export interface MessengerSession {
   step: MessengerConversationStep;
   stateVersion?: number;
   threadOwner?: MessengerThreadOwner;
-  selectedCategory?: 'mix_box' | 'sandwich_box';
+  selectedCategory?: 'standard' | 'mix_box' | 'sandwich_box' | string;
   menuPage?: number;
   editingCartIndex?: number;
   pendingMealCode?: string;

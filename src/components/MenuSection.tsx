@@ -16,21 +16,22 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
   onOpenBooking,
   onNavigate,
 }) => {
-  const [activeTab, setActiveTab] = useState<'all' | 'mix_box' | 'sandwich_box'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [addedMealCode, setAddedMealCode] = useState<string | null>(null);
 
   const filteredMeals = useMemo(() => {
-    return meals.filter(meal => {
-      if (!meal.isActive) return false;
-      const matchesTab = activeTab === 'all' || meal.category === activeTab;
-      const matchesSearch =
-        meal.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        meal.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        meal.ingredients.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchesTab && matchesSearch;
-    });
-  }, [meals, activeTab, searchQuery]);
+    return meals
+      .filter(meal => {
+        if (!meal.isActive) return false;
+        const q = searchQuery.toLowerCase();
+        return (
+          meal.code.toLowerCase().includes(q) ||
+          meal.name.toLowerCase().includes(q) ||
+          meal.ingredients.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+  }, [meals, searchQuery]);
 
   const handleQuickAdd = (meal: Meal) => {
     onAddMealToOrder(meal, 1, 'standard');
@@ -51,10 +52,10 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
             <span>المنيو الرسمي والأسعار المعتمدة</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold text-[#560820] tracking-tight">
-            قائمة الوجبات الرسمية (18 وجبة)
+            قائمة العروض الرسمية (19 عرضًا)
           </h2>
           <p className="text-slate-600 text-base sm:text-lg">
-            جميع الوجبات تُعبأ في <span className="font-bold text-[#7A0C2E]">العلبة البيضاء الرسمية المعتمدة</span> وتتضمن عصير بخيرة وشوكة ومنديل معطر. الأسعار المعروضة هي أسعار الموزع الرسمية.
+            جميع الوجبات تُعبأ في <span className="font-bold text-[#7A0C2E]">العلبة البيضاء الرسمية المعتمدة</span> وتتضمن عصير جهينة وشوكة ومنديل. الأسعار المعروضة هي أسعار الموزع الرسمية.
           </p>
         </div>
 
@@ -68,8 +69,8 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
               <h4 className="text-sm font-bold text-[#7A0C2E]">إرشادات الحجز وتعديل المشروبات:</h4>
               <p className="text-xs sm:text-sm text-slate-600 mt-0.5 leading-relaxed">
                 • <strong>موعد الحجز:</strong> لابد أن يكون الحجز قبل موعد المناسبة <span className="font-bold text-[#7A0C2E]">بأسبوع على الأقل</span> لضمان جدولة الإنتاج الفندقي وضبط مواعيد التسليم.<br className="hidden sm:inline" />
-                • <strong>استبعاد العصير:</strong> يخصم <span className="text-emerald-700 font-bold">5 جنيه</span> من سعر كل وجبة. <br className="hidden sm:inline" />
-                • <strong>استبدال العصير ببيبسي:</strong> يضيف <span className="text-blue-700 font-bold">10 جنيه</span> لسعر كل وجبة.
+                • <strong>حذف العصير دون بديل:</strong> يخصم <span className="text-emerald-700 font-bold">5 جنيه</span> من سعر كل وجبة. <br className="hidden sm:inline" />
+                • <strong>استبدال العصير بكانز:</strong> يضيف <span className="text-blue-700 font-bold">12 جنيه</span> صافي لسعر كل وجبة.
               </p>
             </div>
           </div>
@@ -82,49 +83,21 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
           </button>
         </div>
 
-        {/* Category Tabs & Search Bar */}
+        {/* Count & Search Bar */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-8">
           
-          {/* Tabs */}
-          <div className="flex items-center p-1.5 bg-white rounded-2xl border border-[#E2D5BA] shadow-2xs w-full sm:w-auto">
-            <button
-              onClick={() => setActiveTab('all')}
-              className={`flex-1 sm:flex-none px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                activeTab === 'all'
-                  ? 'bg-[#7A0C2E] text-white shadow-xs'
-                  : 'text-slate-700 hover:text-[#7A0C2E]'
-              }`}
-            >
-              الكل (18 وجبة)
-            </button>
-            <button
-              onClick={() => setActiveTab('mix_box')}
-              className={`flex-1 sm:flex-none px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                activeTab === 'mix_box'
-                  ? 'bg-[#7A0C2E] text-white shadow-xs'
-                  : 'text-slate-700 hover:text-[#7A0C2E]'
-              }`}
-            >
-              أولاً: ميكس بوكس (12)
-            </button>
-            <button
-              onClick={() => setActiveTab('sandwich_box')}
-              className={`flex-1 sm:flex-none px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                activeTab === 'sandwich_box'
-                  ? 'bg-[#7A0C2E] text-white shadow-xs'
-                  : 'text-slate-700 hover:text-[#7A0C2E]'
-              }`}
-            >
-              ثانياً: سندوتش بوكس (6)
-            </button>
+          <div className="flex items-center gap-2 px-4 py-2 bg-white rounded-2xl border border-[#E2D5BA] shadow-2xs w-full sm:w-auto justify-center sm:justify-start">
+            <span className="text-xs sm:text-sm font-extrabold text-[#7A0C2E]">
+              جميع العروض المعتمدة ({filteredMeals.length} وجبة)
+            </span>
           </div>
 
           {/* Quick Search */}
-          <div className="relative w-full sm:w-72">
+          <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 text-slate-400 absolute right-3 top-3 pointer-events-none" />
             <input
               type="text"
-              placeholder="ابحث بالاسم أو المكونات (كفتة، رومي...)"
+              placeholder="ابحث بالكود أو المكونات (كفتة، بانيه، رومي...)"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pr-9 pl-3 py-2 text-xs sm:text-sm bg-white border border-[#E2D5BA] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#7A0C2E] focus:border-transparent text-slate-800 placeholder-slate-400"
@@ -144,13 +117,13 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
                 className="bg-white rounded-2xl border border-[#E8DCC0] hover:border-[#C59B27] shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between overflow-hidden group"
               >
                 <div>
-                  {/* Card Header with Code and Category */}
+                  {/* Card Header with Code */}
                   <div className="bg-[#FAF8F5] px-5 py-3 border-b border-[#F0E6D2] flex items-center justify-between">
                     <span className="font-mono font-black text-sm text-[#7A0C2E] bg-white px-2.5 py-1 rounded-lg border border-[#EBDDC3] shadow-2xs">
                       {meal.code}
                     </span>
                     <span className="text-xs font-semibold text-[#C59B27] bg-[#C59B27]/10 px-2.5 py-0.5 rounded-full">
-                      {meal.category === 'mix_box' ? 'ميكس بوكس' : 'سندوتش بوكس'}
+                      عرض معتمد
                     </span>
                   </div>
 
@@ -261,7 +234,6 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
             <button
               onClick={() => {
                 setSearchQuery('');
-                setActiveTab('all');
               }}
               className="mt-3 text-xs font-bold text-[#7A0C2E] underline"
             >

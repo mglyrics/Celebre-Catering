@@ -357,8 +357,8 @@ export const TrackingModal: React.FC<TrackingModalProps> = ({
                           {it.drinkOption === 'no_juice' 
                             ? 'بدون عصير (-5ج)' 
                             : it.drinkOption === 'pepsi' 
-                            ? 'بيبسي (+10ج)' 
-                            : 'عصير بخيرة'}
+                            ? 'كانز (+12ج)' 
+                            : 'عصير جهينة'}
                         </td>
                         <td className="p-3 print:py-1.5 print:px-2 font-bold text-slate-900">
                           {it.quantity} بوكس

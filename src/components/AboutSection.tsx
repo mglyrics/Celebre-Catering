@@ -88,7 +88,7 @@ export const AboutSection: React.FC = () => {
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-[#C59B27] flex-shrink-0" />
-                  <span>عصير بخيرة القياسي مع إمكانية تعديل المشروب طبقاً لرغبتكم.</span>
+                  <span>عصير جهينة القياسي مع إمكانية تعديل المشروب طبقاً لرغبتكم.</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-[#C59B27] flex-shrink-0" />

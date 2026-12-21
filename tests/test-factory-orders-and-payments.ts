@@ -58,9 +58,9 @@ async function runComprehensiveFactoryTests() {
       FACTORY_PEPSI_ACCOUNTING.juiceCostDeduction === 5 &&
       FACTORY_PEPSI_ACCOUNTING.packageCostDeduction === 1 &&
       FACTORY_PEPSI_ACCOUNTING.totalJuiceDeduction === 6 &&
-      FACTORY_PEPSI_ACCOUNTING.pepsiCostAddition === 10 &&
-      FACTORY_PEPSI_ACCOUNTING.netAdjustment === 4,
-      'معادلة المصنع المعتمدة: خصم 5 ج (عصير) و1 ج (عبوة) = 6 ج، وإضافة 10 ج (بيبسي) = صافي +4 ج'
+      FACTORY_PEPSI_ACCOUNTING.pepsiCostAddition === 12 &&
+      FACTORY_PEPSI_ACCOUNTING.netAdjustment === 6,
+      'معادلة المصنع المعتمدة: خصم 5 ج (عصير) و1 ج (عبوة) = 6 ج، وإضافة 12 ج (كانز) = صافي +6 ج'
     );
 
     // ------------------------------------------------------------------------

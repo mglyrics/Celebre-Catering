@@ -88,7 +88,7 @@ export interface MessengerFlowResult {
 }
 
 const MINIMUM_ORDER_MEALS = 50;
-const MEALS_PER_CAROUSEL_PAGE = 6;
+const MEALS_PER_CAROUSEL_PAGE = 7;
 
 const EXPLICIT_BOOKING_PAYLOADS = new Set([
   'GET_STARTED',
@@ -97,10 +97,7 @@ const EXPLICIT_BOOKING_PAYLOADS = new Set([
   'INSTANT_ORDER',
   'BACK_TO_CATEGORIES',
   'BACK_TO_MENU',
-  'CATEGORY:mix_box',
-  'CATEGORY:sandwich_box',
-  'MIX_BOX',
-  'SANDWICH_BOX',
+  'MENU_ALL',
   'ADD_MORE_MEALS',
   'VIEW_CART',
   'CART_CLEAR',
@@ -344,7 +341,7 @@ export function calculateMessengerCartPricing(
     }
 
     let drinkDelta = 0;
-    let drinkLabel = 'عصير بخيرة';
+    let drinkLabel = 'عصير جهينة';
     if (sweetOpt === 'replace_juice') {
       drinkLabel = 'العصير مستبدل بقطعة شرقي (+15 ج)';
     } else if (meal.hasJuice) {
@@ -353,7 +350,7 @@ export function calculateMessengerCartPricing(
         drinkLabel = 'بدون عصير (-5 ج)';
       } else if (effectiveDrink === 'pepsi') {
         drinkDelta = CELEBRE_CONFIG.drinkAdjustments.pepsiExtra;
-        drinkLabel = 'استبدال ببيبسي (+10 ج)';
+        drinkLabel = `استبدال بكانز (+${CELEBRE_CONFIG.drinkAdjustments.pepsiExtra} ج)`;
       }
     }
 
@@ -537,12 +534,9 @@ function toAbsolutePublicImageUrl(imgPath?: string): string {
   return `${SITE_URL}${CELEBRE_CONFIG.boxImage}`;
 }
 
-function getSortedCategoryMeals(
-  meals: Meal[],
-  category: 'mix_box' | 'sandwich_box'
-): Meal[] {
+function getSortedActiveMeals(meals: Meal[]): Meal[] {
   return meals
-    .filter((m) => m.isActive && m.category === category)
+    .filter((m) => m.isActive)
     .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
 }
 
@@ -555,8 +549,8 @@ export function buildWelcomeCategoryReply(introPrefix?: string): {
   const text =
     `${header}${CELEBRE_CONFIG.name}\n` +
     `«${CELEBRE_CONFIG.tagline}»\n\n` +
-    `أهلاً بك! يمكنك استكمال حجز وجبات المناسبات بالكامل هنا داخل ماسنجر (الحد الأدنى للطلب ${MINIMUM_ORDER_MEALS} وجبة).\n` +
-    `اختر القسم الذي تود استعراضه:`;
+    `أهلاً بك! يمكنك استكمال حجز عروض وجبات المناسبات (19 عرضًا معتمدًا من Sale-01 إلى Sale-19) بالكامل هنا داخل ماسنجر (الحد الأدنى للطلب ${MINIMUM_ORDER_MEALS} وجبة).\n` +
+    `اضغط لعرض القائمة الرسمية:`;
 
   const attachment: MessengerAttachment = {
     type: 'template',
@@ -566,7 +560,7 @@ export function buildWelcomeCategoryReply(introPrefix?: string): {
       elements: [
         {
           title: `${CELEBRE_CONFIG.name} — وجبات المناسبات`,
-          subtitle: `«${CELEBRE_CONFIG.tagline}» • الحجز بالكامل هنا • الحد الأدنى ${MINIMUM_ORDER_MEALS} وجبة`,
+          subtitle: `«${CELEBRE_CONFIG.tagline}» • 19 عرضًا معتمدًا • الحد الأدنى ${MINIMUM_ORDER_MEALS} وجبة`,
           image_url: toAbsolutePublicImageUrl(CELEBRE_CONFIG.boxImage),
           default_action: {
             type: 'web_url',
@@ -575,13 +569,13 @@ export function buildWelcomeCategoryReply(introPrefix?: string): {
           buttons: [
             {
               type: 'postback',
-              title: 'ميكس بوكس (12 وجبة)',
-              payload: 'CATEGORY:mix_box',
+              title: 'عرض القائمة (19 عرضًا)',
+              payload: 'MENU_PAGE:standard:1',
             },
             {
               type: 'postback',
-              title: 'ساندوتش بوكس (6)',
-              payload: 'CATEGORY:sandwich_box',
+              title: 'متابعة الحجز',
+              payload: 'TRACK_BOOKING',
             },
             {
               type: 'web_url',
@@ -595,8 +589,9 @@ export function buildWelcomeCategoryReply(introPrefix?: string): {
   };
 
   const quickReplies: MessengerQuickReply[] = [
-    { content_type: 'text', title: 'ميكس بوكس', payload: 'CATEGORY:mix_box' },
-    { content_type: 'text', title: 'ساندوتش بوكس', payload: 'CATEGORY:sandwich_box' },
+    { content_type: 'text', title: 'العروض (1-7)', payload: 'MENU_PAGE:standard:1' },
+    { content_type: 'text', title: 'العروض (8-14)', payload: 'MENU_PAGE:standard:2' },
+    { content_type: 'text', title: 'العروض (15-19)', payload: 'MENU_PAGE:standard:3' },
   ];
 
   return { text, attachment, quickReplies };
@@ -604,7 +599,7 @@ export function buildWelcomeCategoryReply(introPrefix?: string): {
 
 export function buildCategoryMenuReply(
   meals: Meal[],
-  category: 'mix_box' | 'sandwich_box',
+  _category: string = 'standard',
   requestedPage = 1,
   cartTotalMealsCount = 0
 ): {
@@ -614,18 +609,15 @@ export function buildCategoryMenuReply(
   attachment?: MessengerAttachment;
   quickReplies: MessengerQuickReply[];
 } {
-  const filtered = getSortedCategoryMeals(meals, category);
+  const filtered = getSortedActiveMeals(meals);
   const totalPages = Math.max(1, Math.ceil(filtered.length / MEALS_PER_CAROUSEL_PAGE));
   const page = Math.min(Math.max(1, Math.floor(requestedPage)), totalPages);
   const startIdx = (page - 1) * MEALS_PER_CAROUSEL_PAGE;
   const pageMeals = filtered.slice(startIdx, startIdx + MEALS_PER_CAROUSEL_PAGE);
 
-  const sectionTitle =
-    category === 'mix_box'
-      ? page === 1
-        ? 'ميكس بوكس — المجموعة الأولى (Sale-01 إلى Sale-06)'
-        : 'ميكس بوكس — المجموعة الثانية (Sale-07 إلى Sale-12)'
-      : 'ساندوتش بوكس — القائمة الكاملة (Sale-13 إلى Sale-18)';
+  const firstCode = pageMeals[0]?.code || 'Sale-01';
+  const lastCode = pageMeals[pageMeals.length - 1]?.code || 'Sale-19';
+  const sectionTitle = `العروض الرسمية المعتمدة — صفحة ${page}/${totalPages} (${firstCode} إلى ${lastCode})`;
 
   const lines = pageMeals.map(
     (m) => `• ${m.code} — ${m.name}\n  السعر: ${m.distributorPrice} ج | ${m.ingredients}`
@@ -636,8 +628,8 @@ export function buildCategoryMenuReply(
     `تُعبأ جميع الوجبات في العلبة البيضاء الرسمية المعتمدة:\n\n` +
     `${lines.join('\n\n')}\n\n` +
     `تنبيه الإضافات عند اختيار الوجبة:\n` +
-    `• بدون عصير: خصم ${CELEBRE_CONFIG.drinkAdjustments.noJuiceDiscount} ج\n` +
-    `• استبدال العصير ببيبسي: +${CELEBRE_CONFIG.drinkAdjustments.pepsiExtra} ج\n` +
+    `• حذف العصير دون بديل: خصم ${CELEBRE_CONFIG.drinkAdjustments.noJuiceDiscount} ج\n` +
+    `• استبدال العصير بكانز: +${CELEBRE_CONFIG.drinkAdjustments.pepsiExtra} ج صافي\n` +
     `• حلوى شرقي: +${CELEBRE_CONFIG.orientalSweetAdjustments.addWithJuiceCustomer} ج مع العصير | +${CELEBRE_CONFIG.orientalSweetAdjustments.replaceJuiceCustomer} ج بدلاً من العصير\n\n` +
     `اختر الوجبة من البطاقات أعلاه أو اكتب كودها (مثال: Sale-11):`;
 
@@ -681,39 +673,20 @@ export function buildCategoryMenuReply(
       : undefined;
 
   const quickReplies: MessengerQuickReply[] = [];
-  if (category === 'mix_box' && totalPages > 1) {
-    if (page === 1) {
-      quickReplies.push({
-        content_type: 'text',
-        title: 'المجموعة 2 (7-12)',
-        payload: 'MENU_PAGE:mix_box:2',
-      });
-    } else {
-      quickReplies.push({
-        content_type: 'text',
-        title: 'المجموعة 1 (1-6)',
-        payload: 'MENU_PAGE:mix_box:1',
-      });
-    }
-  }
-
-  if (category === 'mix_box') {
+  for (let p = 1; p <= totalPages; p++) {
+    if (p === page) continue;
+    const pStart = (p - 1) * MEALS_PER_CAROUSEL_PAGE + 1;
+    const pEnd = Math.min(filtered.length, p * MEALS_PER_CAROUSEL_PAGE);
     quickReplies.push({
       content_type: 'text',
-      title: 'ساندوتش بوكس (6)',
-      payload: 'CATEGORY:sandwich_box',
-    });
-  } else {
-    quickReplies.push({
-      content_type: 'text',
-      title: 'ميكس بوكس (12)',
-      payload: 'CATEGORY:mix_box',
+      title: `العروض (${pStart}-${pEnd})`,
+      payload: `MENU_PAGE:standard:${p}`,
     });
   }
 
   quickReplies.push({
     content_type: 'text',
-    title: 'العودة للأقسام',
+    title: 'القائمة الرئيسية',
     payload: 'BACK_TO_CATEGORIES',
   });
 
@@ -741,14 +714,12 @@ export function buildMealDetailReply(meal: Meal): {
   attachment: MessengerAttachment;
   quickReplies: MessengerQuickReply[];
 } {
-  const categoryLabel = meal.category === 'mix_box' ? 'ميكس بوكس' : 'ساندوتش بوكس';
   const text =
     `${meal.code} — ${meal.name}\n` +
-    `القسم: ${categoryLabel}\n` +
     `السعر المعتمد: ${meal.distributorPrice} جنيه مصري\n\n` +
     `المكونات الرسمية:\n${meal.ingredients}\n\n` +
     `التعبئة: العلبة البيضاء الرسمية المعتمدة من سيليبري كاترينج.\n` +
-    `التعديلات المتاحة: بدون عصير (-${CELEBRE_CONFIG.drinkAdjustments.noJuiceDiscount} ج) • بيبسي (+${CELEBRE_CONFIG.drinkAdjustments.pepsiExtra} ج) • شرقي (+${CELEBRE_CONFIG.orientalSweetAdjustments.replaceJuiceCustomer} / +${CELEBRE_CONFIG.orientalSweetAdjustments.addWithJuiceCustomer} ج)`;
+    `التعديلات المتاحة: بدون عصير (-${CELEBRE_CONFIG.drinkAdjustments.noJuiceDiscount} ج) • كانز (+${CELEBRE_CONFIG.drinkAdjustments.pepsiExtra} ج) • شرقي (+${CELEBRE_CONFIG.orientalSweetAdjustments.replaceJuiceCustomer} / +${CELEBRE_CONFIG.orientalSweetAdjustments.addWithJuiceCustomer} ج)`;
 
   const attachment: MessengerAttachment = {
     type: 'template',
@@ -2420,16 +2391,15 @@ export async function processMessengerEvent(
       0
     );
 
-    // Back to current category menu
-    if (command === 'BACK_TO_MENU' || /^(العودة للقائمة|العوده للقائمه)$/i.test(command)) {
-      const cat = session.selectedCategory || 'mix_box';
+    // Back to current menu page
+    if (command === 'BACK_TO_MENU' || /^(العودة للقائمة|العوده للقائمه|القائمة|المنيو|العروض)$/i.test(command)) {
       const menu = buildCategoryMenuReply(
         meals,
-        cat,
+        'standard',
         session.menuPage || 1,
         existingCartMealsCount
       );
-      session.selectedCategory = cat;
+      session.selectedCategory = 'standard';
       session.menuPage = menu.page;
       session.pendingMealCode = undefined;
       session.pendingQuantity = undefined;
@@ -2439,57 +2409,24 @@ export async function processMessengerEvent(
       return { handled: true, psid, step: session.step, action: 'MENU_SHOWN', replySent };
     }
 
-    // Explicit paginated menu navigation (e.g., MENU_PAGE:mix_box:2)
-    const menuPageMatch = command.match(/^MENU_PAGE:(mix_box|sandwich_box):(\d+)$/i);
+    // Explicit paginated menu navigation (e.g., MENU_PAGE:standard:2)
+    const menuPageMatch = command.match(/^MENU_PAGE:(?:standard|mix_box|sandwich_box):(\d+)$/i);
     if (
       menuPageMatch ||
-      /^(المجموعة\s*2|المجموعه\s*2|الصفحة\s*التالية|التالي\s*\(7-12\))$/i.test(command) ||
-      /^(المجموعة\s*1|المجموعه\s*1|الصفحة\s*السابقة|السابق\s*\(1-6\))$/i.test(command)
+      command === 'MENU_ALL' ||
+      command.startsWith('CATEGORY:') ||
+      /^(العروض\s*\(\d+-\d+\)|الصفحة\s*التالية|الصفحة\s*السابقة|عرض القائمة)/i.test(command)
     ) {
-      const targetCat: 'mix_box' | 'sandwich_box' = menuPageMatch
-        ? (menuPageMatch[1].toLowerCase() as 'mix_box' | 'sandwich_box')
-        : session.selectedCategory || 'mix_box';
       const targetPage = menuPageMatch
-        ? Number(menuPageMatch[2])
-        : /2|التالية/.test(command)
+        ? Number(menuPageMatch[1])
+        : /8-14|التالية/.test(command)
         ? 2
+        : /15-19/.test(command)
+        ? 3
         : 1;
 
-      const menu = buildCategoryMenuReply(meals, targetCat, targetPage, existingCartMealsCount);
-      session.selectedCategory = targetCat;
-      session.menuPage = menu.page;
-      session.pendingMealCode = undefined;
-      session.pendingQuantity = undefined;
-      session.step = 'SELECTING_MEAL';
-      await messengerSessionStore.saveSessionAsync(session);
-      const replySent = await dispatchReply(menu.text, menu.quickReplies, true, menu.attachment);
-      return { handled: true, psid, step: session.step, action: 'MENU_SHOWN', replySent };
-    }
-
-    // Category selection (Mix Box Group 1 or Sandwich Box)
-    if (
-      command === 'CATEGORY:mix_box' ||
-      command === 'MIX_BOX' ||
-      /^(ميكس بوكس|ميكس|ميكس بوكس \(12\)|ميكس بوكس \(12 وجبة\)|mix\s*box)$/i.test(command)
-    ) {
-      const menu = buildCategoryMenuReply(meals, 'mix_box', 1, existingCartMealsCount);
-      session.selectedCategory = 'mix_box';
-      session.menuPage = menu.page;
-      session.pendingMealCode = undefined;
-      session.pendingQuantity = undefined;
-      session.step = 'SELECTING_MEAL';
-      await messengerSessionStore.saveSessionAsync(session);
-      const replySent = await dispatchReply(menu.text, menu.quickReplies, true, menu.attachment);
-      return { handled: true, psid, step: session.step, action: 'MENU_SHOWN', replySent };
-    }
-
-    if (
-      command === 'CATEGORY:sandwich_box' ||
-      command === 'SANDWICH_BOX' ||
-      /^(سندوتش بوكس|ساندوتش بوكس|سندوتش|ساندوتش|ساندوتش بوكس \(6\)|sandwich\s*box)$/i.test(command)
-    ) {
-      const menu = buildCategoryMenuReply(meals, 'sandwich_box', 1, existingCartMealsCount);
-      session.selectedCategory = 'sandwich_box';
+      const menu = buildCategoryMenuReply(meals, 'standard', targetPage, existingCartMealsCount);
+      session.selectedCategory = 'standard';
       session.menuPage = menu.page;
       session.pendingMealCode = undefined;
       session.pendingQuantity = undefined;
@@ -2505,12 +2442,12 @@ export async function processMessengerEvent(
       const parsedDetail = parseMealSelectionText(detailCode, meals);
       if (!parsedDetail) {
         const replySent = await dispatchReply(
-          'لم أتعرف على كود الوجبة. يرجى اختيار وجبة من القائمة (Sale-01 إلى Sale-18).'
+          'لم أتعرف على كود الوجبة. يرجى اختيار عرض من القائمة (Sale-01 إلى Sale-19).'
         );
         return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
       }
       const meal = meals.find((m) => m.code === parsedDetail.mealCode)!;
-      session.selectedCategory = meal.category;
+      session.selectedCategory = 'standard';
       session.step = 'SELECTING_MEAL';
       await messengerSessionStore.saveSessionAsync(session);
       const detailReply = buildMealDetailReply(meal);
@@ -2881,8 +2818,8 @@ export async function processMessengerEvent(
           `⚠️ عذرًا، الحد الأدنى للحجز هو 50 وجبة.\n` +
             `إجمالي طلبك الحالي ${summary.totalMealsCount} وجبة، يرجى إضافة ${summary.missingMealsCount} وجبة على الأقل للمتابعة.`,
           [
-            { content_type: 'text', title: 'ميكس بوكس', payload: 'CATEGORY:mix_box' },
-            { content_type: 'text', title: 'ساندوتش بوكس', payload: 'CATEGORY:sandwich_box' },
+            { content_type: 'text', title: 'العروض (1-7)', payload: 'MENU_PAGE:standard:1' },
+            { content_type: 'text', title: 'العروض (8-14)', payload: 'MENU_PAGE:standard:2' },
             { content_type: 'text', title: 'تعديل / حذف صنف', payload: 'CART_MANAGE_LIST' },
           ]
         );
@@ -2975,7 +2912,7 @@ export async function processMessengerEvent(
 
       if (!parsed) {
         const replySent = await dispatchReply(
-          'لم أتعرف على كود الوجبة. يرجى كتابة الكود من Sale-01 إلى Sale-18.'
+          'لم أتعرف على كود الوجبة. يرجى كتابة الكود من Sale-01 إلى Sale-19.'
         );
         return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
       }
@@ -3063,9 +3000,9 @@ export async function processMessengerEvent(
       const replySent = await dispatchReply(
         `تم تحديد ${session.pendingQuantity} وجبة من ${session.pendingMealCode}.\nاختر تفضيل المشروب:`,
         [
-          { content_type: 'text', title: 'عصير بخيرة (مجاني)', payload: 'DRINK:standard' },
+          { content_type: 'text', title: 'عصير جهينة (مجاني)', payload: 'DRINK:standard' },
           { content_type: 'text', title: 'بدون عصير (-5 ج)', payload: 'DRINK:no_juice' },
-          { content_type: 'text', title: 'بيبسي (+10 ج)', payload: 'DRINK:pepsi' },
+          { content_type: 'text', title: `كانز (+${CELEBRE_CONFIG.drinkAdjustments.pepsiExtra} ج)`, payload: 'DRINK:pepsi' },
         ]
       );
       return { handled: true, psid, step: session.step, action: 'DATA_COLLECTED', replySent };
@@ -3074,19 +3011,19 @@ export async function processMessengerEvent(
     // Handle drink option
     if (session.step === 'SELECTING_DRINK' && session.pendingMealCode && session.pendingQuantity) {
       let drink: DrinkModification | null = null;
-      if (command === 'DRINK:standard' || /عصير\s*بخيرة|مجاني|standard/i.test(lowerCmd)) {
+      if (command === 'DRINK:standard' || /عصير\s*(جهينة|بخيرة)|مجاني|standard/i.test(lowerCmd)) {
         drink = 'standard';
       } else if (command === 'DRINK:no_juice' || /بدون\s*عصير|no_juice/i.test(lowerCmd)) {
         drink = 'no_juice';
-      } else if (command === 'DRINK:pepsi' || /بيبسي|pepsi/i.test(lowerCmd)) {
+      } else if (command === 'DRINK:pepsi' || /كانز|بيبسي|pepsi/i.test(lowerCmd)) {
         drink = 'pepsi';
       }
 
       if (!drink) {
         const replySent = await dispatchReply('اختر أحد خيارات المشروب التالية:', [
-          { content_type: 'text', title: 'عصير بخيرة (مجاني)', payload: 'DRINK:standard' },
+          { content_type: 'text', title: 'عصير جهينة (مجاني)', payload: 'DRINK:standard' },
           { content_type: 'text', title: 'بدون عصير (-5 ج)', payload: 'DRINK:no_juice' },
-          { content_type: 'text', title: 'بيبسي (+10 ج)', payload: 'DRINK:pepsi' },
+          { content_type: 'text', title: `كانز (+${CELEBRE_CONFIG.drinkAdjustments.pepsiExtra} ج)`, payload: 'DRINK:pepsi' },
         ]);
         return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
       }

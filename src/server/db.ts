@@ -8,16 +8,16 @@ import { INITIAL_MEALS, CELEBRE_CONFIG, ORIENTAL_SWEET_CONFIG } from '../data/de
 /**
  * Independent Factory Accounting Configuration for Drink Modifications:
  * 1. Juice Removal (no_juice): Deduct 5 EGP + 1 EGP package = -6 EGP from factory base price.
- * 2. Juice Replacement with Pepsi (pepsi):
- *    - Deduct 5 EGP (juice) + 1 EGP (package) + add 10 EGP (can) = +4 EGP net.
- * Customer and distributor prices use CELEBRE_CONFIG adjustments (-5 / +10).
+ * 2. Juice Replacement with Can (pepsi):
+ *    - Deduct 5 EGP (juice) + 1 EGP (package) + add 12 EGP (can) = +6 EGP net.
+ * Customer and distributor prices use CELEBRE_CONFIG adjustments (-5 / +12).
  */
 export const FACTORY_PEPSI_ACCOUNTING = {
   juiceCostDeduction: 5,
   packageCostDeduction: 1,
   totalJuiceDeduction: 6,
-  pepsiCostAddition: 10,
-  netAdjustment: 4,
+  pepsiCostAddition: 12,
+  netAdjustment: 6,
 } as const;
 
 const VALID_FACTORY_PAYMENT_TYPES: FactoryPaymentType[] = ['DEPOSIT', 'INSTALLMENT', 'FINAL_SETTLEMENT', 'GENERAL'];
@@ -325,8 +325,8 @@ function loadLocalDB(): DatabaseSchema {
     const parsed = JSON.parse(raw) as DatabaseSchema;
     if (!parsed.factoryPayments) parsed.factoryPayments = [];
     
-    // Ensure all 18 meals exist if db was initialized with fewer
-    if (!parsed.meals || parsed.meals.length < 18) {
+    // Ensure active 19 meals exist without deleting historical archived meal records or bookings
+    if (!parsed.meals || parsed.meals.filter(m => m.isActive).length === 0) {
       const initial = getInitialData();
       parsed.meals = initial.meals;
       try {
@@ -614,23 +614,25 @@ export const db = {
         });
 
         if (dbMeals && dbMeals.length > 0) {
-          return dbMeals.map((m: any) => {
-            const meal: Meal = {
-              id: m.id,
-              code: m.code,
-              name: m.name,
-              category: m.category as 'mix_box' | 'sandwich_box',
-              ingredients: m.ingredients,
-              distributorPrice: m.distributorPrice,
-              factoryPrice: includeSecret ? m.factoryPrice : undefined,
-              hasJuice: m.hasJuice,
-              isActive: m.isActive,
-              image: m.image || undefined,
-              version: m.version,
-              updatedAt: m.updatedAt.toISOString(),
-            };
-            return meal;
-          });
+          return dbMeals
+            .filter((m: any) => includeSecret || m.isActive !== false)
+            .map((m: any) => {
+              const meal: Meal = {
+                id: m.id,
+                code: m.code,
+                name: m.name,
+                category: m.category,
+                ingredients: m.ingredients,
+                distributorPrice: m.distributorPrice,
+                factoryPrice: includeSecret ? m.factoryPrice : undefined,
+                hasJuice: m.hasJuice,
+                isActive: m.isActive,
+                image: m.image || undefined,
+                version: m.version,
+                updatedAt: m.updatedAt.toISOString(),
+              };
+              return meal;
+            });
         }
       } catch (err) {
         // Fallback to local storage if PostgreSQL table not yet initialized
@@ -638,14 +640,16 @@ export const db = {
     }
 
     memoryDB = loadLocalDB();
-    return memoryDB.meals.map(m => {
-      if (includeSecret) {
-        return m;
-      }
-      // Strip factoryPrice from public output!
-      const { factoryPrice, ...publicMeal } = m;
-      return publicMeal as Meal;
-    });
+    return memoryDB.meals
+      .filter(m => includeSecret || m.isActive !== false)
+      .map(m => {
+        if (includeSecret) {
+          return m;
+        }
+        // Strip factoryPrice from public output!
+        const { factoryPrice, ...publicMeal } = m;
+        return publicMeal as Meal;
+      });
   },
 
   async getMealById(id: string): Promise<Meal | undefined> {
@@ -802,9 +806,11 @@ export const db = {
     let totalFactoryPrice = 0;
 
     const validatedItems = data.items.map(item => {
-      const meal = mealPool.find(m => m.code === item.mealCode) || memoryDB.meals.find(m => m.code === item.mealCode);
+      const meal =
+        mealPool.find(m => m.code === item.mealCode && m.isActive !== false) ||
+        memoryDB.meals.find(m => m.code === item.mealCode && m.isActive !== false);
       if (!meal) {
-        throw new Error(`الوجبة ${item.mealCode} غير موجودة في المنيو الرسمي`);
+        throw new Error(`الوجبة ${item.mealCode} غير موجودة أو غير متاحة في المنيو الرسمي`);
       }
 
       const quantity = Math.max(1, Math.floor(Number(item.quantity) || 0));
@@ -1894,7 +1900,7 @@ export const db = {
                         mealId: it.mealId || it.mealCode,
                         mealCode: it.mealCode,
                         mealName: it.mealName,
-                        category: it.category || 'mix_box',
+                        category: it.category || 'standard',
                         ingredients: it.ingredients || '',
                         quantity: it.quantity,
                         drinkOption: it.drinkOption || 'standard',
@@ -2490,27 +2496,27 @@ export const db = {
       }
 
       // Independent Factory Drink Pricing Formula:
-      // 1. Remove juice (no_juice): -5 EGP from factory base price
-      // 2. Replace juice with Pepsi (pepsi): -5 (juice) + 10 (pepsi) = +5 EGP net to factory base price
+      // 1. Remove juice (no_juice): -5 EGP juice -1 EGP package = -6 EGP from factory base price
+      // 2. Replace juice with can (pepsi): -5 (juice) -1 (package) + 12 (can) = +6 EGP net to factory base price
       let factoryDrinkDelta = 0;
-      let drinkLabel = 'عصير بخيرة القياسي';
-      let specialInstructions = 'عصير بخيرة القياسي';
+      let drinkLabel = 'عصير جهينة القياسي';
+      let specialInstructions = 'عصير جهينة القياسي';
 
       if (sweetOpt === 'replace_juice') {
         drinkLabel = 'العصير مستبدل بقطعة شرقي';
         specialInstructions = 'استبدال العصير بقطعة شرقي حلويات';
       } else if (hasJuice) {
         if (item.drinkOption === 'pepsi') {
-          factoryDrinkDelta = FACTORY_PEPSI_ACCOUNTING.netAdjustment; // +4 EGP (-5 juice -1 package +10 can)
-          drinkLabel = 'استبدال العصير بكانز بيبسي';
-          specialInstructions = 'استبدال العصير بكانز بيبسي';
+          factoryDrinkDelta = FACTORY_PEPSI_ACCOUNTING.netAdjustment; // +6 EGP (-5 juice -1 package +12 can)
+          drinkLabel = 'استبدال العصير بكانز';
+          specialInstructions = 'استبدال العصير بكانز';
         } else if (item.drinkOption === 'no_juice') {
           factoryDrinkDelta = -FACTORY_PEPSI_ACCOUNTING.totalJuiceDeduction; // -6 EGP (-5 juice -1 package)
           drinkLabel = 'بدون عصير';
           specialInstructions = 'بدون عصير';
         } else {
-          drinkLabel = 'عصير بخيرة القياسي';
-          specialInstructions = 'عصير بخيرة القياسي';
+          drinkLabel = 'عصير جهينة القياسي';
+          specialInstructions = 'عصير جهينة القياسي';
         }
       } else {
         drinkLabel = 'بدون عصير (أصلية)';
@@ -2697,7 +2703,7 @@ export const db = {
     );
     const pepsiQty = pepsiAdjustedItems.reduce((acc, it) => acc + it.quantity, 0);
     const pepsiAuditNote = pepsiQty > 0
-      ? ` [تم تطبيق معادلة استبدال العصير بالبيبسي للمصنع: -5 ج عصير -1 ج عبوة +10 ج كانز = +4 ج على ${pepsiQty} وجبة]`
+      ? ` [تم تطبيق معادلة استبدال العصير بكانز للمصنع: -${FACTORY_PEPSI_ACCOUNTING.juiceCostDeduction} ج عصير -${FACTORY_PEPSI_ACCOUNTING.packageCostDeduction} ج عبوة +${FACTORY_PEPSI_ACCOUNTING.pepsiCostAddition} ج كانز = +${FACTORY_PEPSI_ACCOUNTING.netAdjustment} ج على ${pepsiQty} وجبة]`
       : '';
 
     const auditText = options?.customAuditDetails 
@@ -3486,17 +3492,17 @@ export const db = {
         }
 
         let drinkDelta = 0;
-        let drinkLabel = 'عصير بخيرة القياسي';
-        let specialInstructions = 'عصير بخيرة القياسي';
+        let drinkLabel = 'عصير جهينة القياسي';
+        let specialInstructions = 'عصير جهينة القياسي';
 
         if (sweetOpt === 'replace_juice') {
           drinkLabel = 'العصير مستبدل بقطعة شرقي';
           specialInstructions = 'استبدال العصير بقطعة شرقي حلويات';
         } else if (hasJuice) {
           if (it.drinkOption === 'pepsi') {
-            drinkDelta = FACTORY_PEPSI_ACCOUNTING.netAdjustment; // +4 EGP (-5 juice -1 package +10 can)
-            drinkLabel = 'استبدال العصير بكانز بيبسي';
-            specialInstructions = 'استبدال العصير بكانز بيبسي';
+            drinkDelta = FACTORY_PEPSI_ACCOUNTING.netAdjustment; // +6 EGP (-5 juice -1 package +12 can)
+            drinkLabel = 'استبدال العصير بكانز';
+            specialInstructions = 'استبدال العصير بكانز';
           } else if (it.drinkOption === 'no_juice') {
             drinkDelta = -FACTORY_PEPSI_ACCOUNTING.totalJuiceDeduction; // -6 EGP (-5 juice -1 package)
             drinkLabel = 'بدون عصير';
@@ -4647,8 +4653,8 @@ export const db = {
             distributorDrinkDelta = -CELEBRE_CONFIG.drinkAdjustments.noJuiceDiscount; // -5 for customer
             factoryDrinkDelta = -FACTORY_PEPSI_ACCOUNTING.totalJuiceDeduction; // -6 for factory (-5 juice -1 package)
           } else if (item.drinkOption === 'pepsi') {
-            distributorDrinkDelta = CELEBRE_CONFIG.drinkAdjustments.pepsiExtra; // +10 for customer
-            factoryDrinkDelta = FACTORY_PEPSI_ACCOUNTING.netAdjustment; // +4 for factory (-5 juice -1 package +10 can)
+            distributorDrinkDelta = CELEBRE_CONFIG.drinkAdjustments.pepsiExtra; // +12 for customer
+            factoryDrinkDelta = FACTORY_PEPSI_ACCOUNTING.netAdjustment; // +6 for factory (-5 juice -1 package +12 can)
           }
         }
 
@@ -4904,11 +4910,11 @@ export const db = {
 
 export function buildFactoryWhatsAppMessage(factoryOrder: FactoryOrder, booking: Booking, factoryPhone?: string): { messageText: string; whatsappUrl: string } {
   const itemsText = factoryOrder.items.map((it, idx) => {
-    let drinkText = 'عصير بخيرة القياسي';
+    let drinkText = 'عصير جهينة القياسي';
     if (it.orientalSweetOption === 'replace_juice') {
       drinkText = 'العصير مستبدل بقطعة شرقي';
     } else if (it.drinkOption === 'pepsi') {
-      drinkText = 'استبدال العصير بكانز بيبسي';
+      drinkText = 'استبدال العصير بكانز';
     } else if (it.drinkOption === 'no_juice') {
       drinkText = 'بدون عصير';
     } else if (it.drinkLabel) {

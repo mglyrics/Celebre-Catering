@@ -4,7 +4,9 @@ import { INITIAL_MEALS } from '../src/data/defaultMeals';
 const prisma = new PrismaClient();
 
 export async function seedMeals() {
-  console.log('[Seed] Seeding 18 official Celebre meals...');
+  console.log(`[Seed] Seeding ${INITIAL_MEALS.length} official Celebre meals...`);
+
+  const activeCodes = INITIAL_MEALS.map((m) => m.code);
 
   for (const meal of INITIAL_MEALS) {
     await prisma.meal.upsert({
@@ -34,8 +36,20 @@ export async function seedMeals() {
     });
   }
 
-  const count = await prisma.meal.count();
-  console.log(`[Seed] Successfully seeded ${count} meals in PostgreSQL via Prisma!`);
+  // Deactivate any legacy meal codes not in the 19 active official offers
+  const deactivated = await prisma.meal.updateMany({
+    where: {
+      code: { notIn: activeCodes },
+      isActive: true,
+    },
+    data: { isActive: false },
+  });
+
+  const activeCount = await prisma.meal.count({ where: { isActive: true } });
+  const totalCount = await prisma.meal.count();
+  console.log(
+    `[Seed] Synced ${activeCodes.length} meals (${activeCount} active, ${totalCount} total, ${deactivated.count} legacy deactivated).`
+  );
 
   // Seed default admin users
   console.log('[Seed] Seeding default admin & factory users...');

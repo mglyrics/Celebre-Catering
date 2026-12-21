@@ -5411,9 +5411,9 @@ APP_URL="https://celebre-eg.com"`}
                               }}
                               className="px-2.5 py-2 border rounded-xl text-xs bg-slate-50 font-semibold"
                             >
-                              <option value="standard">عصير بخيرة القياسي</option>
+                              <option value="standard">عصير جهينة القياسي</option>
                               <option value="no_juice">بدون عصير (-5 ج)</option>
-                              <option value="pepsi">استبدال ببيبسي (+10 ج)</option>
+                              <option value="pepsi">استبدال بكانز (+12 ج)</option>
                             </select>
                           )}
                         </div>
@@ -7090,7 +7090,7 @@ APP_URL="https://celebre-eg.com"`}
             if (it.orientalSweetOption === 'replace_juice') {
               drinkDelta = 0;
             } else if (it.hasJuice) {
-              if (it.drinkOption === 'pepsi') drinkDelta = 4;
+              if (it.drinkOption === 'pepsi') drinkDelta = 6;
               else if (it.drinkOption === 'no_juice') drinkDelta = -6;
             }
 
@@ -7244,7 +7244,7 @@ APP_URL="https://celebre-eg.com"`}
                   if (it.orientalSweetOption === 'replace_juice') {
                     drinkDelta = 0;
                   } else if (it.hasJuice) {
-                    if (it.drinkOption === 'pepsi') drinkDelta = 4;
+                    if (it.drinkOption === 'pepsi') drinkDelta = 6;
                     else if (it.drinkOption === 'no_juice') drinkDelta = -6;
                   }
 
@@ -7383,7 +7383,7 @@ APP_URL="https://celebre-eg.com"`}
                             >
                               <option value="standard">عصير قياسي (0 ج)</option>
                               <option value="no_juice">بدون عصير (-6 ج: -5 عصير -1 عبوة)</option>
-                              <option value="pepsi">بيبسي (+4 ج صافي: -5 عصير -1 عبوة +10 كانز)</option>
+                              <option value="pepsi">كانز (+6 ج صافي: -5 عصير -1 عبوة +12 كانز)</option>
                             </select>
                           )}
                         </div>
