@@ -46,9 +46,7 @@ async function main() {
     const existingMeals = await prisma.meal.findMany({
       select: { id: true, code: true, isActive: true },
     });
-    const mealsToDeactivate = existingMeals.filter(
-      (m) => m.isActive && !activeCodes.includes(m.code)
-    );
+    const mealsToDelete = existingMeals.filter((m) => !activeCodes.includes(m.code));
 
     // 2. Inspect test bookings (NEVER touch isTest: false or protected booking codes)
     const testBookings = await prisma.booking.findMany({
@@ -79,7 +77,10 @@ async function main() {
 
     console.log('--- Preview ---');
     console.log(`Official offers to upsert: ${INITIAL_MEALS.length} (Sale-01 .. Sale-20)`);
-    console.log(`Legacy active meals to deactivate: ${mealsToDeactivate.length}`);
+    console.log(`Legacy meals to PERMANENTLY DELETE: ${mealsToDelete.length}`);
+    for (const lm of mealsToDelete) {
+      console.log(`  - ${lm.code}`);
+    }
     console.log(`Real bookings preserved (isTest=false): ${realBookingsCount}`);
     console.log(
       `Protected booking CLB-2026-5131 found: ${protectedBooking ? `YES (${protectedBooking.status}, ${protectedBooking.totalDistributorPrice} EGP)` : 'NO'}`
@@ -128,13 +129,11 @@ async function main() {
         });
       }
 
-      // Deactivate legacy meals not in the 20 official offers
-      await tx.meal.updateMany({
+      // Permanently delete all legacy meals not in the 20 official offers
+      await tx.meal.deleteMany({
         where: {
           code: { notIn: activeCodes },
-          isActive: true,
         },
-        data: { isActive: false },
       });
 
       // Delete test factory payments
@@ -163,7 +162,7 @@ async function main() {
           bookingCode: 'SYSTEM',
           action: 'مزامنة قائمة الـ20 عرض وتنظيف البيانات التجريبية',
           performedBy: 'sync-19-meals-and-cleanup',
-          details: `Upserted ${INITIAL_MEALS.length} active meals, deactivated ${mealsToDeactivate.length} legacy meals, deleted ${testBookingIds.length} test bookings and ${testFactoryPaymentIds.length} test factory payments. Real bookings preserved.`,
+          details: `Upserted ${INITIAL_MEALS.length} active meals, permanently deleted ${mealsToDelete.length} legacy meals, deleted ${testBookingIds.length} test bookings and ${testFactoryPaymentIds.length} test factory payments. Real bookings preserved.`,
         },
       });
     });

@@ -36,19 +36,17 @@ export async function seedMeals() {
     });
   }
 
-  // Deactivate any legacy meal codes not in the 19 active official offers
-  const deactivated = await prisma.meal.updateMany({
+  // Permanently delete any legacy meal codes not in the 20 active official offers
+  const deleted = await prisma.meal.deleteMany({
     where: {
       code: { notIn: activeCodes },
-      isActive: true,
     },
-    data: { isActive: false },
   });
 
   const activeCount = await prisma.meal.count({ where: { isActive: true } });
   const totalCount = await prisma.meal.count();
   console.log(
-    `[Seed] Synced ${activeCodes.length} meals (${activeCount} active, ${totalCount} total, ${deactivated.count} legacy deactivated).`
+    `[Seed] Synced ${activeCodes.length} meals (${activeCount} active, ${totalCount} total, ${deleted.count} legacy deleted).`
   );
 
   // Seed default admin users

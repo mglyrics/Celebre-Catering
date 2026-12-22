@@ -218,8 +218,9 @@ async function run() {
   const realDb = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'data/db.json'), 'utf8'));
   const activeReal = realDb.meals.filter((m: any) => m.isActive);
   const archivedReal = realDb.meals.filter((m: any) => !m.isActive);
+  assert.equal(realDb.meals.length, 20, 'data/db.json must contain ONLY the 20 official offers');
   assert.equal(activeReal.length, 20, 'data/db.json must have 20 active meals');
-  assert.equal(archivedReal.length, 18, 'data/db.json must preserve 18 archived legacy meals');
+  assert.equal(archivedReal.length, 0, 'All archived legacy meals must be permanently deleted');
   assert.equal(realDb.bookings.length, 1, 'Only the real booking must remain after cleanup');
   assert.equal(realDb.bookings[0].bookingCode, 'CLB-2026-5131', 'Real booking CLB-2026-5131 must be preserved');
   assert.equal(realDb.bookings[0].isTest, false, 'Remaining booking must not be marked test');
