@@ -21,11 +21,12 @@ export const MEAL_SLUGS: Record<string, string> = {
   'Sale-12': 'sale-12-gateau-french-roumi-pastrami',
   'Sale-13': 'sale-13-gateau-pane-baladi-roumi-petit-pain',
   'Sale-14': 'sale-14-gateau-kofta-roumi-petit-pain',
-  'Sale-15': 'sale-15-gateau-french-roumi-smoked-turkey',
-  'Sale-16': 'sale-16-gateau-pane-baladi-kofta-petit-pain',
-  'Sale-17': 'sale-17-gateau-french-pane-roumi',
-  'Sale-18': 'sale-18-gateau-french-kofta-roumi',
-  'Sale-19': 'sale-19-gateau-french-kofta-pane',
+  'Sale-15': 'sale-15-petit-pain-charcoal-kofta-chicken-pane',
+  'Sale-16': 'sale-16-gateau-french-roumi-smoked-turkey',
+  'Sale-17': 'sale-17-gateau-pane-baladi-kofta-petit-pain',
+  'Sale-18': 'sale-18-gateau-french-pane-roumi',
+  'Sale-19': 'sale-19-gateau-french-kofta-roumi',
+  'Sale-20': 'sale-20-gateau-french-kofta-pane',
 };
 
 export interface PublicMealCatalogEntry {
@@ -124,7 +125,7 @@ export function getOrganizationJsonLd(): Record<string, unknown> {
     logo: DEFAULT_LOGO_URL,
     image: DEFAULT_OG_IMAGE,
     description:
-      'سيليبري كاترينج لتجهيز وجبات المناسبات والأفراح والمؤتمرات في مصر (19 عرضًا معتمدًا) في العلبة البيضاء الرسمية المعتمدة.',
+      'سيليبري كاترينج لتجهيز وجبات المناسبات والأفراح والمؤتمرات في مصر (20 عرضًا معتمدًا) في العلبة البيضاء الرسمية المعتمدة.',
     telephone: `+2${CELEBRE_CONFIG.hotline}`,
     areaServed: {
       '@type': 'Country',
@@ -164,13 +165,13 @@ export function getMenuJsonLd(catalog: PublicMealCatalogEntry[] = PUBLIC_MEAL_CA
     '@context': 'https://schema.org',
     '@type': 'Menu',
     '@id': `${SITE_URL}/menu/#menu`,
-    name: 'منيو وجبات سيليبري كاترينج الرسمي (19 عرضًا)',
+    name: 'منيو وجبات سيليبري كاترينج الرسمي (20 عرضًا)',
     url: `${SITE_URL}/menu/`,
     inLanguage: 'ar',
     hasMenuSection: [
       {
         '@type': 'MenuSection',
-        name: 'العروض الرسمية المعتمدة (Sale-01 إلى Sale-19)',
+        name: 'العروض الرسمية المعتمدة (Sale-01 إلى Sale-20)',
         hasMenuItem: catalog.map(toMenuItem),
       },
     ],
@@ -258,9 +259,9 @@ export type PublicStaticPageKey = 'home' | 'menu' | 'about' | 'contact' | 'polic
 export function getPublicPageSeoMetadata(page: PublicStaticPageKey): SeoMetadata {
   switch (page) {
     case 'menu': {
-      const title = 'المنيو الرسمي (19 عرضًا) | سيليبري كاترينج';
+      const title = 'المنيو الرسمي (20 عرضًا) | سيليبري كاترينج';
       const description =
-        'استعرض قائمة العروض الرسمية الـ 19 من سيليبري كاترينج (Sale-01 إلى Sale-19) بأسعار الموزع المعتمدة لحفلات الزفاف والمؤتمرات في مصر.';
+        'استعرض قائمة العروض الرسمية الـ 20 من سيليبري كاترينج (Sale-01 إلى Sale-20) بأسعار الموزع المعتمدة لحفلات الزفاف والمؤتمرات في مصر.';
       const canonicalUrl = `${SITE_URL}/menu/`;
       return {
         title,
@@ -382,7 +383,7 @@ export function getPublicPageSeoMetadata(page: PublicStaticPageKey): SeoMetadata
     default: {
       const title = 'CÉLÈBRE Catering | سيليبري كاترينج وجبات المناسبات والأفراح في مصر';
       const description =
-        'سيليبري كاترينج لتجهيز وجبات المناسبات والحفلات والمؤتمرات في مصر. 19 عرضًا معتمدًا (Sale-01 إلى Sale-19) بالعلبة البيضاء الرسمية وبأسعار الموزع.';
+        'سيليبري كاترينج لتجهيز وجبات المناسبات والحفلات والمؤتمرات في مصر. 20 عرضًا معتمدًا (Sale-01 إلى Sale-20) بالعلبة البيضاء الرسمية وبأسعار الموزع.';
       const canonicalUrl = `${SITE_URL}/`;
       return {
         title,

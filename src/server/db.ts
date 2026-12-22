@@ -325,7 +325,7 @@ function loadLocalDB(): DatabaseSchema {
     const parsed = JSON.parse(raw) as DatabaseSchema;
     if (!parsed.factoryPayments) parsed.factoryPayments = [];
     
-    // Ensure active 19 meals exist without deleting historical archived meal records or bookings
+    // Ensure active 20 meals exist without deleting historical archived meal records or bookings
     if (!parsed.meals || parsed.meals.filter(m => m.isActive).length === 0) {
       const initial = getInitialData();
       parsed.meals = initial.meals;

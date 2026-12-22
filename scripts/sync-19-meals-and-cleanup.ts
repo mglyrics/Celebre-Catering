@@ -1,6 +1,6 @@
 /**
  * Safe, Idempotent PostgreSQL Sync & Cleanup Script
- * - Upserts the 19 official offers (Sale-01 to Sale-19) sorted ascending by factory price.
+ * - Upserts the 20 official offers (Sale-01 to Sale-20) sorted ascending by factory price.
  * - Deactivates any legacy meal codes not in the 19 active offers (without deleting history).
  * - Cleans ONLY verified test records (isTest: true bookings and Accountant Test factory payments),
  *   strictly protecting all real bookings (including CLB-2026-5131), their factory orders, and payments.
@@ -78,7 +78,7 @@ async function main() {
     });
 
     console.log('--- Preview ---');
-    console.log(`Official offers to upsert: ${INITIAL_MEALS.length} (Sale-01 .. Sale-19)`);
+    console.log(`Official offers to upsert: ${INITIAL_MEALS.length} (Sale-01 .. Sale-20)`);
     console.log(`Legacy active meals to deactivate: ${mealsToDeactivate.length}`);
     console.log(`Real bookings preserved (isTest=false): ${realBookingsCount}`);
     console.log(
@@ -99,7 +99,7 @@ async function main() {
     const testFactoryPaymentIds = testFactoryPayments.map((p) => p.id);
 
     await prisma.$transaction(async (tx) => {
-      // Upsert all 19 official meals
+      // Upsert all 20 official meals
       for (const meal of INITIAL_MEALS) {
         await tx.meal.upsert({
           where: { code: meal.code },
@@ -128,7 +128,7 @@ async function main() {
         });
       }
 
-      // Deactivate legacy meals not in the 19 official offers
+      // Deactivate legacy meals not in the 20 official offers
       await tx.meal.updateMany({
         where: {
           code: { notIn: activeCodes },
@@ -161,7 +161,7 @@ async function main() {
       await tx.auditLog.create({
         data: {
           bookingCode: 'SYSTEM',
-          action: 'مزامنة قائمة الـ19 عرض وتنظيف البيانات التجريبية',
+          action: 'مزامنة قائمة الـ20 عرض وتنظيف البيانات التجريبية',
           performedBy: 'sync-19-meals-and-cleanup',
           details: `Upserted ${INITIAL_MEALS.length} active meals, deactivated ${mealsToDeactivate.length} legacy meals, deleted ${testBookingIds.length} test bookings and ${testFactoryPaymentIds.length} test factory payments. Real bookings preserved.`,
         },

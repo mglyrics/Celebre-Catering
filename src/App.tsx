@@ -254,7 +254,7 @@ export default function App() {
               الوجبة المطلوبة غير متوفرة
             </h1>
             <p className="text-sm text-slate-600">
-              يرجى تصفح القائمة الرسمية الكاملة التي تضم الـ 19 عرضًا المعتمدين من سيليبري كاترينج.
+              يرجى تصفح القائمة الرسمية الكاملة التي تضم الـ 20 عرضًا المعتمدين من سيليبري كاترينج.
             </p>
             <div className="flex justify-center gap-3 pt-2">
               <a
@@ -265,7 +265,7 @@ export default function App() {
                 }}
                 className="px-6 py-3 bg-[#7A0C2E] text-white font-bold rounded-xl"
               >
-                عرض المنيو الرسمي (19 عرضًا)
+                عرض المنيو الرسمي (20 عرضًا)
               </a>
               <a
                 href="/"

@@ -59,7 +59,7 @@ export const MealDetailView: React.FC<MealDetailViewProps> = ({
             onClick={(e) => handleNavClick(e, '/menu/')}
             className="text-[#7A0C2E] font-bold hover:underline"
           >
-            المنيو الرسمي (19 عرضًا)
+            المنيو الرسمي (20 عرضًا)
           </a>
           <span>/</span>
           <span className="text-slate-700 font-semibold">{catalogEntry.categoryLabel}</span>
@@ -211,7 +211,7 @@ export const MealDetailView: React.FC<MealDetailViewProps> = ({
                 onClick={(e) => handleNavClick(e, '/menu/')}
                 className="text-xs sm:text-sm font-bold text-[#7A0C2E] hover:underline"
               >
-                عرض جميع العروض (19) ←
+                عرض جميع العروض (20) ←
               </a>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

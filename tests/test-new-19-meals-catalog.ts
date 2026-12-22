@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { INITIAL_MEALS, CELEBRE_CONFIG } from '../src/data/defaultMeals';
+import { INITIAL_MEALS, CELEBRE_CONFIG, getDistributorMarkup, calculateDistributorPriceFromFactory } from '../src/data/defaultMeals';
 import { PUBLIC_MEAL_CATALOG, getMenuJsonLd, getPublicPageSeoMetadata, getAllSitemapUrls } from '../src/data/seoCatalog';
 import { generateMenuPdfHtml } from '../src/server/menuPdfGenerator';
 import { renderSeoHtmlForPath } from '../src/server/seoHtmlGenerator';
@@ -24,11 +24,12 @@ const EXPECTED_TABLE = [
   { code: 'Sale-12', factory: 44, distributor: 59, mustInclude: ['جاتوه', 'فرنساوي جبنة رومي', 'فرنساوي لانشون بسطرمة', 'عصير جهينة', 'شوكة ومنديل'] },
   { code: 'Sale-13', factory: 45, distributor: 60, mustInclude: ['جاتوه', 'بيتي بان بانيه بلدي', 'بيتي بان جبنة رومي', 'عصير جهينة', 'شوكة ومنديل'] },
   { code: 'Sale-14', factory: 45, distributor: 60, mustInclude: ['جاتوه', 'بيتي بان كفتة مشوية', 'بيتي بان جبنة رومي', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-15', factory: 46, distributor: 61, mustInclude: ['جاتوه', 'فرنساوي جبنة رومي', 'فرنساوي تركي مدخن', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-16', factory: 49, distributor: 64, mustInclude: ['جاتوه', 'بيتي بان بانيه بلدي', 'بيتي بان كفتة مشوية', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-17', factory: 53, distributor: 73, mustInclude: ['جاتوه', 'فرنساوي بانيه', 'فرنساوي جبنة رومي', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-18', factory: 53, distributor: 73, mustInclude: ['جاتوه', 'فرنساوي كفتة مشوية', 'فرنساوي جبنة رومي', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-19', factory: 60, distributor: 80, mustInclude: ['جاتوه', 'فرنساوي كفتة مشوية', 'فرنساوي بانيه', 'عصير جهينة', 'شوكة ومنديل'] },
+  { code: 'Sale-15', factory: 45, distributor: 60, mustInclude: ['سندوتش بتي بان كفتة مشوية ع الفحم', 'سندوتش بتي بان فراخ بانية', 'عصير بخيرة', 'شوكة ومنديل'] },
+  { code: 'Sale-16', factory: 46, distributor: 61, mustInclude: ['جاتوه', 'فرنساوي جبنة رومي', 'فرنساوي تركي مدخن', 'عصير جهينة', 'شوكة ومنديل'] },
+  { code: 'Sale-17', factory: 49, distributor: 64, mustInclude: ['جاتوه', 'بيتي بان بانيه بلدي', 'بيتي بان كفتة مشوية', 'عصير جهينة', 'شوكة ومنديل'] },
+  { code: 'Sale-18', factory: 53, distributor: 73, mustInclude: ['جاتوه', 'فرنساوي بانيه', 'فرنساوي جبنة رومي', 'عصير جهينة', 'شوكة ومنديل'] },
+  { code: 'Sale-19', factory: 53, distributor: 73, mustInclude: ['جاتوه', 'فرنساوي كفتة مشوية', 'فرنساوي جبنة رومي', 'عصير جهينة', 'شوكة ومنديل'] },
+  { code: 'Sale-20', factory: 60, distributor: 85, mustInclude: ['جاتوه', 'فرنساوي كفتة مشوية', 'فرنساوي بانيه', 'عصير جهينة', 'شوكة ومنديل'] },
 ];
 
 async function run() {
@@ -43,9 +44,9 @@ async function run() {
     calculateMessengerCartPricing,
   } = await import('../src/server/messengerBookingFlow');
 
-  console.log('--- CHECK 1: Exactly 19 active meals (Sale-01..Sale-19) ascending by factory price ---');
-  assert.equal(INITIAL_MEALS.length, 19, 'INITIAL_MEALS must have 19 offers');
-  assert.equal(PUBLIC_MEAL_CATALOG.length, 19, 'PUBLIC_MEAL_CATALOG must have 19 offers');
+  console.log('--- CHECK 1: Exactly 20 active meals (Sale-01..Sale-20) ascending by factory price ---');
+  assert.equal(INITIAL_MEALS.length, 20, 'INITIAL_MEALS must have 20 offers');
+  assert.equal(PUBLIC_MEAL_CATALOG.length, 20, 'PUBLIC_MEAL_CATALOG must have 20 offers');
   for (let i = 0; i < EXPECTED_TABLE.length; i++) {
     const exp = EXPECTED_TABLE[i];
     const m = INITIAL_MEALS[i];
@@ -65,13 +66,27 @@ async function run() {
       );
     }
   }
+  assert.equal(getDistributorMarkup(49), 15, 'Factory < 50 must use +15 markup');
+  assert.equal(getDistributorMarkup(50), 20, 'Factory 50 must use +20 markup');
+  assert.equal(getDistributorMarkup(59), 20, 'Factory 59 must use +20 markup');
+  assert.equal(getDistributorMarkup(60), 25, 'Factory 60 must use +25 markup');
+  assert.equal(getDistributorMarkup(61), 25, 'Factory > 60 must use +25 markup');
+  assert.equal(calculateDistributorPriceFromFactory(60), 85, 'Factory 60 must produce distributor price 85');
   console.log('✅ CHECK 1 PASSED');
 
   console.log('--- CHECK 2: Zero mix_box / sandwich_box / legacy terms / subtitles in customer outputs ---');
-  const forbidden = ['mix_box', 'sandwich_box', 'ميكس بوكس', 'سندوتش بوكس', 'ساندوتش بوكس', 'ميكس سندوتش', 'عصير بخيرة', 'عرض Sale-01 -', 'Sale-01 (Sale-01)', 'Sale-01 — Sale-01', 'Sale-01 | Sale-01'];
+  // Note: عصير بخيرة is explicitly approved for new Sale-15, so assert it appears ONLY on Sale-15
+  const forbidden = ['mix_box', 'sandwich_box', 'ميكس بوكس', 'سندوتش بوكس', 'ساندوتش بوكس', 'ميكس سندوتش', 'عرض Sale-01 -', 'Sale-01 (Sale-01)', 'Sale-01 — Sale-01', 'Sale-01 | Sale-01'];
   const baseHtml = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
   const publicMeals = await db.getMeals(false);
-  assert.equal(publicMeals.length, 19, 'db.getMeals(false) must return exactly 19 active meals');
+  assert.equal(publicMeals.length, 20, 'db.getMeals(false) must return exactly 20 active meals');
+  for (const pm of publicMeals) {
+    if (pm.code === 'Sale-15') {
+      assert.ok(pm.ingredients.includes('عصير بخيرة'), 'Sale-15 must keep exact approved ingredient عصير بخيرة');
+    } else {
+      assert.ok(!pm.ingredients.includes('عصير بخيرة'), `${pm.code} must not contain عصير بخيرة`);
+    }
+  }
 
   const menuPdfHtml = generateMenuPdfHtml(publicMeals, false);
   const seoHome = renderSeoHtmlForPath(baseHtml, '/').html;
@@ -84,10 +99,10 @@ async function run() {
   const page2 = buildCategoryMenuReply(publicMeals, 'standard', 2, 0);
   const page3 = buildCategoryMenuReply(publicMeals, 'standard', 3, 0);
 
-  assert.equal(page1.totalPages, 3, '19 meals at 7 per page must span 3 pages');
+  assert.equal(page1.totalPages, 3, '20 meals at 7 per page must span 3 pages');
   assert.ok(page1.text.includes('Sale-01') && page1.text.includes('Sale-07'));
   assert.ok(page2.text.includes('Sale-08') && page2.text.includes('Sale-14'));
-  assert.ok(page3.text.includes('Sale-15') && page3.text.includes('Sale-19'));
+  assert.ok(page3.text.includes('Sale-15') && page3.text.includes('Sale-20'));
 
   const allCustomerStrings = [
     JSON.stringify(PUBLIC_MEAL_CATALOG),
@@ -114,7 +129,7 @@ async function run() {
   }
   console.log('✅ CHECK 2 PASSED');
 
-  console.log('--- CHECK 3: Exact distributor prices match all 19 offers ---');
+  console.log('--- CHECK 3: Exact distributor prices match all 20 offers ---');
   for (const exp of EXPECTED_TABLE) {
     const pub = publicMeals.find((m) => m.code === exp.code);
     assert.ok(pub, `Missing public meal ${exp.code}`);
@@ -152,12 +167,12 @@ async function run() {
     [
       { mealCode: 'Sale-01', quantity: 20, drinkOption: 'pepsi', orientalSweetOption: 'none' }, // 45 + 12 = 57 * 20 = 1140
       { mealCode: 'Sale-01', quantity: 20, drinkOption: 'no_juice', orientalSweetOption: 'none' }, // 45 - 5 = 40 * 20 = 800
-      { mealCode: 'Sale-19', quantity: 10, drinkOption: 'standard', orientalSweetOption: 'none' }, // 80 * 10 = 800
+      { mealCode: 'Sale-20', quantity: 10, drinkOption: 'standard', orientalSweetOption: 'none' }, // 85 * 10 = 850
     ],
     publicMeals
   );
   assert.equal(messengerCart.totalMealsCount, 50);
-  assert.equal(messengerCart.totalDistributorPrice, 1140 + 800 + 800);
+  assert.equal(messengerCart.totalDistributorPrice, 1140 + 800 + 850);
   console.log('✅ CHECK 5 & 6 PASSED');
 
   console.log('--- CHECK 7: End-to-end Booking, Factory Order, PDF, WhatsApp, and Admin Tracking ---');
@@ -173,13 +188,13 @@ async function run() {
     items: [
       { mealCode: 'Sale-01', quantity: 20, drinkOption: 'pepsi', orientalSweetOption: 'none' }, // dist: (45+12)*20=1140, fact: (30+6)*20=720
       { mealCode: 'Sale-01', quantity: 20, drinkOption: 'no_juice', orientalSweetOption: 'none' }, // dist: (45-5)*20=800, fact: (30-6)*20=480
-      { mealCode: 'Sale-19', quantity: 10, drinkOption: 'standard', orientalSweetOption: 'add_with_juice' }, // dist: (80+20)*10=1000, fact: (60+10)*10=700
+      { mealCode: 'Sale-20', quantity: 10, drinkOption: 'standard', orientalSweetOption: 'add_with_juice' }, // dist: (85+20)*10=1050, fact: (60+10)*10=700
     ],
   });
   assert.equal(booking.totalMealsCount, 50);
-  assert.equal(booking.totalDistributorPrice, 2940);
+  assert.equal(booking.totalDistributorPrice, 2990);
   assert.equal(booking.totalFactoryPrice, 1900);
-  assert.equal(booking.profitMargin, 1040);
+  assert.equal(booking.profitMargin, 1090);
 
   const factoryOrder = await db.createFactoryOrder(booking.id, 'اختبار');
   assert.equal(factoryOrder.factoryCostTotal, 1900);
@@ -203,7 +218,7 @@ async function run() {
   const realDb = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'data/db.json'), 'utf8'));
   const activeReal = realDb.meals.filter((m: any) => m.isActive);
   const archivedReal = realDb.meals.filter((m: any) => !m.isActive);
-  assert.equal(activeReal.length, 19, 'data/db.json must have 19 active meals');
+  assert.equal(activeReal.length, 20, 'data/db.json must have 20 active meals');
   assert.equal(archivedReal.length, 18, 'data/db.json must preserve 18 archived legacy meals');
   assert.equal(realDb.bookings.length, 1, 'Only the real booking must remain after cleanup');
   assert.equal(realDb.bookings[0].bookingCode, 'CLB-2026-5131', 'Real booking CLB-2026-5131 must be preserved');

@@ -52,7 +52,7 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
             <span>المنيو الرسمي والأسعار المعتمدة</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-extrabold text-[#560820] tracking-tight">
-            قائمة العروض الرسمية (19 عرضًا)
+            قائمة العروض الرسمية (20 عرضًا)
           </h2>
           <p className="text-slate-600 text-base sm:text-lg">
             جميع الوجبات تُعبأ في <span className="font-bold text-[#7A0C2E]">العلبة البيضاء الرسمية المعتمدة</span> وتتضمن عصير جهينة وشوكة ومنديل. الأسعار المعروضة هي أسعار الموزع الرسمية.

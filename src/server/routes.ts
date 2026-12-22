@@ -254,7 +254,7 @@ apiRouter.get('/meta/status', (req, res) => {
 apiRouter.get('/meals', async (req, res) => {
   try {
     const meals = await db.getMeals(false);
-    // Strictly active meals sorted Sale-01 through Sale-19 numerically
+    // Strictly active meals sorted Sale-01 through Sale-20 numerically
     const sorted = [...meals]
       .filter((m) => m.isActive !== false)
       .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));

@@ -32,7 +32,7 @@ export const Hero: React.FC<HeroProps> = ({ onOpenBooking, onOpenPdfMenu }) => {
                 «كل مناسبة.. <span className="text-[#C59B27] inline-block font-serif">أحلى مع سيليبري</span>»
               </h1>
               <p className="text-lg sm:text-xl text-slate-700 leading-relaxed max-w-2xl font-normal">
-                نقدم لكم قائمة متكاملة تضم <strong className="font-bold text-[#7A0C2E]">19 عرضًا معتمدًا</strong> بأسعار موزع تنافسية، معبأة في <strong className="font-bold text-[#7A0C2E]">العلبة البيضاء الرسمية الفاخرة</strong> المرفقة بشوكة ومنديل لتشريف مناسبتكم.
+                نقدم لكم قائمة متكاملة تضم <strong className="font-bold text-[#7A0C2E]">20 عرضًا معتمدًا</strong> بأسعار موزع تنافسية، معبأة في <strong className="font-bold text-[#7A0C2E]">العلبة البيضاء الرسمية الفاخرة</strong> المرفقة بشوكة ومنديل لتشريف مناسبتكم.
               </p>
             </div>
 

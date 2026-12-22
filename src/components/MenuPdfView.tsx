@@ -113,7 +113,7 @@ export const MenuPdfView: React.FC<MenuPdfViewProps> = ({ isOpen, onClose, meals
             </div>
           </div>
 
-          {/* Unified Official Offers Section (Sale-01 to Sale-19) */}
+          {/* Unified Official Offers Section (Sale-01 to Sale-20) */}
           <div className="mb-8">
             <div className="bg-[#7A0C2E] text-white px-4 py-2.5 rounded-xl mb-4 flex items-center justify-between">
               <h2 className="font-extrabold text-lg sm:text-xl">

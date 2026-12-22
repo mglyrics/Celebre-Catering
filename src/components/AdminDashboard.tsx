@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Meal, Booking, FactoryOrder, FactoryPayment, FactoryPaymentStatus, FactoryPaymentType, AdminUser, BookingStatus, PaymentRecord, AuditLog, DrinkModification, OrientalSweetOption } from '../types';
-import { CELEBRE_CONFIG } from '../data/defaultMeals';
+import { CELEBRE_CONFIG, calculateDistributorPriceFromFactory, getDistributorMarkup } from '../data/defaultMeals';
 import {
   Lock,
   LogOut,
@@ -5815,6 +5815,26 @@ APP_URL="https://celebre-eg.com"`}
                     />
                   </div>
                 </div>
+
+                {typeof editingMeal.factoryPrice === 'number' && editingMeal.factoryPrice > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-[#FAF8F5] border border-[#E8DCC0] rounded-lg px-3 py-2 text-slate-700">
+                    <span>
+                      قاعدة التسعير: أقل من 50 (+15 ج) • 50 إلى 59 (+20 ج) • 60 فأكثر (+25 ج) — المقترح: <strong className="text-[#7A0C2E]">{calculateDistributorPriceFromFactory(editingMeal.factoryPrice)} ج (+{getDistributorMarkup(editingMeal.factoryPrice)})</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditingMeal({
+                          ...editingMeal,
+                          distributorPrice: calculateDistributorPriceFromFactory(editingMeal.factoryPrice ?? 0),
+                        })
+                      }
+                      className="text-[#7A0C2E] font-bold hover:underline cursor-pointer"
+                    >
+                      تطبيق السعر
+                    </button>
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-slate-700 mb-1">المكونات المعتمدة</label>

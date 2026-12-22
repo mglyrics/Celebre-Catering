@@ -114,7 +114,7 @@ export const Footer: React.FC<FooterProps> = ({
                   }}
                   className="hover:text-white transition-colors"
                 >
-                  قائمة العروض (19 وجبة)
+                  قائمة العروض (20 وجبة)
                 </a>
               </li>
               <li>

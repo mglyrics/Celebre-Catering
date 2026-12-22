@@ -44,10 +44,10 @@ export const MenuPageView: React.FC<PublicPageProps> = ({
             الرئيسية
           </a>
           <span>/</span>
-          <span className="font-semibold text-slate-700">المنيو الرسمي (19 عرضًا)</span>
+          <span className="font-semibold text-slate-700">المنيو الرسمي (20 عرضًا)</span>
         </nav>
         <h1 className="text-2xl sm:text-4xl font-black text-[#560820]">
-          المنيو الرسمي لـ سيليبري كاترينج (19 عرضًا)
+          المنيو الرسمي لـ سيليبري كاترينج (20 عرضًا)
         </h1>
       </div>
       <MenuSection
@@ -168,7 +168,7 @@ export const ContactPageView: React.FC<{
               className="flex items-center gap-2 px-5 py-3 bg-white text-[#7A0C2E] border border-[#C59B27] font-bold rounded-xl hover:bg-[#FAF8F5]"
             >
               <ArrowRight className="w-4 h-4" />
-              <span>استعرض المنيو الرسمي (19 عرضًا)</span>
+              <span>استعرض المنيو الرسمي (20 عرضًا)</span>
             </a>
           </div>
         </div>
@@ -222,7 +222,7 @@ export const PoliciesPageView: React.FC<{
               <div>
                 <h2 className="font-bold text-[#560820]">موعد الحجز والحد الأدنى للطلب</h2>
                 <p className="text-sm text-slate-600 mt-0.5">
-                  يجب تسجيل الحجز قبل موعد المناسبة بأسبوع على الأقل. الحد الأدنى للطلب 50 وجبة ويمكن توزيعها بحرية بين العروض الـ 19.
+                  يجب تسجيل الحجز قبل موعد المناسبة بأسبوع على الأقل. الحد الأدنى للطلب 50 وجبة ويمكن توزيعها بحرية بين العروض الـ 20.
                 </p>
               </div>
             </div>
@@ -267,7 +267,7 @@ export const PoliciesPageView: React.FC<{
               className="flex items-center gap-2 px-5 py-3 bg-white text-[#7A0C2E] border border-[#C59B27] font-bold rounded-xl hover:bg-[#FAF8F5]"
             >
               <ArrowRight className="w-4 h-4" />
-              <span>الانتقال إلى المنيو الرسمي (19 عرضًا)</span>
+              <span>الانتقال إلى المنيو الرسمي (20 عرضًا)</span>
             </a>
           </div>
         </div>

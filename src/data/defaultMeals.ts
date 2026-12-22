@@ -159,9 +159,9 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     code: 'Sale-15',
     name: 'Sale-15',
     category: 'standard',
-    ingredients: 'جاتوه + فرنساوي جبنة رومي + فرنساوي تركي مدخن + عصير جهينة + شوكة ومنديل',
-    distributorPrice: 61,
-    factoryPrice: 46,
+    ingredients: 'سندوتش بتي بان كفتة مشوية ع الفحم + سندوتش بتي بان فراخ بانية + عصير بخيرة + شوكة ومنديل',
+    distributorPrice: 60,
+    factoryPrice: 45,
     hasJuice: true,
     isActive: true,
     image: '/assets/aistudio/________________7b046020.jpg',
@@ -170,9 +170,9 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     code: 'Sale-16',
     name: 'Sale-16',
     category: 'standard',
-    ingredients: 'جاتوه + بيتي بان بانيه بلدي + بيتي بان كفتة مشوية + عصير جهينة + شوكة ومنديل',
-    distributorPrice: 64,
-    factoryPrice: 49,
+    ingredients: 'جاتوه + فرنساوي جبنة رومي + فرنساوي تركي مدخن + عصير جهينة + شوكة ومنديل',
+    distributorPrice: 61,
+    factoryPrice: 46,
     hasJuice: true,
     isActive: true,
     image: '/assets/aistudio/________________47cab4f5.jpg',
@@ -181,9 +181,9 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     code: 'Sale-17',
     name: 'Sale-17',
     category: 'standard',
-    ingredients: 'جاتوه + فرنساوي بانيه + فرنساوي جبنة رومي + عصير جهينة + شوكة ومنديل',
-    distributorPrice: 73,
-    factoryPrice: 53,
+    ingredients: 'جاتوه + بيتي بان بانيه بلدي + بيتي بان كفتة مشوية + عصير جهينة + شوكة ومنديل',
+    distributorPrice: 64,
+    factoryPrice: 49,
     hasJuice: true,
     isActive: true,
     image: '/assets/aistudio/________________7b046020.jpg',
@@ -192,7 +192,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     code: 'Sale-18',
     name: 'Sale-18',
     category: 'standard',
-    ingredients: 'جاتوه + فرنساوي كفتة مشوية + فرنساوي جبنة رومي + عصير جهينة + شوكة ومنديل',
+    ingredients: 'جاتوه + فرنساوي بانيه + فرنساوي جبنة رومي + عصير جهينة + شوكة ومنديل',
     distributorPrice: 73,
     factoryPrice: 53,
     hasJuice: true,
@@ -203,14 +203,41 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     code: 'Sale-19',
     name: 'Sale-19',
     category: 'standard',
-    ingredients: 'جاتوه + فرنساوي كفتة مشوية + فرنساوي بانيه + عصير جهينة + شوكة ومنديل',
-    distributorPrice: 80,
-    factoryPrice: 60,
+    ingredients: 'جاتوه + فرنساوي كفتة مشوية + فرنساوي جبنة رومي + عصير جهينة + شوكة ومنديل',
+    distributorPrice: 73,
+    factoryPrice: 53,
     hasJuice: true,
     isActive: true,
     image: '/assets/aistudio/________________7b046020.jpg',
   },
+  {
+    code: 'Sale-20',
+    name: 'Sale-20',
+    category: 'standard',
+    ingredients: 'جاتوه + فرنساوي كفتة مشوية + فرنساوي بانيه + عصير جهينة + شوكة ومنديل',
+    distributorPrice: 85,
+    factoryPrice: 60,
+    hasJuice: true,
+    isActive: true,
+    image: '/assets/aistudio/________________47cab4f5.jpg',
+  },
 ];
+
+export const DISTRIBUTOR_MARKUP_TIERS = [
+  { minFactory: 0, maxFactory: 49, markup: 15 },
+  { minFactory: 50, maxFactory: 59, markup: 20 },
+  { minFactory: 60, maxFactory: Infinity, markup: 25 },
+] as const;
+
+export function getDistributorMarkup(factoryPrice: number): number {
+  if (factoryPrice >= 60) return 25;
+  if (factoryPrice >= 50) return 20;
+  return 15;
+}
+
+export function calculateDistributorPriceFromFactory(factoryPrice: number): number {
+  return factoryPrice + getDistributorMarkup(factoryPrice);
+}
 
 export const CELEBRE_CONFIG = {
   name: 'CÉLÈBRE CATERING',

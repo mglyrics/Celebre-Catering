@@ -549,7 +549,7 @@ export function buildWelcomeCategoryReply(introPrefix?: string): {
   const text =
     `${header}${CELEBRE_CONFIG.name}\n` +
     `«${CELEBRE_CONFIG.tagline}»\n\n` +
-    `أهلاً بك! يمكنك استكمال حجز عروض وجبات المناسبات (19 عرضًا معتمدًا من Sale-01 إلى Sale-19) بالكامل هنا داخل ماسنجر (الحد الأدنى للطلب ${MINIMUM_ORDER_MEALS} وجبة).\n` +
+    `أهلاً بك! يمكنك استكمال حجز عروض وجبات المناسبات (20 عرضًا معتمدًا من Sale-01 إلى Sale-20) بالكامل هنا داخل ماسنجر (الحد الأدنى للطلب ${MINIMUM_ORDER_MEALS} وجبة).\n` +
     `اضغط لعرض القائمة الرسمية:`;
 
   const attachment: MessengerAttachment = {
@@ -560,7 +560,7 @@ export function buildWelcomeCategoryReply(introPrefix?: string): {
       elements: [
         {
           title: `${CELEBRE_CONFIG.name} — وجبات المناسبات`,
-          subtitle: `«${CELEBRE_CONFIG.tagline}» • 19 عرضًا معتمدًا • الحد الأدنى ${MINIMUM_ORDER_MEALS} وجبة`,
+          subtitle: `«${CELEBRE_CONFIG.tagline}» • 20 عرضًا معتمدًا • الحد الأدنى ${MINIMUM_ORDER_MEALS} وجبة`,
           image_url: toAbsolutePublicImageUrl(CELEBRE_CONFIG.boxImage),
           default_action: {
             type: 'web_url',
@@ -569,7 +569,7 @@ export function buildWelcomeCategoryReply(introPrefix?: string): {
           buttons: [
             {
               type: 'postback',
-              title: 'عرض القائمة (19 عرضًا)',
+              title: 'عرض القائمة (20 عرضًا)',
               payload: 'MENU_PAGE:standard:1',
             },
             {
@@ -616,7 +616,7 @@ export function buildCategoryMenuReply(
   const pageMeals = filtered.slice(startIdx, startIdx + MEALS_PER_CAROUSEL_PAGE);
 
   const firstCode = pageMeals[0]?.code || 'Sale-01';
-  const lastCode = pageMeals[pageMeals.length - 1]?.code || 'Sale-19';
+  const lastCode = pageMeals[pageMeals.length - 1]?.code || 'Sale-20';
   const sectionTitle = `العروض الرسمية المعتمدة — صفحة ${page}/${totalPages} (${firstCode} إلى ${lastCode})`;
 
   const formatMealTitle = (code: string, name?: string) =>
@@ -2445,7 +2445,7 @@ export async function processMessengerEvent(
       const parsedDetail = parseMealSelectionText(detailCode, meals);
       if (!parsedDetail) {
         const replySent = await dispatchReply(
-          'لم أتعرف على كود الوجبة. يرجى اختيار عرض من القائمة (Sale-01 إلى Sale-19).'
+          'لم أتعرف على كود الوجبة. يرجى اختيار عرض من القائمة (Sale-01 إلى Sale-20).'
         );
         return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
       }
@@ -2915,7 +2915,7 @@ export async function processMessengerEvent(
 
       if (!parsed) {
         const replySent = await dispatchReply(
-          'لم أتعرف على كود الوجبة. يرجى كتابة الكود من Sale-01 إلى Sale-19.'
+          'لم أتعرف على كود الوجبة. يرجى كتابة الكود من Sale-01 إلى Sale-20.'
         );
         return { handled: true, psid, step: session.step, action: 'VALIDATION_ERROR', replySent };
       }

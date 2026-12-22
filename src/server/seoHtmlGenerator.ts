@@ -36,7 +36,7 @@ function renderSharedHeaderHtml(): string {
         </a>
         <nav aria-label="التنقل الرئيسي" style="display:flex;flex-wrap:wrap;gap:16px;font-size:14px;font-weight:700;">
           <a href="/" style="color:#334155;text-decoration:none;">الرئيسية</a>
-          <a href="/menu/" style="color:#7A0C2E;text-decoration:none;">قائمة العروض (19 وجبة)</a>
+          <a href="/menu/" style="color:#7A0C2E;text-decoration:none;">قائمة العروض (20 وجبة)</a>
           <a href="/about/" style="color:#334155;text-decoration:none;">عن سيليبري</a>
           <a href="/policies/" style="color:#334155;text-decoration:none;">سياسات الحجز</a>
           <a href="/contact/" style="color:#334155;text-decoration:none;">تواصل معنا</a>
@@ -58,7 +58,7 @@ function renderSharedFooterHtml(): string {
           <strong style="color:#C59B27;">روابط الموقع</strong>
           <ul style="list-style:none;padding:0;margin:8px 0 0 0;line-height:1.9;">
             <li><a href="/" style="color:#e2e8f0;text-decoration:none;">الرئيسية</a></li>
-            <li><a href="/menu/" style="color:#e2e8f0;text-decoration:none;">المنيو الرسمي (19 عرضًا)</a></li>
+            <li><a href="/menu/" style="color:#e2e8f0;text-decoration:none;">المنيو الرسمي (20 عرضًا)</a></li>
             <li><a href="/about/" style="color:#e2e8f0;text-decoration:none;">من نحن والعلبة الرسمية</a></li>
             <li><a href="/policies/" style="color:#e2e8f0;text-decoration:none;">سياسات الحجز والاستلام</a></li>
             <li><a href="/contact/" style="color:#e2e8f0;text-decoration:none;">تواصل وحجز وجبات</a></li>
@@ -100,14 +100,14 @@ function renderHomeBodyHtml(): string {
       <section>
         <h1 style="color:#560820;font-size:32px;margin-bottom:10px;">«كل مناسبة.. أحلى مع سيليبري» | كاترينج المناسبات والأفراح في مصر</h1>
         <p style="color:#334155;font-size:16px;line-height:1.7;">
-          نقدم لكم قائمة متكاملة تضم 19 عرضًا معتمدًا (Sale-01 إلى Sale-19) بأسعار الموزع الرسمية، معبأة في العلبة البيضاء الرسمية المعتمدة المرفقة بشوكة ومنديل وعصير جهينة. تنبيه هام: لا إرجاع للطلبات بعد الإستلام.
+          نقدم لكم قائمة متكاملة تضم 20 عرضًا معتمدًا (Sale-01 إلى Sale-20) بأسعار الموزع الرسمية، معبأة في العلبة البيضاء الرسمية المعتمدة المرفقة بشوكة ومنديل وعصير جهينة. تنبيه هام: لا إرجاع للطلبات بعد الإستلام.
         </p>
         <p style="margin-top:12px;">
-          <a href="/menu/" style="display:inline-block;background:#7A0C2E;color:#ffffff;padding:10px 20px;border-radius:10px;text-decoration:none;font-weight:700;">استعراض المنيو الرسمي (19 عرضًا)</a>
+          <a href="/menu/" style="display:inline-block;background:#7A0C2E;color:#ffffff;padding:10px 20px;border-radius:10px;text-decoration:none;font-weight:700;">استعراض المنيو الرسمي (20 عرضًا)</a>
         </p>
       </section>
       <section style="margin-top:32px;">
-        <h2 style="color:#560820;font-size:24px;margin-bottom:12px;">العروض الرسمية المعتمدة (Sale-01 إلى Sale-19)</h2>
+        <h2 style="color:#560820;font-size:24px;margin-bottom:12px;">العروض الرسمية المعتمدة (Sale-01 إلى Sale-20)</h2>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;">${allCards}</div>
       </section>
     </main>
@@ -121,14 +121,14 @@ function renderMenuBodyHtml(): string {
     ${renderSharedHeaderHtml()}
     <main style="max-width:1200px;margin:0 auto;padding:24px 16px;">
       <nav aria-label="مسار الصفحة" style="font-size:13px;color:#64748b;margin-bottom:14px;">
-        <a href="/" style="color:#7A0C2E;text-decoration:none;">الرئيسية</a> / <span>المنيو الرسمي (19 عرضًا)</span>
+        <a href="/" style="color:#7A0C2E;text-decoration:none;">الرئيسية</a> / <span>المنيو الرسمي (20 عرضًا)</span>
       </nav>
-      <h1 style="color:#560820;font-size:30px;margin-bottom:10px;">المنيو الرسمي لـ سيليبري كاترينج (19 عرضًا)</h1>
+      <h1 style="color:#560820;font-size:30px;margin-bottom:10px;">المنيو الرسمي لـ سيليبري كاترينج (20 عرضًا)</h1>
       <p style="color:#334155;font-size:15px;line-height:1.7;">
         قائمة بوكسات وجبات المناسبات والأفراح والمؤتمرات في مصر. جميع الأسعار المعروضة هي أسعار الموزع المعتمدة للعملاء وتشمل التعبئة في العلبة البيضاء الرسمية لـ CÉLÈBRE Catering.
       </p>
       <section style="margin-top:28px;">
-        <h2 style="color:#560820;font-size:22px;margin-bottom:12px;">جميع العروض المعتمدة (19 عرضًا: Sale-01 إلى Sale-19)</h2>
+        <h2 style="color:#560820;font-size:22px;margin-bottom:12px;">جميع العروض المعتمدة (20 عرضًا: Sale-01 إلى Sale-20)</h2>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;">${allCards}</div>
       </section>
     </main>
@@ -216,10 +216,10 @@ function renderAboutBodyHtml(): string {
       <h2 style="color:#560820;font-size:22px;margin-top:24px;">لماذا تختار بوكسات وجبات سيليبري؟</h2>
       <ul style="color:#334155;font-size:15px;line-height:1.9;padding-right:20px;">
         <li>العلبة البيضاء الرسمية المعتمدة لكل وجبة مع شوكة ومنديل وعصير جهينة.</li>
-        <li>19 عرضًا متنوعًا ومعتمدًا (Sale-01 إلى Sale-19).</li>
+        <li>20 عرضًا متنوعًا ومعتمدًا (Sale-01 إلى Sale-20).</li>
         <li>التزام صارم بمواعيد التسليم للقاعات والمنازل ومقرات المؤتمرات.</li>
       </ul>
-      <p style="margin-top:20px;"><a href="/menu/" style="color:#7A0C2E;font-weight:800;">استعرض جميع العروض الـ 19 في المنيو الرسمي ←</a></p>
+      <p style="margin-top:20px;"><a href="/menu/" style="color:#7A0C2E;font-weight:800;">استعرض جميع العروض الـ 20 في المنيو الرسمي ←</a></p>
     </main>
     ${renderSharedFooterHtml()}
   `;
@@ -241,7 +241,7 @@ function renderContactBodyHtml(): string {
         <li>واتساب الرسمي: <a href="https://wa.me/${CELEBRE_CONFIG.whatsappNumber}" style="color:#059669;font-weight:800;">مراسلة عبر WhatsApp</a></li>
         <li>الموقع الرسمي: <a href="${SITE_URL}/" style="color:#7A0C2E;">${SITE_URL}</a></li>
       </ul>
-      <p style="margin-top:20px;"><a href="/menu/" style="color:#7A0C2E;font-weight:800;">تصفح المنيو الرسمي (19 عرضًا) وابدأ الحجز ←</a></p>
+      <p style="margin-top:20px;"><a href="/menu/" style="color:#7A0C2E;font-weight:800;">تصفح المنيو الرسمي (20 عرضًا) وابدأ الحجز ←</a></p>
     </main>
     ${renderSharedFooterHtml()}
   `;
@@ -258,10 +258,10 @@ function renderPoliciesBodyHtml(): string {
       <ul style="color:#334155;font-size:15px;line-height:2;padding-right:20px;">
         <li><strong>سياسة الاستلام:</strong> لا إرجاع للطلبات بعد الإستلام.</li>
         <li><strong>موعد الحجز المعتمد:</strong> يجب تسجيل الحجز قبل موعد المناسبة بأسبوع على الأقل لضمان جدولة الإنتاج والتوصيل.</li>
-        <li><strong>الحد الأدنى للطلب:</strong> 50 وجبة ويمكن توزيعها بين العروض الـ 19 بحرية.</li>
+        <li><strong>الحد الأدنى للطلب:</strong> 50 وجبة ويمكن توزيعها بين العروض الـ 20 بحرية.</li>
         <li><strong>خيارات تعديل المشروب:</strong> حذف العصير دون بديل يخصم 5 جنيه للوجبة، واستبداله بكانز يضيف 12 جنيه صافي للوجبة.</li>
       </ul>
-      <p style="margin-top:20px;"><a href="/menu/" style="color:#7A0C2E;font-weight:800;">الانتقال إلى المنيو الرسمي (19 عرضًا) ←</a></p>
+      <p style="margin-top:20px;"><a href="/menu/" style="color:#7A0C2E;font-weight:800;">الانتقال إلى المنيو الرسمي (20 عرضًا) ←</a></p>
     </main>
     ${renderSharedFooterHtml()}
   `;
@@ -276,7 +276,7 @@ function renderNotFoundBodyHtml(requestedPath: string): string {
         المسار (${escapeHtml(requestedPath)}) غير موجود. يمكنك تصفح المنيو الرسمي الكامل أو العودة للصفحة الرئيسية.
       </p>
       <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
-        <a href="/menu/" style="background:#7A0C2E;color:#ffffff;padding:10px 20px;border-radius:10px;text-decoration:none;font-weight:700;">تصفح المنيو الرسمي (19 عرضًا)</a>
+        <a href="/menu/" style="background:#7A0C2E;color:#ffffff;padding:10px 20px;border-radius:10px;text-decoration:none;font-weight:700;">تصفح المنيو الرسمي (20 عرضًا)</a>
         <a href="/" style="background:#FAF8F5;color:#7A0C2E;border:1px solid #C59B27;padding:10px 20px;border-radius:10px;text-decoration:none;font-weight:700;">العودة للرئيسية</a>
       </div>
     </main>
