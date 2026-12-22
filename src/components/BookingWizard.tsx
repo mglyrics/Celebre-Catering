@@ -488,9 +488,12 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="font-mono font-black text-xs text-[#7A0C2E] bg-white px-2 py-0.5 rounded border border-[#EBDDC3]">
                               {item.meal.code}
+                            </span>
+                            <span className="text-xs font-bold text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-200">
+                              سعر الوجبة: {item.unitPrice} ج
                             </span>
                             {item.meal.name && item.meal.name !== item.meal.code && (
                               <span className="font-bold text-sm text-slate-800">

@@ -34,6 +34,12 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
   const messengerUrl = 'https://m.me/celebre.catering';
 
   const handleCopySummary = () => {
+    const itemsLines = (booking.items || [])
+      .map((it) => {
+        const unitPrice = it.unitDistributorPrice || Math.round(it.totalDistributorPrice / (it.quantity || 1));
+        return `• كود: ${it.mealCode} | سعر الوجبة: ${unitPrice} ج | العدد: ${it.quantity} وجبة | الإجمالي: ${it.totalDistributorPrice} ج`;
+      })
+      .join('\n');
     const text =
       `طلب حجز سيليبري كاترينج\n` +
       `⚠️ تنبيه هام: لا إرجاع للطلبات بعد الإستلام\n` +
@@ -44,6 +50,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
       `المناسبة: ${booking.eventName}\n` +
       `الموعد: ${booking.eventDate} (${booking.deliveryTime})\n` +
       `العنوان: ${booking.deliveryGovernorate} - ${booking.deliveryAddress}\n` +
+      (itemsLines ? `تفاصيل الوجبات المطلوبة:\n${itemsLines}\n` : '') +
       `إجمالي الوجبات: ${booking.totalMealsCount} بوكس\n` +
       `المبلغ التقديري: ${booking.totalDistributorPrice} جنيه مصري\n` +
       `رابط المتابعة: https://celebre-eg.com/track?code=${booking.bookingCode}&verify=${booking.securityCode}\n` +

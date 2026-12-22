@@ -3950,6 +3950,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                   <span>• {!it.mealName || it.mealName === it.mealCode ? it.mealCode : `${it.mealName} (${it.mealCode})`} - {it.quantity} وجبة</span>
                                   <span className="text-[#7A0C2E]">{it.specialInstructions}</span>
                                 </div>
+                                {currentUser?.role !== 'factory' && (() => {
+                                  const unitFact = it.unitFactoryPrice ?? (it.quantity ? Math.round((it.totalFactoryPrice || 0) / it.quantity) : 0);
+                                  const totalFact = it.totalFactoryPrice ?? unitFact * (it.quantity || 0);
+                                  return (
+                                    <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] font-bold">
+                                      <span className="text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-200 font-mono">
+                                        سعر المصنع للوجبة: {unitFact.toLocaleString('ar-EG')} ج.م
+                                      </span>
+                                      <span className="text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 font-mono">
+                                        الإجمالي: {totalFact.toLocaleString('ar-EG')} ج.م
+                                      </span>
+                                    </div>
+                                  );
+                                })()}
                                 <p className="text-[11px] text-slate-600 mt-0.5">{it.ingredients}</p>
                               </div>
                             </div>
@@ -5996,6 +6010,20 @@ APP_URL="https://celebre-eg.com"`}
                           <span>• {!it.mealName || it.mealName === it.mealCode ? it.mealCode : `${it.mealName} (${it.mealCode})`} — {it.quantity} بوكس</span>
                           <span className="text-[#7A0C2E]">{it.specialInstructions}</span>
                         </div>
+                        {currentUser?.role !== 'factory' && (() => {
+                          const unitFact = it.unitFactoryPrice ?? (it.quantity ? Math.round((it.totalFactoryPrice || 0) / it.quantity) : 0);
+                          const totalFact = it.totalFactoryPrice ?? unitFact * (it.quantity || 0);
+                          return (
+                            <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] font-bold">
+                              <span className="text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-200 font-mono">
+                                سعر المصنع للوجبة: {unitFact.toLocaleString('ar-EG')} ج.م
+                              </span>
+                              <span className="text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 font-mono">
+                                الإجمالي: {totalFact.toLocaleString('ar-EG')} ج.م
+                              </span>
+                            </div>
+                          );
+                        })()}
                         <p className="text-[11px] text-slate-700 mt-1">{it.ingredients}</p>
                       </div>
                     </div>

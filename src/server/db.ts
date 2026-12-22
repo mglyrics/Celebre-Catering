@@ -5014,19 +5014,19 @@ export function buildFactoryWhatsAppMessage(factoryOrder: FactoryOrder, booking:
 
     const itemHeader = factoryOrder.items.length > 1 ? `*طلب (${idx + 1}):* ` : '';
     const mealDisplay = !it.mealName || it.mealName === it.mealCode ? it.mealCode : `${it.mealName} (${it.mealCode})`;
+    const unitFactPrice = it.unitFactoryPrice ?? (it.quantity ? Math.round((it.totalFactoryPrice || 0) / it.quantity) : 0);
+    const totalFactPrice = it.totalFactoryPrice ?? unitFactPrice * (it.quantity || 0);
     const row = [
       `• ${itemHeader}*الوجبة:* ${mealDisplay}`,
+      `  - *سعر المصنع المعدّل للبوكس:* ${unitFactPrice} ج.م`,
+      `  - *الكمية:* ${it.quantity} بوكس`,
+      `  - *إجمالي الصنف للمصنع:* ${totalFactPrice} ج.م`,
       `  - *خيار المشروب:* ${drinkText}`,
     ];
     if (sweetText) {
       row.push(`  - *إضافة قطعة شرقي:* ${sweetText}`);
     }
-    row.push(
-      `  - *الكمية:* ${it.quantity} بوكس`,
-      `  - *سعر المصنع المعدّل للبوكس:* ${it.unitFactoryPrice ?? 0} ج.م`,
-      `  - *إجمالي الصنف للمصنع:* ${it.totalFactoryPrice ?? 0} ج.م`,
-      `  - *المكونات:* ${it.ingredients}`
-    );
+    row.push(`  - *المكونات:* ${it.ingredients}`);
 
     return row.join('\n');
   }).join('\n\n');

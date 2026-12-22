@@ -25,7 +25,7 @@ var INITIAL_MEALS = [
     factoryPrice: 30,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________7b046020.jpg"
+    image: "/assets/meals/sale-01.jpg"
   },
   {
     code: "Sale-02",
@@ -36,7 +36,7 @@ var INITIAL_MEALS = [
     factoryPrice: 31,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________47cab4f5.jpg"
+    image: "/assets/meals/sale-02.jpg"
   },
   {
     code: "Sale-03",
@@ -47,7 +47,7 @@ var INITIAL_MEALS = [
     factoryPrice: 32,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________7b046020.jpg"
+    image: "/assets/meals/sale-03.jpg"
   },
   {
     code: "Sale-04",
@@ -58,7 +58,7 @@ var INITIAL_MEALS = [
     factoryPrice: 34,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________47cab4f5.jpg"
+    image: "/assets/meals/sale-04.jpg"
   },
   {
     code: "Sale-05",
@@ -69,7 +69,7 @@ var INITIAL_MEALS = [
     factoryPrice: 36,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________7b046020.jpg"
+    image: "/assets/meals/sale-05.jpg"
   },
   {
     code: "Sale-06",
@@ -80,7 +80,7 @@ var INITIAL_MEALS = [
     factoryPrice: 37,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________47cab4f5.jpg"
+    image: "/assets/meals/sale-06.jpg"
   },
   {
     code: "Sale-07",
@@ -91,7 +91,7 @@ var INITIAL_MEALS = [
     factoryPrice: 37,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________7b046020.jpg"
+    image: "/assets/meals/sale-07.jpg"
   },
   {
     code: "Sale-08",
@@ -102,7 +102,7 @@ var INITIAL_MEALS = [
     factoryPrice: 38,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________47cab4f5.jpg"
+    image: "/assets/meals/sale-08.jpg"
   },
   {
     code: "Sale-09",
@@ -113,7 +113,7 @@ var INITIAL_MEALS = [
     factoryPrice: 40,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________7b046020.jpg"
+    image: "/assets/meals/sale-09.jpg"
   },
   {
     code: "Sale-10",
@@ -124,7 +124,7 @@ var INITIAL_MEALS = [
     factoryPrice: 42,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________47cab4f5.jpg"
+    image: "/assets/meals/sale-10.jpg"
   },
   {
     code: "Sale-11",
@@ -135,7 +135,7 @@ var INITIAL_MEALS = [
     factoryPrice: 42,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________7b046020.jpg"
+    image: "/assets/meals/sale-11.jpg"
   },
   {
     code: "Sale-12",
@@ -146,7 +146,7 @@ var INITIAL_MEALS = [
     factoryPrice: 44,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________47cab4f5.jpg"
+    image: "/assets/meals/sale-12.jpg"
   },
   {
     code: "Sale-13",
@@ -157,7 +157,7 @@ var INITIAL_MEALS = [
     factoryPrice: 45,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________7b046020.jpg"
+    image: "/assets/meals/sale-13.jpg"
   },
   {
     code: "Sale-14",
@@ -168,18 +168,18 @@ var INITIAL_MEALS = [
     factoryPrice: 45,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________47cab4f5.jpg"
+    image: "/assets/meals/sale-14.jpg"
   },
   {
     code: "Sale-15",
     name: "Sale-15",
     category: "standard",
-    ingredients: "\u0642\u0637\u0639\u0629 \u062C\u0627\u062A\u0648\u0647 \u0645\u063A\u0644\u0641\u0629 + \u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629 + \u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A + \u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u0644\u0627\u0646\u0634\u0648\u0646/\u0628\u0633\u0637\u0631\u0645\u0629/\u062A\u0631\u0643\u064A \u0645\u062F\u062E\u0646 + \u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
+    ingredients: "\u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u0643\u0641\u062A\u0629 \u0645\u0634\u0648\u064A\u0629 + \u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u062C\u0628\u0646\u0629 \u0631\u0648\u0645\u064A + \u0628\u064A\u062A\u064A \u0628\u0627\u0646 \u0644\u0627\u0646\u0634\u0648\u0646/\u0628\u0633\u0637\u0631\u0645\u0629/\u062A\u0631\u0643\u064A \u0645\u062F\u062E\u0646 + \u0639\u0635\u064A\u0631 \u0628\u062E\u064A\u0631\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644",
     distributorPrice: 60,
     factoryPrice: 45,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________7b046020.jpg"
+    image: "/assets/meals/sale-15.jpg"
   },
   {
     code: "Sale-16",
@@ -190,7 +190,7 @@ var INITIAL_MEALS = [
     factoryPrice: 46,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________47cab4f5.jpg"
+    image: "/assets/meals/sale-16.jpg"
   },
   {
     code: "Sale-17",
@@ -201,7 +201,7 @@ var INITIAL_MEALS = [
     factoryPrice: 49,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________7b046020.jpg"
+    image: "/assets/meals/sale-17.jpg"
   },
   {
     code: "Sale-18",
@@ -212,7 +212,7 @@ var INITIAL_MEALS = [
     factoryPrice: 53,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________47cab4f5.jpg"
+    image: "/assets/meals/sale-18.jpg"
   },
   {
     code: "Sale-19",
@@ -223,7 +223,7 @@ var INITIAL_MEALS = [
     factoryPrice: 53,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________7b046020.jpg"
+    image: "/assets/meals/sale-19.jpg"
   },
   {
     code: "Sale-20",
@@ -234,7 +234,7 @@ var INITIAL_MEALS = [
     factoryPrice: 60,
     hasJuice: true,
     isActive: true,
-    image: "/assets/aistudio/________________47cab4f5.jpg"
+    image: "/assets/meals/sale-20.jpg"
   }
 ];
 var CELEBRE_CONFIG = {
@@ -245,7 +245,7 @@ var CELEBRE_CONFIG = {
   phoneFormatted: "0128 448 4868",
   whatsappNumber: "201284484868",
   domain: "https://celebre-eg.com",
-  logoUrl: "/assets/aistudio/file_00000000d54881f4a6381c9836766eb2_a5413292.png",
+  logoUrl: "/assets/brand/celebre-plate-logo.jpg",
   boxImage: "/assets/aistudio/________________69afd9d6.jpg",
   socials: {
     facebook: "https://www.facebook.com/celebre.catering",
@@ -1177,6 +1177,9 @@ function isSchemaMismatchError(err) {
 }
 var isPrismaConnected = false;
 var databaseUrl = process.env.DATABASE_URL;
+var CATALOG_2026_MARKER_ID = "sys-catalog-rebuild-2026-v2";
+var catalog2026Migrated = false;
+var catalog2026Promise = null;
 try {
   if (!fs2.existsSync(DATA_DIR)) {
     fs2.mkdirSync(DATA_DIR, { recursive: true });
@@ -1486,9 +1489,76 @@ var db = {
   isPostgres() {
     return isPrismaConnected || !!databaseUrl;
   },
+  async ensureCatalog2026Migrated() {
+    if (!databaseUrl || catalog2026Migrated) return;
+    if (catalog2026Promise) {
+      await catalog2026Promise;
+      return;
+    }
+    catalog2026Promise = (async () => {
+      try {
+        const existingMarker = await prisma.auditLog.findUnique({
+          where: { id: CATALOG_2026_MARKER_ID },
+          select: { id: true }
+        });
+        if (existingMarker) {
+          catalog2026Migrated = true;
+          return;
+        }
+        const result = await prisma.$transaction(async (tx) => {
+          await tx.auditLog.create({
+            data: {
+              id: CATALOG_2026_MARKER_ID,
+              bookingCode: "SYSTEM",
+              action: "CATALOG_REBUILD_2026_V2_APPLIED",
+              performedBy: "auto-migration",
+              details: `Atomic rebuild of meals table to ${INITIAL_MEALS.length} official 2026 offers (Sale-01 to Sale-20) with unique porcelain-plate images.`
+            }
+          });
+          const deleted = await tx.meal.deleteMany({});
+          const inserted = await tx.meal.createMany({
+            data: INITIAL_MEALS.map((m) => ({
+              id: `meal-2026-${m.code}`,
+              code: m.code,
+              name: m.name,
+              category: m.category,
+              ingredients: m.ingredients,
+              distributorPrice: m.distributorPrice,
+              factoryPrice: m.factoryPrice ?? 0,
+              hasJuice: m.hasJuice,
+              isActive: true,
+              image: m.image ?? null,
+              version: 1
+            }))
+          });
+          const finalCount = await tx.meal.count();
+          if (finalCount !== INITIAL_MEALS.length || inserted.count !== INITIAL_MEALS.length) {
+            throw new Error(
+              `Auto-migration meal count mismatch: finalCount=${finalCount}, inserted=${inserted.count}`
+            );
+          }
+          return { deletedCount: deleted.count, insertedCount: inserted.count };
+        });
+        catalog2026Migrated = true;
+        console.log(
+          `[DB] Auto-migrated PostgreSQL meals catalog: deleted ${result.deletedCount} legacy meals, inserted ${result.insertedCount} official 2026 offers.`
+        );
+      } catch (err) {
+        if (err?.code === "P2002") {
+          catalog2026Migrated = true;
+          return;
+        }
+        logServerError(err, "DB.EnsureCatalog2026Migrated");
+        console.warn("[DB] Auto-migration deferred (will retry):", err?.message || err);
+        catalog2026Promise = null;
+      }
+    })();
+    await catalog2026Promise;
+  },
   async getMeals(includeSecret = false) {
     if (databaseUrl) {
       try {
+        await this.ensureCatalog2026Migrated();
         const dbMeals = await prisma.meal.findMany({
           orderBy: { code: "asc" }
         });
@@ -5124,19 +5194,19 @@ function buildFactoryWhatsAppMessage(factoryOrder, booking, factoryPhone) {
     }
     const itemHeader = factoryOrder.items.length > 1 ? `*\u0637\u0644\u0628 (${idx + 1}):* ` : "";
     const mealDisplay = !it.mealName || it.mealName === it.mealCode ? it.mealCode : `${it.mealName} (${it.mealCode})`;
+    const unitFactPrice = it.unitFactoryPrice ?? (it.quantity ? Math.round((it.totalFactoryPrice || 0) / it.quantity) : 0);
+    const totalFactPrice = it.totalFactoryPrice ?? unitFactPrice * (it.quantity || 0);
     const row = [
       `\u2022 ${itemHeader}*\u0627\u0644\u0648\u062C\u0628\u0629:* ${mealDisplay}`,
+      `  - *\u0633\u0639\u0631 \u0627\u0644\u0645\u0635\u0646\u0639 \u0627\u0644\u0645\u0639\u062F\u0651\u0644 \u0644\u0644\u0628\u0648\u0643\u0633:* ${unitFactPrice} \u062C.\u0645`,
+      `  - *\u0627\u0644\u0643\u0645\u064A\u0629:* ${it.quantity} \u0628\u0648\u0643\u0633`,
+      `  - *\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0635\u0646\u0641 \u0644\u0644\u0645\u0635\u0646\u0639:* ${totalFactPrice} \u062C.\u0645`,
       `  - *\u062E\u064A\u0627\u0631 \u0627\u0644\u0645\u0634\u0631\u0648\u0628:* ${drinkText}`
     ];
     if (sweetText) {
       row.push(`  - *\u0625\u0636\u0627\u0641\u0629 \u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A:* ${sweetText}`);
     }
-    row.push(
-      `  - *\u0627\u0644\u0643\u0645\u064A\u0629:* ${it.quantity} \u0628\u0648\u0643\u0633`,
-      `  - *\u0633\u0639\u0631 \u0627\u0644\u0645\u0635\u0646\u0639 \u0627\u0644\u0645\u0639\u062F\u0651\u0644 \u0644\u0644\u0628\u0648\u0643\u0633:* ${it.unitFactoryPrice ?? 0} \u062C.\u0645`,
-      `  - *\u0625\u062C\u0645\u0627\u0644\u064A \u0627\u0644\u0635\u0646\u0641 \u0644\u0644\u0645\u0635\u0646\u0639:* ${it.totalFactoryPrice ?? 0} \u062C.\u0645`,
-      `  - *\u0627\u0644\u0645\u0643\u0648\u0646\u0627\u062A:* ${it.ingredients}`
-    );
+    row.push(`  - *\u0627\u0644\u0645\u0643\u0648\u0646\u0627\u062A:* ${it.ingredients}`);
     return row.join("\n");
   }).join("\n\n");
   const totalCost = factoryOrder.factoryCostTotal || 0;
@@ -5295,7 +5365,8 @@ function buildBookingWhatsAppMessage(booking) {
     } else if (it.orientalSweetOption === "add_with_juice") {
       drinkLabel += " + \u0642\u0637\u0639\u0629 \u0634\u0631\u0642\u064A (+20\u062C)";
     }
-    return `\u2022 \u0643\u0648\u062F: ${it.mealCode} | \u0627\u0644\u0639\u062F\u062F: ${it.quantity} \u0648\u062C\u0628\u0629 | ${drinkLabel} | \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A: ${it.totalDistributorPrice} \u062C`;
+    const unitPrice = it.unitDistributorPrice || Math.round(it.totalDistributorPrice / (it.quantity || 1));
+    return `\u2022 \u0643\u0648\u062F: ${it.mealCode} | \u0633\u0639\u0631 \u0627\u0644\u0648\u062C\u0628\u0629: ${unitPrice} \u062C | \u0627\u0644\u0639\u062F\u062F: ${it.quantity} \u0648\u062C\u0628\u0629 | ${drinkLabel} | \u0627\u0644\u0625\u062C\u0645\u0627\u0644\u064A: ${it.totalDistributorPrice} \u062C`;
   }).join("\n");
   const rawText = `*\u0637\u0644\u0628 \u062D\u062C\u0632 \u062C\u062F\u064A\u062F - C\xC9L\xC8BRE CATERING*
 \u26A0\uFE0F *\u062A\u0646\u0628\u064A\u0647 \u0647\u0627\u0645: \u0644\u0627 \u0625\u0631\u062C\u0627\u0639 \u0644\u0644\u0637\u0644\u0628\u0627\u062A \u0628\u0639\u062F \u0627\u0644\u0625\u0633\u062A\u0644\u0627\u0645*
@@ -9219,14 +9290,52 @@ messengerWebhookRouter.post("/", async (req, res) => {
 });
 
 // src/server/menuPdfGenerator.ts
+function escapeHtml(value) {
+  return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
 function generateMenuPdfHtml(meals, autoPrint = false) {
   const activeMeals = meals.filter((m) => m.isActive).sort((a, b) => a.code.localeCompare(b.code, void 0, { numeric: true }));
+  const missingImageCodes = activeMeals.filter((m) => !m.image || !m.image.trim()).map((m) => m.code);
+  const cardsHtml = activeMeals.map((m) => {
+    const codeEsc = escapeHtml(m.code);
+    const imageUrl = (m.image || "").trim();
+    const ingredientsItems = m.ingredients.split("+").map((part) => part.trim()).filter(Boolean).map((part) => `<li>${escapeHtml(part)}</li>`).join("");
+    const mediaHtml = imageUrl ? `<img src="${escapeHtml(imageUrl)}" alt="\u0648\u062C\u0628\u0629 ${codeEsc}" class="meal-img" loading="eager" decoding="async" referrerpolicy="no-referrer" />` : `<div class="meal-img-missing">
+            <span class="missing-code">${codeEsc}</span>
+            <span class="missing-text">\u062A\u0646\u0628\u064A\u0647 \u0644\u0644\u0625\u062F\u0627\u0631\u0629: \u064A\u0646\u0642\u0635 \u0647\u0630\u0627 \u0627\u0644\u0639\u0631\u0636 \u0635\u0648\u0631\u0629 \u0645\u0639\u062A\u0645\u062F\u0629</span>
+          </div>`;
+    return `
+        <article class="meal-card">
+          <div class="meal-media">
+            ${mediaHtml}
+          </div>
+          <div class="meal-body">
+            <div class="meal-header-row">
+              <span class="meal-code">${codeEsc}</span>
+              <div class="meal-price-box">
+                <span class="meal-price-label">\u0633\u0639\u0631 \u0627\u0644\u0645\u0648\u0632\u0639</span>
+                <span class="meal-price">${Number(m.distributorPrice)} <small>\u062C\u0646\u064A\u0647 \u0645\u0635\u0631\u064A</small></span>
+              </div>
+            </div>
+            <ul class="meal-ingredients">
+              ${ingredientsItems}
+            </ul>
+            <div class="meal-meta">
+              \u0627\u0644\u062A\u0639\u0628\u0626\u0629: \u0627\u0644\u0639\u0644\u0628\u0629 \u0627\u0644\u0628\u064A\u0636\u0627\u0621 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0627\u0644\u0645\u0639\u062A\u0645\u062F\u0629 \u2022 \u0627\u0644\u0623\u0633\u0639\u0627\u0631 \u0628\u0627\u0644\u062C\u0646\u064A\u0647 \u0627\u0644\u0645\u0635\u0631\u064A
+            </div>
+          </div>
+        </article>`;
+  }).join("");
+  const missingAlertHtml = missingImageCodes.length > 0 ? `<div class="missing-alert" role="alert">
+          <strong>\u062A\u0646\u0628\u064A\u0647 \u0644\u0644\u0625\u062F\u0627\u0631\u0629:</strong> \u062A\u0648\u062C\u062F \u0639\u0631\u0648\u0636 \u0644\u0627 \u062A\u062D\u062A\u0648\u064A \u0639\u0644\u0649 \u0635\u0648\u0631\u0629 \u0645\u0631\u062A\u0628\u0637\u0629 \u0641\u064A \u0627\u0644\u0645\u0648\u0642\u0639 \u0648\u0644\u0646 \u064A\u062A\u0645 \u0627\u0633\u062A\u0628\u062F\u0627\u0644\u0647\u0627 \u0628\u0635\u0648\u0631 \u063A\u064A\u0631 \u0645\u0637\u0627\u0628\u0642\u0629:
+          <span dir="ltr">${escapeHtml(missingImageCodes.join(", "))}</span>
+        </div>` : "";
   return `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>\u0645\u0646\u064A\u0648 \u0633\u064A\u0644\u064A\u0628\u0631\u064A \u0643\u0627\u062A\u0631\u064A\u0646\u062C \u0627\u0644\u0631\u0633\u0645\u064A \u0627\u0644\u0645\u0639\u062A\u0645\u062F | C\xC9L\xC8BRE CATERING</title>
+  <title>C\xC9L\xC8BRE Catering \u2013 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0648\u062C\u0628\u0627\u062A \u0648\u0627\u0644\u0639\u0631\u0648\u0636</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
@@ -9238,261 +9347,485 @@ function generateMenuPdfHtml(meals, autoPrint = false) {
       --gold-dark: #9A7718;
       --gold-light: #DFC066;
       --cream: #FAF8F5;
-      --border-color: #E2D5BA;
+      --cream-soft: #FDFBF7;
+      --border: #E5D7B7;
+      --text: #1E293B;
+      --muted: #64748B;
     }
+
+    @page {
+      size: A4 portrait;
+      margin: 12mm 10mm;
+    }
+
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
+
     body {
       font-family: 'Cairo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background-color: var(--cream);
-      color: #1e293b;
-      line-height: 1.5;
+      background: var(--cream);
+      color: var(--text);
       direction: rtl;
       text-align: right;
-      padding: 24px;
+      line-height: 1.5;
+      padding: 20px 14px 40px;
     }
-    .container {
-      max-width: 900px;
-      margin: 0 auto;
-      background: #ffffff;
-      border: 2px solid var(--gold);
-      border-radius: 24px;
-      padding: 36px 40px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.08);
-    }
+
     .no-print-toolbar {
+      max-width: 860px;
+      margin: 0 auto 18px;
       position: sticky;
       top: 10px;
       z-index: 100;
-      background: var(--burgundy);
+      background: linear-gradient(90deg, var(--burgundy-dark), var(--burgundy));
       color: #ffffff;
-      padding: 12px 20px;
+      padding: 12px 18px;
       border-radius: 14px;
-      margin-bottom: 24px;
+      border: 1px solid rgba(223, 192, 102, 0.45);
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      box-shadow: 0 4px 12px rgba(122, 12, 46, 0.3);
+      gap: 12px;
+      box-shadow: 0 8px 20px rgba(86, 8, 32, 0.22);
     }
+
+    .toolbar-title {
+      font-size: 14px;
+      font-weight: 800;
+    }
+
     .print-btn {
       background: var(--gold);
       color: #1e293b;
       border: none;
-      padding: 8px 20px;
-      border-radius: 8px;
-      font-weight: 800;
-      font-size: 14px;
+      padding: 8px 18px;
+      border-radius: 10px;
+      font-weight: 900;
+      font-size: 13px;
       cursor: pointer;
       font-family: inherit;
       transition: background 0.2s;
     }
+
     .print-btn:hover {
-      background: #dfc066;
+      background: var(--gold-light);
     }
-    .header {
+
+    .catalog {
+      max-width: 860px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1.5px solid var(--border);
+      border-radius: 24px;
+      padding: 30px 28px;
+      box-shadow: 0 12px 32px rgba(86, 8, 32, 0.06);
+    }
+
+    .catalog-header {
       text-align: center;
+      padding: 12px 16px 24px;
+      margin-bottom: 24px;
       border-bottom: 2px solid var(--gold);
-      padding-bottom: 24px;
-      margin-bottom: 28px;
-      position: relative;
+      background: radial-gradient(circle at top center, #FDFBF7 0%, #FFFFFF 70%);
+      border-radius: 18px 18px 0 0;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
-    .logo {
-      width: 100px;
-      height: 100px;
-      margin: 0 auto 12px auto;
+
+    .brand-plate-wrap {
+      width: 148px;
+      height: 148px;
+      margin: 0 auto 14px;
+      border-radius: 9999px;
+      overflow: hidden;
+      background: var(--cream);
+      border: 2px solid var(--border);
+      box-shadow: 0 6px 18px rgba(122, 12, 46, 0.09);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-plate-logo {
+      width: 100%;
+      height: 100%;
       object-fit: contain;
       display: block;
     }
-    .title {
-      font-family: 'Playfair Display', 'Cairo', serif;
-      font-size: 32px;
+
+    .catalog-title {
+      font-size: 26px;
       font-weight: 900;
       color: var(--burgundy);
-      letter-spacing: 0.5px;
+      letter-spacing: 0.2px;
+      line-height: 1.3;
     }
-    .slogan {
-      font-size: 18px;
+
+    .catalog-slogan {
+      font-size: 16px;
       font-weight: 800;
-      color: var(--gold);
+      color: var(--gold-dark);
       margin-top: 4px;
     }
-    .subtitle {
+
+    .catalog-subtitle {
       font-size: 13px;
-      color: #64748b;
+      font-weight: 600;
+      color: var(--muted);
       margin-top: 6px;
-      max-width: 600px;
-      margin-left: auto;
-      margin-right: auto;
     }
+
     .contact-bar {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 20px;
+      gap: 10px 22px;
       background: var(--cream);
-      border: 1px solid var(--border-color);
+      border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 10px 16px;
+      padding: 9px 14px;
       margin-top: 16px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       color: #334155;
     }
-    .contact-item span {
+
+    .contact-bar strong {
       color: var(--burgundy);
-      font-family: monospace;
-      font-size: 14px;
-      font-weight: 800;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
     }
-    .section-header {
-      background: linear-gradient(90deg, var(--burgundy), #94133A);
+
+    .missing-alert {
+      background: #FFFBEB;
+      border: 1.5px solid #F59E0B;
+      color: #92400E;
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 18px;
+      font-size: 12px;
+      line-height: 1.6;
+      break-inside: avoid;
+    }
+
+    .section-bar {
+      background: linear-gradient(90deg, var(--burgundy-dark), var(--burgundy));
       color: #ffffff;
       padding: 10px 18px;
       border-radius: 12px;
-      margin-top: 24px;
       margin-bottom: 16px;
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      break-after: avoid;
+      page-break-after: avoid;
     }
-    .section-title {
-      font-size: 18px;
+
+    .section-bar h2 {
+      font-size: 16px;
       font-weight: 800;
     }
-    .badge {
+
+    .section-badge {
       background: var(--gold);
-      color: #1e293b;
-      padding: 3px 10px;
-      border-radius: 6px;
-      font-size: 12px;
-      font-weight: 800;
+      color: #1E293B;
+      padding: 3px 12px;
+      border-radius: 9999px;
+      font-size: 11.5px;
+      font-weight: 900;
+      white-space: nowrap;
     }
-    .meals-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 14px;
-      margin-bottom: 24px;
-    }
-    .meal-card {
-      background: var(--cream);
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      padding: 14px;
+
+    .meals-list {
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      break-inside: avoid;
+      gap: 12px;
     }
-    .meal-top {
-      display: flex;
-      justify-content: space-between;
+
+    .meal-card {
+      display: grid;
+      grid-template-columns: 204px minmax(0, 1fr);
+      gap: 16px;
       align-items: center;
-      border-bottom: 1px solid #ebdcc3;
-      padding-bottom: 6px;
-      margin-bottom: 8px;
-    }
-    .meal-code {
-      font-family: monospace;
-      font-weight: 900;
-      font-size: 13px;
-      color: var(--burgundy);
-      background: #ffffff;
-      border: 1px solid #e0d0b0;
-      padding: 2px 8px;
-      border-radius: 6px;
-    }
-    .meal-price {
-      font-weight: 900;
-      font-size: 15px;
-      color: var(--burgundy);
-    }
-    .meal-desc {
-      font-size: 12px;
-      color: #1e293b;
-      line-height: 1.6;
-      font-weight: 600;
-    }
-    .meal-footer {
-      font-size: 10px;
-      color: #64748b;
-      margin-top: 8px;
-      padding-top: 6px;
-      border-top: 1px dashed #d5c5a0;
-    }
-    .policy-box {
-      background: #ffffff;
-      border: 2px solid var(--gold);
-      border-radius: 14px;
-      padding: 16px 20px;
-      margin-top: 24px;
-      margin-bottom: 24px;
+      background: var(--cream-soft);
+      border: 1.25px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
       break-inside: avoid;
+      page-break-inside: avoid;
     }
-    .policy-title {
-      font-size: 15px;
-      font-weight: 800;
+
+    .meal-media {
+      width: 204px;
+      aspect-ratio: 4 / 3;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #F4EFE4;
+      border: 1px solid #DFD2B5;
+      flex-shrink: 0;
+    }
+
+    .meal-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      display: block;
+    }
+
+    .meal-img-missing {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 10px;
+      background: #FFFBEB;
+      color: #92400E;
+    }
+
+    .missing-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 900;
+      font-size: 14px;
       color: var(--burgundy);
-      margin-bottom: 8px;
-    }
-    .policy-list {
-      padding-right: 20px;
-      font-size: 12px;
-      color: #334155;
-      line-height: 1.7;
-    }
-    .policy-list li {
       margin-bottom: 4px;
     }
-    .footer {
-      border-top: 1px solid #e2e8f0;
-      padding-top: 16px;
-      text-align: center;
-      font-size: 12px;
-      color: #64748b;
-      line-height: 1.6;
-    }
-    .social-links {
-      font-family: monospace;
+
+    .missing-text {
+      font-size: 10.5px;
       font-weight: 700;
+      line-height: 1.4;
+    }
+
+    .meal-body {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .meal-header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid #EBDDC3;
+      padding-bottom: 7px;
+    }
+
+    .meal-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 900;
+      font-size: 14px;
       color: var(--burgundy);
+      background: #FFFFFF;
+      border: 1.5px solid var(--gold);
+      padding: 2px 12px;
+      border-radius: 8px;
+      letter-spacing: 0.3px;
+    }
+
+    .meal-price-box {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 6px;
+      background: #FFFFFF;
+      border: 1px solid #E5D7B7;
+      border-radius: 10px;
+      padding: 3px 12px;
+    }
+
+    .meal-price-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .meal-price {
+      font-size: 19px;
+      font-weight: 900;
+      color: var(--burgundy);
+      white-space: nowrap;
+    }
+
+    .meal-price small {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--gold-dark);
+    }
+
+    .meal-ingredients {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.55;
+    }
+
+    .meal-ingredients li {
+      position: relative;
+      padding-right: 12px;
+      word-break: break-word;
+    }
+
+    .meal-ingredients li::before {
+      content: '';
+      position: absolute;
+      right: 0;
+      top: 0.58em;
+      width: 5px;
+      height: 5px;
+      border-radius: 9999px;
+      background: var(--gold);
+    }
+
+    .meal-meta {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--muted);
+      padding-top: 4px;
+      border-top: 1px dashed #DFD2B5;
+    }
+
+    .policy-box {
+      margin-top: 22px;
+      background: var(--cream);
+      border: 1.5px solid var(--gold);
+      border-radius: 16px;
+      padding: 14px 18px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .policy-box h3 {
+      font-size: 14px;
+      font-weight: 900;
+      color: var(--burgundy);
+      margin-bottom: 6px;
+    }
+
+    .policy-box ul {
+      padding-right: 18px;
+      font-size: 11.5px;
+      color: #334155;
+      line-height: 1.75;
+    }
+
+    .catalog-footer {
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid #E5D7B7;
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--muted);
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .catalog-footer strong {
+      color: var(--burgundy);
+    }
+
+    .social-row {
       margin-top: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--gold-dark);
       direction: ltr;
     }
-    @media (max-width: 640px) {
-      .meals-grid {
+
+    @media (max-width: 620px) {
+      body {
+        padding: 10px 8px 28px;
+      }
+      .catalog {
+        padding: 18px 14px;
+        border-radius: 16px;
+      }
+      .brand-plate-wrap {
+        width: 120px;
+        height: 120px;
+      }
+      .catalog-title {
+        font-size: 20px;
+      }
+      .meal-card {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      .meal-media {
+        width: 100%;
+      }
+      .meal-ingredients {
         grid-template-columns: 1fr;
       }
-      .container {
-        padding: 20px;
-      }
-      .title {
-        font-size: 24px;
-      }
     }
+
     @media print {
       body {
         background: #ffffff !important;
         padding: 0 !important;
       }
-      .container {
-        border: none !important;
-        box-shadow: none !important;
-        padding: 10px !important;
-        max-width: 100% !important;
-      }
-      .no-print, .no-print-toolbar {
+      .no-print-toolbar,
+      .no-print {
         display: none !important;
       }
-      .page-break {
-        page-break-before: always;
-        break-before: page;
+      .catalog {
+        max-width: 100% !important;
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+      }
+      .catalog-header {
+        padding: 4px 0 14px;
+        margin-bottom: 14px;
+        background: #ffffff !important;
+      }
+      .brand-plate-wrap {
+        width: 118px;
+        height: 118px;
+        margin-bottom: 8px;
+        box-shadow: none;
+      }
+      .catalog-title {
+        font-size: 22px;
+      }
+      .meals-list {
+        gap: 9px;
       }
       .meal-card {
-        border: 1px solid #bbb !important;
-        background: #fafafa !important;
+        grid-template-columns: 168px minmax(0, 1fr);
+        gap: 12px;
+        padding: 9px;
+        border-radius: 12px;
+        background: #FDFBF7 !important;
+        border: 1px solid #D5C5A0 !important;
+      }
+      .meal-media {
+        width: 168px;
+      }
+      .meal-ingredients {
+        font-size: 11px;
+        gap: 2px 10px;
+      }
+      .meal-price {
+        font-size: 16px;
       }
     }
   </style>
@@ -9500,86 +9833,67 @@ function generateMenuPdfHtml(meals, autoPrint = false) {
 <body>
 
   <div class="no-print-toolbar">
-    <div>
-      <strong>\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0644\u0640 C\xC9L\xC8BRE CATERING (\u0646\u0633\u062E\u0629 PDF)</strong>
-    </div>
-    <button class="print-btn" onclick="window.print()">
-      \u{1F5A8}\uFE0F \u0637\u0628\u0627\u0639\u0629 / \u062D\u0641\u0638 \u0628\u062A\u0646\u0633\u064A\u0642 PDF
-    </button>
+    <span class="toolbar-title">C\xC9L\xC8BRE Catering \u2013 \u0643\u062A\u0627\u0644\u0648\u062C \u0627\u0644\u0648\u062C\u0628\u0627\u062A \u0627\u0644\u0631\u0633\u0645\u064A (PDF)</span>
+    <button class="print-btn" onclick="window.print()">\u0637\u0628\u0627\u0639\u0629 / \u062D\u0641\u0638 \u0628\u062A\u0646\u0633\u064A\u0642 PDF</button>
   </div>
 
-  <div class="container">
-    
-    <!-- Header -->
-    <div class="header">
-      <img src="${CELEBRE_CONFIG.logoUrl}" alt="Celebre Catering Logo" class="logo" />
-      <h1 class="title">C\xC9L\xC8BRE CATERING</h1>
-      <p class="slogan">\xAB\u0643\u0644 \u0645\u0646\u0627\u0633\u0628\u0629.. \u0623\u062D\u0644\u0649 \u0645\u0639 \u0633\u064A\u0644\u064A\u0628\u0631\u064A\xBB</p>
-      <p class="subtitle">\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0627\u0644\u0645\u0639\u062A\u0645\u062F\u0629 \u0644\u062E\u062F\u0645\u0627\u062A \u0627\u0644\u0643\u0627\u062A\u0631\u064A\u0646\u062C \u0648\u062A\u062C\u0647\u064A\u0632 \u0648\u062C\u0628\u0627\u062A \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0627\u062A \u0641\u064A \u062C\u0645\u0647\u0648\u0631\u064A\u0629 \u0645\u0635\u0631 \u0627\u0644\u0639\u0631\u0628\u064A\u0629</p>
+  <main class="catalog">
+    <header class="catalog-header">
+      <div class="brand-plate-wrap">
+        <img
+          src="${escapeHtml(CELEBRE_CONFIG.logoUrl)}"
+          alt="\u0634\u0639\u0627\u0631 C\xC9L\xC8BRE \u0639\u0644\u0649 \u0627\u0644\u0637\u0628\u0642 \u0627\u0644\u0635\u064A\u0646\u064A \u0627\u0644\u0623\u0628\u064A\u0636 \u0627\u0644\u0645\u0639\u062A\u0645\u062F"
+          class="brand-plate-logo"
+          referrerpolicy="no-referrer"
+        />
+      </div>
+      <h1 class="catalog-title">C\xC9L\xC8BRE Catering \u2013 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0648\u062C\u0628\u0627\u062A \u0648\u0627\u0644\u0639\u0631\u0648\u0636</h1>
+      <p class="catalog-slogan">\xAB\u0643\u0644 \u0645\u0646\u0627\u0633\u0628\u0629.. \u0623\u062D\u0644\u0649 \u0645\u0639 \u0633\u064A\u0644\u064A\u0628\u0631\u064A\xBB</p>
+      <p class="catalog-subtitle">\u0627\u0644\u0643\u062A\u0627\u0644\u0648\u062C \u0627\u0644\u0631\u0633\u0645\u064A \u0627\u0644\u0645\u0639\u062A\u0645\u062F \u0644\u062E\u062F\u0645\u0627\u062A \u0643\u0627\u062A\u0631\u064A\u0646\u062C \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0627\u062A \u0648\u0627\u0644\u0623\u0641\u0631\u0627\u062D \u2014 \u062C\u0645\u064A\u0639 \u0627\u0644\u0623\u0633\u0639\u0627\u0631 \u0628\u0627\u0644\u062C\u0646\u064A\u0647 \u0627\u0644\u0645\u0635\u0631\u064A</p>
 
       <div class="contact-bar">
-        <div class="contact-item">\u0627\u0644\u062E\u0637 \u0627\u0644\u0633\u0627\u062E\u0646 \u0648\u0627\u0644\u062D\u062C\u0648\u0632\u0627\u062A: <span dir="ltr">01284484868</span></div>
-        <div class="contact-item">\u0627\u0644\u0645\u0648\u0642\u0639 \u0627\u0644\u0631\u0633\u0645\u064A: <span dir="ltr">https://celebre-eg.com</span></div>
-        <div class="contact-item">\u0648\u0627\u062A\u0633\u0627\u0628: <span dir="ltr">+20 128 448 4868</span></div>
+        <div>\u0627\u0644\u062E\u0637 \u0627\u0644\u0633\u0627\u062E\u0646: <strong dir="ltr">${escapeHtml(CELEBRE_CONFIG.hotline)}</strong></div>
+        <div>\u0627\u0644\u0645\u0648\u0642\u0639 \u0627\u0644\u0631\u0633\u0645\u064A: <strong dir="ltr">${escapeHtml(CELEBRE_CONFIG.domain)}</strong></div>
+        <div>\u0648\u0627\u062A\u0633\u0627\u0628: <strong dir="ltr">+20 128 448 4868</strong></div>
       </div>
+    </header>
+
+    ${missingAlertHtml}
+
+    <div class="section-bar">
+      <h2>\u0627\u0644\u0639\u0631\u0648\u0636 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0627\u0644\u0645\u0639\u062A\u0645\u062F\u0629 (${activeMeals[0]?.code || "Sale-01"} \u0625\u0644\u0649 ${activeMeals[activeMeals.length - 1]?.code || "Sale-20"})</h2>
+      <span class="section-badge">${activeMeals.length} \u0639\u0631\u0636\u064B\u0627 \u2022 \u0628\u0627\u0644\u062C\u0646\u064A\u0647 \u0627\u0644\u0645\u0635\u0631\u064A</span>
     </div>
 
-    <!-- Unified Official Offers Section -->
-    <div class="section-header">
-      <span class="section-title">\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0639\u0631\u0648\u0636 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0627\u0644\u0645\u0639\u062A\u0645\u062F\u0629</span>
-      <span class="badge">${activeMeals.length} \u0648\u062C\u0628\u0629 \u0645\u0639\u062A\u0645\u062F\u0629</span>
-    </div>
+    <section class="meals-list" aria-label="\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0648\u062C\u0628\u0627\u062A \u0648\u0627\u0644\u0639\u0631\u0648\u0636">
+      ${cardsHtml}
+    </section>
 
-    <div class="meals-grid">
-      ${activeMeals.map(
-    (m) => `
-        <div class="meal-card">
-          <div>
-            <div class="meal-top">
-              <span class="meal-code">${m.code}</span>
-              <span class="meal-price">${m.distributorPrice} \u062C.\u0645</span>
-            </div>
-            <p class="meal-desc">${m.ingredients}</p>
-          </div>
-          <div class="meal-footer">
-            \u2713 \u0627\u0644\u062A\u0639\u0628\u0626\u0629: \u0627\u0644\u0639\u0644\u0628\u0629 \u0627\u0644\u0628\u064A\u0636\u0627\u0621 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 + \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644
-          </div>
-        </div>
-      `
-  ).join("")}
-    </div>
-
-    <!-- Policy & Drink Adjustment Terms -->
-    <div class="policy-box">
-      <h3 class="policy-title">\u0634\u0631\u0648\u0637 \u0627\u0644\u0645\u0646\u064A\u0648 \u0648\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0645\u0634\u0631\u0648\u0628\u0627\u062A \u0648\u0627\u0644\u062A\u0639\u0628\u0626\u0629 \u0627\u0644\u0631\u0633\u0645\u064A\u0629:</h3>
-      <ul class="policy-list">
-        <li><strong>\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0645\u0634\u0631\u0648\u0628\u0627\u062A:</strong> \u062D\u0630\u0641 \u0627\u0644\u0639\u0635\u064A\u0631 \u062F\u0648\u0646 \u0628\u062F\u064A\u0644 \u064A\u062E\u0635\u0645 <strong>5 \u062C\u0646\u064A\u0647</strong> \u0645\u0646 \u0633\u0639\u0631 \u0627\u0644\u0645\u0648\u0632\u0639 \u0644\u0643\u0644 \u0648\u062C\u0628\u0629\u060C \u0648\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0643\u0627\u0646\u0632 \u064A\u0636\u064A\u0641 <strong>12 \u062C\u0646\u064A\u0647</strong> \u0635\u0627\u0641\u064A \u0644\u0643\u0644 \u0648\u062C\u0628\u0629 (\u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0627\u0644\u0627\u0641\u062A\u0631\u0627\u0636\u064A \u0639\u0635\u064A\u0631 \u062C\u0647\u064A\u0646\u0629).</li>
-        <li><strong>\u0627\u0644\u0639\u0644\u0628\u0629 \u0627\u0644\u062E\u0627\u0631\u062C\u064A\u0629 \u0627\u0644\u0645\u0639\u062A\u0645\u062F\u0629:</strong> \u062A\u064F\u0639\u0628\u0623 \u062C\u0645\u064A\u0639 \u0627\u0644\u0648\u062C\u0628\u0627\u062A \u0641\u064A \u0627\u0644\u0639\u0644\u0628\u0629 \u0627\u0644\u0628\u064A\u0636\u0627\u0621 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0644\u0640 Celebre \u0628\u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644 \u0645\u0639 \u0627\u0644\u0627\u0644\u062A\u0632\u0627\u0645 \u0628\u0623\u0639\u0644\u0649 \u0645\u0639\u0627\u064A\u064A\u0631 \u0633\u0644\u0627\u0645\u0629 \u0627\u0644\u063A\u0630\u0627\u0621.</li>
-        <li><strong>\u0627\u0644\u0627\u0644\u062A\u0632\u0627\u0645 \u0628\u0627\u0644\u0645\u0643\u0648\u0646\u0627\u062A:</strong> \u064A\u062A\u0645 \u0625\u0639\u062F\u0627\u062F \u0627\u0644\u0648\u062C\u0628\u0627\u062A \u0637\u0628\u0642\u0627\u064B \u0644\u0644\u0645\u0643\u0648\u0646\u0627\u062A \u0627\u0644\u0645\u062D\u062F\u062F\u0629 \u062D\u0631\u0641\u064A\u0627\u064B \u0644\u0643\u0644 \u0643\u0648\u062F \u062F\u0648\u0646 \u062A\u063A\u064A\u064A\u0631 \u0641\u064A \u0627\u0644\u0623\u0648\u0632\u0627\u0646 \u0623\u0648 \u0627\u0644\u0623\u0635\u0646\u0627\u0641.</li>
-        <li><strong>\u0627\u0644\u062D\u062C\u0632 \u0648\u0627\u0644\u062A\u0623\u0643\u064A\u062F:</strong> \u0627\u0644\u0623\u0633\u0639\u0627\u0631 \u0627\u0644\u0645\u0648\u0636\u062D\u0629 \u0647\u064A \u0623\u0633\u0639\u0627\u0631 \u0627\u0644\u0645\u0648\u0632\u0639 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0628\u062C\u0645\u0647\u0648\u0631\u064A\u0629 \u0645\u0635\u0631 \u0627\u0644\u0639\u0631\u0628\u064A\u0629 \u0644\u0639\u0627\u0645 2026.</li>
+    <section class="policy-box">
+      <h3>\u0625\u0631\u0634\u0627\u062F\u0627\u062A \u0627\u0644\u0637\u0644\u0628 \u0648\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0645\u0634\u0631\u0648\u0628\u0627\u062A</h3>
+      <ul>
+        <li><strong>\u0627\u0644\u0623\u0633\u0639\u0627\u0631 \u0627\u0644\u0645\u0639\u0644\u0646\u0629:</strong> \u062C\u0645\u064A\u0639 \u0627\u0644\u0623\u0633\u0639\u0627\u0631 \u0627\u0644\u0638\u0627\u0647\u0631\u0629 \u0647\u064A <strong>\u0623\u0633\u0639\u0627\u0631 \u0627\u0644\u0645\u0648\u0632\u0639 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0628\u0627\u0644\u062C\u0646\u064A\u0647 \u0627\u0644\u0645\u0635\u0631\u064A</strong>.</li>
+        <li><strong>\u062A\u0639\u062F\u064A\u0644 \u0627\u0644\u0645\u0634\u0631\u0648\u0628\u0627\u062A:</strong> \u062D\u0630\u0641 \u0627\u0644\u0639\u0635\u064A\u0631 \u062F\u0648\u0646 \u0628\u062F\u064A\u0644 \u064A\u062E\u0635\u0645 <strong>5 \u062C\u0646\u064A\u0647 \u0645\u0635\u0631\u064A</strong> \u0645\u0646 \u0633\u0639\u0631 \u0627\u0644\u0648\u062C\u0628\u0629\u060C \u0648\u0627\u0633\u062A\u0628\u062F\u0627\u0644 \u0627\u0644\u0639\u0635\u064A\u0631 \u0628\u0643\u0627\u0646\u0632 \u064A\u0636\u064A\u0641 <strong>12 \u062C\u0646\u064A\u0647 \u0645\u0635\u0631\u064A</strong> \u0635\u0627\u0641\u064A \u0644\u0643\u0644 \u0648\u062C\u0628\u0629.</li>
+        <li><strong>\u0627\u0644\u062A\u0639\u0628\u0626\u0629 \u0648\u0627\u0644\u062C\u0648\u062F\u0629:</strong> \u062A\u064F\u0639\u0628\u0623 \u0627\u0644\u0648\u062C\u0628\u0627\u062A \u0641\u064A \u0627\u0644\u0639\u0644\u0628\u0629 \u0627\u0644\u0628\u064A\u0636\u0627\u0621 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0627\u0644\u0645\u0639\u062A\u0645\u062F\u0629 \u0645\u0646 C\xC9L\xC8BRE \u0645\u0639 \u0627\u0644\u0627\u0644\u062A\u0632\u0627\u0645 \u0627\u0644\u062D\u0631\u0641\u064A \u0628\u0627\u0644\u0645\u0643\u0648\u0646\u0627\u062A \u0627\u0644\u0645\u0630\u0643\u0648\u0631\u0629 \u0644\u0643\u0644 \u0643\u0648\u062F.</li>
       </ul>
-    </div>
+    </section>
 
-    <!-- Footer -->
-    <div class="footer">
-      <p><strong>C\xC9L\xC8BRE CATERING MANAGEMENT PLATFORM</strong></p>
-      <p class="social-links">
-        FB: ${CELEBRE_CONFIG.socials.facebook} | TT: ${CELEBRE_CONFIG.socials.tiktok} | IG: ${CELEBRE_CONFIG.socials.instagram}
+    <footer class="catalog-footer">
+      <p><strong>C\xC9L\xC8BRE CATERING</strong> \u2014 \u062C\u0645\u064A\u0639 \u0627\u0644\u062D\u0642\u0648\u0642 \u0645\u062D\u0641\u0648\u0638\u0629</p>
+      <p class="social-row">FB: celebre.catering \u2022 TT: @celebre.catering \u2022 IG: celebre.catering</p>
+      <p style="font-size: 10px; margin-top: 4px;">
+        \u062A\u0627\u0631\u064A\u062E \u0627\u0644\u0625\u0635\u062F\u0627\u0631: ${(/* @__PURE__ */ new Date()).toLocaleDateString("ar-EG", { year: "numeric", month: "long", day: "numeric" })}
       </p>
-      <p style="font-size: 10px; color: #94a3b8; margin-top: 8px;">
-        \u062A\u0645 \u0627\u0633\u062A\u062E\u0631\u0627\u062C \u0647\u0630\u0627 \u0627\u0644\u0645\u0646\u064A\u0648 \u062A\u0644\u0642\u0627\u0626\u064A\u0627\u064B \u0645\u0646 \u0642\u0627\u0639\u062F\u0629 \u0628\u064A\u0627\u0646\u0627\u062A \u0633\u064A\u0644\u064A\u0628\u0631\u064A \u0627\u0644\u0645\u0631\u0643\u0632\u064A\u0629 \u0628\u062A\u0627\u0631\u064A\u062E ${(/* @__PURE__ */ new Date()).toLocaleDateString("ar-EG", { year: "numeric", month: "long", day: "numeric" })}
-      </p>
-    </div>
+    </footer>
+  </main>
 
-  </div>
-
-  ${autoPrint ? '<script>window.addEventListener("load", () => { setTimeout(() => window.print(), 300); });</script>' : ""}
+  ${autoPrint ? '<script>window.addEventListener("load", () => { setTimeout(() => window.print(), 350); });</script>' : ""}
 </body>
 </html>`;
 }
 
 // src/server/bookingPdfGenerator.ts
-function escapeHtml(value) {
+function escapeHtml2(value) {
   return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 var BOOKING_STAGE_LABELS = {
@@ -9617,8 +9931,8 @@ function generateBookingPdfHtml(booking, autoPrint = false) {
       <tr>
         <td style="text-align: center; font-weight: bold; color: #7A0C2E;">${idx + 1}</td>
         <td>
-          <div style="font-weight: 800; color: #1e293b; font-size: 11.5px;">${escapeHtml(it.mealName)}</div>
-          <div style="font-size: 9.5px; color: #64748b; line-height: 1.3; margin-top: 2px;">${escapeHtml(it.ingredients)}</div>
+          <div style="font-weight: 800; color: #1e293b; font-size: 11.5px;">${escapeHtml2(it.mealName)}</div>
+          <div style="font-size: 9.5px; color: #64748b; line-height: 1.3; margin-top: 2px;">${escapeHtml2(it.ingredients)}</div>
         </td>
         <td style="text-align: center;">
           <span style="display: inline-block; padding: 2px 8px; background: #FAF8F5; border: 1px solid #E2D5BA; border-radius: 6px; font-weight: 800; font-size: 11px; color: #7A0C2E;">
@@ -9958,7 +10272,7 @@ function generateBookingPdfHtml(booking, autoPrint = false) {
     <!-- Header -->
     <div class="header">
       <div style="display: flex; align-items: center; gap: 10px;">
-        <img src="${CELEBRE_CONFIG.logoUrl}" alt="Celebre Catering Logo" style="height: 46px; width: auto; object-fit: contain;" />
+        <img src="${CELEBRE_CONFIG.logoUrl}" alt="C\xC9L\xC8BRE Catering Logo" style="height: 54px; width: 54px; object-fit: contain; border-radius: 9999px; background: #FAF8F5; border: 1px solid #E5D7B7;" />
         <div>
           <div class="brand-title">C\xC9L\xC8BRE CATERING</div>
           <div class="brand-sub">\u0643\u0644 \u0645\u0646\u0627\u0633\u0628\u0629.. \u0623\u062D\u0644\u0649 \u0645\u0639 \u0633\u064A\u0644\u064A\u0628\u0631\u064A | \u0643\u0627\u062A\u0631\u064A\u0646\u062C \u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0627\u062A \u0648\u0627\u0644\u0623\u0641\u0631\u0627\u062D</div>
@@ -9966,8 +10280,8 @@ function generateBookingPdfHtml(booking, autoPrint = false) {
       </div>
       <div style="text-align: left;">
         <div class="badge-confirmed">
-          \u2713 \u0625\u0634\u0639\u0627\u0631 \u062D\u062C\u0632 \u0645\u0639\u062A\u0645\u062F \u2022 ${escapeHtml(stageLabel)}
-          <span class="booking-number">${escapeHtml(booking.bookingCode)}</span>
+          \u2713 \u0625\u0634\u0639\u0627\u0631 \u062D\u062C\u0632 \u0645\u0639\u062A\u0645\u062F \u2022 ${escapeHtml2(stageLabel)}
+          <span class="booking-number">${escapeHtml2(booking.bookingCode)}</span>
         </div>
         <div style="font-size: 9px; color: #64748b; margin-top: 2px;">
           \u0625\u0635\u062F\u0627\u0631 v${booking.version || 1} \u2022 ${(/* @__PURE__ */ new Date()).toLocaleDateString("ar-EG")}
@@ -9979,23 +10293,23 @@ function generateBookingPdfHtml(booking, autoPrint = false) {
     <div class="info-card">
       <div class="info-row">
         <span class="info-label">\u0627\u0633\u0645 \u0627\u0644\u0639\u0645\u064A\u0644:</span>
-        <span class="info-value">${escapeHtml(booking.customerName)}</span>
+        <span class="info-value">${escapeHtml2(booking.customerName)}</span>
       </div>
       <div class="info-row">
         <span class="info-label">\u0627\u0644\u0645\u0646\u0627\u0633\u0628\u0629:</span>
-        <span class="info-value">${escapeHtml(booking.eventName)}</span>
+        <span class="info-value">${escapeHtml2(booking.eventName)}</span>
       </div>
       <div class="info-row">
         <span class="info-label">\u0631\u0642\u0645 \u0627\u0644\u0645\u0648\u0628\u0627\u064A\u0644:</span>
-        <span class="info-value phone-highlight">${escapeHtml(booking.customerPhone)}</span>
+        <span class="info-value phone-highlight">${escapeHtml2(booking.customerPhone)}</span>
       </div>
       <div class="info-row">
         <span class="info-label">\u062A\u0627\u0631\u064A\u062E \u0648\u0645\u0648\u0639\u062F \u0627\u0644\u062A\u0633\u0644\u064A\u0645:</span>
-        <span class="info-value">${escapeHtml(booking.eventDate)} \u0627\u0644\u0633\u0627\u0639\u0629 ${escapeHtml(booking.deliveryTime)}</span>
+        <span class="info-value">${escapeHtml2(booking.eventDate)} \u0627\u0644\u0633\u0627\u0639\u0629 ${escapeHtml2(booking.deliveryTime)}</span>
       </div>
       <div class="info-row" style="grid-column: span 2;">
         <span class="info-label">\u0645\u0643\u0627\u0646 \u0648\u0639\u0646\u0648\u0627\u0646 \u0627\u0644\u062A\u0633\u0644\u064A\u0645:</span>
-        <span class="info-value">${escapeHtml(booking.deliveryGovernorate)} \u2013 ${escapeHtml(booking.deliveryAddress)}</span>
+        <span class="info-value">${escapeHtml2(booking.deliveryGovernorate)} \u2013 ${escapeHtml2(booking.deliveryAddress)}</span>
       </div>
     </div>
 
@@ -10038,7 +10352,7 @@ function generateBookingPdfHtml(booking, autoPrint = false) {
     <!-- Customer Notes -->
     <div class="notes-box">
       <strong>\u0645\u0644\u0627\u062D\u0638\u0627\u062A \u0648\u062A\u0639\u0644\u064A\u0645\u0627\u062A \u0627\u0644\u0639\u0645\u064A\u0644:</strong>
-      <span>${booking.notes && booking.notes.trim() ? escapeHtml(booking.notes.trim()) : "\u0644\u0627 \u062A\u0648\u062C\u062F \u0645\u0644\u0627\u062D\u0638\u0627\u062A \u0625\u0636\u0627\u0641\u064A\u0629. \u0627\u0644\u062A\u0639\u0628\u0626\u0629 \u0641\u064A \u0639\u0644\u0628\u0629 \u0633\u064A\u0644\u064A\u0628\u0631\u064A \u0627\u0644\u0628\u064A\u0636\u0627\u0621 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0645\u0639 \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644 \u0645\u0639\u0637\u0631."}</span>
+      <span>${booking.notes && booking.notes.trim() ? escapeHtml2(booking.notes.trim()) : "\u0644\u0627 \u062A\u0648\u062C\u062F \u0645\u0644\u0627\u062D\u0638\u0627\u062A \u0625\u0636\u0627\u0641\u064A\u0629. \u0627\u0644\u062A\u0639\u0628\u0626\u0629 \u0641\u064A \u0639\u0644\u0628\u0629 \u0633\u064A\u0644\u064A\u0628\u0631\u064A \u0627\u0644\u0628\u064A\u0636\u0627\u0621 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0645\u0639 \u0634\u0648\u0643\u0629 \u0648\u0645\u0646\u062F\u064A\u0644 \u0645\u0639\u0637\u0631."}</span>
     </div>
 
     <!-- Footer -->

@@ -154,7 +154,8 @@ export function buildBookingWhatsAppMessage(booking: Booking): { messageText: st
         drinkLabel += ' + قطعة شرقي (+20ج)';
       }
 
-      return `• كود: ${it.mealCode} | العدد: ${it.quantity} وجبة | ${drinkLabel} | الإجمالي: ${it.totalDistributorPrice} ج`;
+      const unitPrice = it.unitDistributorPrice || Math.round(it.totalDistributorPrice / (it.quantity || 1));
+      return `• كود: ${it.mealCode} | سعر الوجبة: ${unitPrice} ج | العدد: ${it.quantity} وجبة | ${drinkLabel} | الإجمالي: ${it.totalDistributorPrice} ج`;
     })
     .join('\n');
 
