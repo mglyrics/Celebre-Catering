@@ -50,6 +50,7 @@ async function run() {
     const exp = EXPECTED_TABLE[i];
     const m = INITIAL_MEALS[i];
     assert.equal(m.code, exp.code, `Code mismatch at index ${i}`);
+    assert.equal(m.name, exp.code, `Meal ${exp.code} must not have a descriptive subtitle`);
     assert.equal(m.factoryPrice, exp.factory, `Factory price mismatch for ${exp.code}`);
     assert.equal(m.distributorPrice, exp.distributor, `Distributor price mismatch for ${exp.code}`);
     assert.equal(m.isActive, true, `${exp.code} must be active`);
@@ -66,8 +67,8 @@ async function run() {
   }
   console.log('✅ CHECK 1 PASSED');
 
-  console.log('--- CHECK 2: Zero mix_box / sandwich_box / ميكس بوكس / سندوتش بوكس in customer outputs ---');
-  const forbidden = ['mix_box', 'sandwich_box', 'ميكس بوكس', 'سندوتش بوكس', 'ساندوتش بوكس', 'ميكس سندوتش', 'عصير بخيرة'];
+  console.log('--- CHECK 2: Zero mix_box / sandwich_box / legacy terms / subtitles in customer outputs ---');
+  const forbidden = ['mix_box', 'sandwich_box', 'ميكس بوكس', 'سندوتش بوكس', 'ساندوتش بوكس', 'ميكس سندوتش', 'عصير بخيرة', 'عرض Sale-01 -', 'Sale-01 (Sale-01)', 'Sale-01 — Sale-01', 'Sale-01 | Sale-01'];
   const baseHtml = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
   const publicMeals = await db.getMeals(false);
   assert.equal(publicMeals.length, 19, 'db.getMeals(false) must return exactly 19 active meals');

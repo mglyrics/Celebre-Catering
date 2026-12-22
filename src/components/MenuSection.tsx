@@ -119,9 +119,18 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
                 <div>
                   {/* Card Header with Code */}
                   <div className="bg-[#FAF8F5] px-5 py-3 border-b border-[#F0E6D2] flex items-center justify-between">
-                    <span className="font-mono font-black text-sm text-[#7A0C2E] bg-white px-2.5 py-1 rounded-lg border border-[#EBDDC3] shadow-2xs">
+                    <a
+                      href={getMealUrlPath(meal.code)}
+                      onClick={(e) => {
+                        if (onNavigate) {
+                          e.preventDefault();
+                          onNavigate(getMealUrlPath(meal.code));
+                        }
+                      }}
+                      className="font-mono font-black text-sm text-[#7A0C2E] bg-white px-2.5 py-1 rounded-lg border border-[#EBDDC3] shadow-2xs hover:underline"
+                    >
                       {meal.code}
-                    </span>
+                    </a>
                     <span className="text-xs font-semibold text-[#C59B27] bg-[#C59B27]/10 px-2.5 py-0.5 rounded-full">
                       عرض معتمد
                     </span>
@@ -129,20 +138,6 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
 
                   {/* Body Content */}
                   <div className="p-5 space-y-3">
-                    <h3 className="font-bold text-base sm:text-lg text-[#560820] group-hover:text-[#7A0C2E] transition-colors leading-snug">
-                      <a
-                        href={getMealUrlPath(meal.code)}
-                        onClick={(e) => {
-                          if (onNavigate) {
-                            e.preventDefault();
-                            onNavigate(getMealUrlPath(meal.code));
-                          }
-                        }}
-                        className="hover:underline"
-                      >
-                        {meal.name}
-                      </a>
-                    </h3>
 
                     {/* Verbatim Ingredients */}
                     <div className="bg-[#FDFCFA] rounded-xl p-3 border border-slate-100 text-xs sm:text-sm text-slate-700 leading-relaxed">

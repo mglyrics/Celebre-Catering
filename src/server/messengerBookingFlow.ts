@@ -619,8 +619,11 @@ export function buildCategoryMenuReply(
   const lastCode = pageMeals[pageMeals.length - 1]?.code || 'Sale-19';
   const sectionTitle = `العروض الرسمية المعتمدة — صفحة ${page}/${totalPages} (${firstCode} إلى ${lastCode})`;
 
+  const formatMealTitle = (code: string, name?: string) =>
+    !name || name === code ? code : `${code} — ${name}`;
+
   const lines = pageMeals.map(
-    (m) => `• ${m.code} — ${m.name}\n  السعر: ${m.distributorPrice} ج | ${m.ingredients}`
+    (m) => `• ${formatMealTitle(m.code, m.name)}\n  السعر: ${m.distributorPrice} ج | ${m.ingredients}`
   );
 
   const text =
@@ -634,7 +637,7 @@ export function buildCategoryMenuReply(
     `اختر الوجبة من البطاقات أعلاه أو اكتب كودها (مثال: Sale-11):`;
 
   const elements: MessengerGenericElement[] = pageMeals.map((meal) => ({
-    title: `${meal.code} | ${meal.name}`,
+    title: !meal.name || meal.name === meal.code ? meal.code : `${meal.code} | ${meal.name}`,
     subtitle: `${meal.distributorPrice} ج • ${meal.ingredients}`,
     image_url: toAbsolutePublicImageUrl(meal.image),
     default_action: {
@@ -715,7 +718,7 @@ export function buildMealDetailReply(meal: Meal): {
   quickReplies: MessengerQuickReply[];
 } {
   const text =
-    `${meal.code} — ${meal.name}\n` +
+    `${!meal.name || meal.name === meal.code ? meal.code : `${meal.code} — ${meal.name}`}\n` +
     `السعر المعتمد: ${meal.distributorPrice} جنيه مصري\n\n` +
     `المكونات الرسمية:\n${meal.ingredients}\n\n` +
     `التعبئة: العلبة البيضاء الرسمية المعتمدة من سيليبري كاترينج.\n` +
@@ -773,7 +776,7 @@ function formatCartText(summary: MessengerCartSummary, banner?: string): string 
   const lines = summary.items.map((it, idx) => {
     const modText = it.orientalSweetLabel ? it.orientalSweetLabel : it.drinkLabel;
     return (
-      `${idx + 1}) ${it.mealCode} — ${it.mealName}\n` +
+      `${idx + 1}) ${!it.mealName || it.mealName === it.mealCode ? it.mealCode : `${it.mealCode} — ${it.mealName}`}\n` +
       `   الكمية: ${it.quantity} وجبة | ${modText}\n` +
       `   سعر الوحدة: ${it.unitDistributorPrice} ج | الإجمالي: ${it.lineTotalDistributorPrice} ج`
     );
@@ -875,7 +878,7 @@ function buildCartItemEditPrompt(
   const modText = priced.orientalSweetLabel ? priced.orientalSweetLabel : priced.drinkLabel;
 
   const text =
-    `تعديل الصنف رقم ${idx + 1}: ${priced.mealCode} — ${priced.mealName}\n` +
+    `تعديل الصنف رقم ${idx + 1}: ${!priced.mealName || priced.mealName === priced.mealCode ? priced.mealCode : `${priced.mealCode} — ${priced.mealName}`}\n` +
     `الكمية الحالية: ${priced.quantity} وجبة\n` +
     `الإضافات: ${modText}\n` +
     `سعر الوحدة: ${priced.unitDistributorPrice} ج | إجمالي الصنف: ${priced.lineTotalDistributorPrice} ج\n\n` +
@@ -898,7 +901,7 @@ function formatFinalSummaryMessage(session: MessengerSession, summary: Messenger
   const lines = summary.items.map((it, idx) => {
     const modText = it.orientalSweetLabel ? it.orientalSweetLabel : it.drinkLabel;
     return (
-      `${idx + 1}) ${it.mealCode} — ${it.mealName}\n` +
+      `${idx + 1}) ${!it.mealName || it.mealName === it.mealCode ? it.mealCode : `${it.mealCode} — ${it.mealName}`}\n` +
       `   الكمية: ${it.quantity} وجبة | ${modText}\n` +
       `   سعر الوحدة: ${it.unitDistributorPrice} ج | الإجمالي: ${it.lineTotalDistributorPrice} ج`
     );
@@ -2960,7 +2963,7 @@ export async function processMessengerEvent(
       session.step = 'SELECTING_QTY';
       await messengerSessionStore.saveSessionAsync(session);
       const replySent = await dispatchReply(
-        `✅ تم اختيار: ${meal.code} — ${meal.name}\n` +
+        `✅ تم اختيار: ${!meal.name || meal.name === meal.code ? meal.code : `${meal.code} — ${meal.name}`}\n` +
           `المكونات: ${meal.ingredients}\n` +
           `السعر المعتمد: ${meal.distributorPrice} جنيه للوجبة\n\n` +
           `كم عدد الوجبات المطلوب من هذا الصنف؟\nيمكنك اختيار عدد سريع بالأسفل أو كتابة أي رقم (مثال: 50):`,

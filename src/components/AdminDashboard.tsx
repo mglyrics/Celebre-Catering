@@ -3922,7 +3922,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         {fo.items.map((it, idx) => (
                           <div key={idx} className="border-b border-slate-200/60 pb-1.5 last:border-none">
                             <div className="flex justify-between font-bold text-slate-900">
-                              <span>• {it.mealName || it.mealCode} ({it.mealCode}) - {it.quantity} وجبة</span>
+                              <span>• {!it.mealName || it.mealName === it.mealCode ? it.mealCode : `${it.mealName} (${it.mealCode})`} - {it.quantity} وجبة</span>
                               <span className="text-[#7A0C2E]">{it.specialInstructions}</span>
                             </div>
                             <p className="text-[11px] text-slate-600 mt-0.5">{it.ingredients}</p>
@@ -4078,7 +4078,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         </span>
                       </div>
 
-                      <h5 className="font-bold text-xs text-slate-800">{m.name}</h5>
+                      {m.name && m.name !== m.code && (
+                        <h5 className="font-bold text-xs text-slate-800">{m.name}</h5>
+                      )}
                       <p className="text-[11px] text-slate-600 line-clamp-3 leading-relaxed bg-[#FAF8F5] p-2 rounded-lg">
                         {m.ingredients}
                       </p>
@@ -5330,7 +5332,7 @@ APP_URL="https://celebre-eg.com"`}
                           >
                             {meals.map((m) => (
                               <option key={m.code} value={m.code}>
-                                {m.code} - {m.name} ({m.distributorPrice} ج)
+                                {!m.name || m.name === m.code ? m.code : `${m.code} - ${m.name}`} ({m.distributorPrice} ج)
                               </option>
                             ))}
                           </select>
@@ -5897,7 +5899,7 @@ APP_URL="https://celebre-eg.com"`}
                 {printingFactoryOrder.items.map((it, idx) => (
                   <div key={idx} className="p-2.5 bg-slate-50 rounded-lg border">
                     <div className="flex justify-between font-bold">
-                      <span>• {it.mealName || it.mealCode} ({it.mealCode}) — {it.quantity} بوكس</span>
+                      <span>• {!it.mealName || it.mealName === it.mealCode ? it.mealCode : `${it.mealName} (${it.mealCode})`} — {it.quantity} بوكس</span>
                       <span className="text-[#7A0C2E]">{it.specialInstructions}</span>
                     </div>
                     <p className="text-[11px] text-slate-700 mt-1">{it.ingredients}</p>
@@ -6060,7 +6062,9 @@ APP_URL="https://celebre-eg.com"`}
                         <tr key={idx} className="hover:bg-slate-50">
                           <td className="p-2.5">
                             <span className="font-mono font-bold text-[#7A0C2E]">{it.mealCode}</span>
-                            <span className="block text-[11px] text-slate-500">{it.mealName}</span>
+                            {it.mealName && it.mealName !== it.mealCode && (
+                              <span className="block text-[11px] text-slate-500">{it.mealName}</span>
+                            )}
                           </td>
                           <td className="p-2.5">
                             <strong className="text-slate-800">{it.quantity} بوكس</strong>
@@ -7278,7 +7282,7 @@ APP_URL="https://celebre-eg.com"`}
                           >
                             {meals.map(m => (
                               <option key={m.code} value={m.code}>
-                                {m.code} - {m.name} (سعر المصنع: {m.factoryPrice ?? 0} ج)
+                                {!m.name || m.name === m.code ? m.code : `${m.code} - ${m.name}`} (سعر المصنع: {m.factoryPrice ?? 0} ج)
                               </option>
                             ))}
                           </select>

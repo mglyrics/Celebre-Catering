@@ -79,12 +79,9 @@ function renderMealCardHtml(m: PublicMealCatalogEntry): string {
     <article style="background:#ffffff;border:1px solid #E8DCC0;border-radius:16px;padding:16px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
       <div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <span style="font-family:monospace;font-weight:800;color:#7A0C2E;">${escapeHtml(m.code)}</span>
+          <a href="${escapeHtml(m.urlPath)}" style="font-family:monospace;font-weight:800;color:#7A0C2E;text-decoration:none;">${escapeHtml(m.code)}</a>
           <span style="font-size:12px;color:#9A7718;font-weight:700;">${escapeHtml(m.categoryLabel)}</span>
         </div>
-        <h3 style="margin:0 0 8px 0;font-size:17px;color:#560820;">
-          <a href="${escapeHtml(m.urlPath)}" style="color:#560820;text-decoration:none;">${escapeHtml(m.name)}</a>
-        </h3>
         <p style="font-size:13px;color:#475569;line-height:1.6;margin:0;">${escapeHtml(m.ingredients)}</p>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #F0E6D2;padding-top:10px;">
@@ -160,7 +157,7 @@ function renderMealBodyHtml(meal: PublicMealCatalogEntry): string {
         <div>
           <img
             src="${escapeHtml(meal.image)}"
-            alt="${escapeHtml(meal.name)} - كود ${escapeHtml(meal.code)} - بوكس وجبات سيليبري كاترينج"
+            alt="وجبة ${escapeHtml(meal.code)} - بوكس وجبات سيليبري كاترينج"
             width="900"
             height="1200"
             style="width:100%;max-width:440px;height:auto;border-radius:16px;object-fit:cover;border:1px solid #EBDDC3;"
@@ -171,7 +168,7 @@ function renderMealBodyHtml(meal: PublicMealCatalogEntry): string {
             <span style="font-family:monospace;font-weight:900;background:#FAF8F5;color:#7A0C2E;padding:4px 10px;border-radius:8px;border:1px solid #EBDDC3;">${escapeHtml(meal.code)}</span>
             <span style="background:#fef3c7;color:#92400e;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:700;">${escapeHtml(meal.categoryLabel)}</span>
           </div>
-          <h1 style="color:#560820;font-size:28px;margin:0 0 12px 0;line-height:1.35;">${escapeHtml(meal.name)}</h1>
+          <h1 style="font-family:monospace;color:#560820;font-size:28px;margin:0 0 12px 0;line-height:1.35;">${escapeHtml(meal.code)}</h1>
           <p style="font-size:22px;font-weight:900;color:#7A0C2E;margin:0 0 14px 0;">سعر البوكس: ${meal.distributorPrice} جنيه مصري</p>
           <p style="background:#fffbeb;border:1px solid #f59e0b;color:#78350f;padding:8px 12px;border-radius:10px;font-size:13px;font-weight:700;margin-bottom:16px;">
             تنبيه هام: لا إرجاع للطلبات بعد الإستلام • الحد الأدنى للطلب 50 وجبة والحجز قبل المناسبة بأسبوع على الأقل.
@@ -184,7 +181,7 @@ function renderMealBodyHtml(meal: PublicMealCatalogEntry): string {
 
           <h2 style="color:#560820;font-size:18px;margin:0 0 8px 0;">مناسبة للتجهيز في كاترينج المناسبات والحفلات والمؤتمرات</h2>
           <p style="color:#475569;font-size:14px;line-height:1.7;margin:0 0 16px 0;">
-            وجبة ${escapeHtml(meal.name)} (${escapeHtml(meal.code)}) من سيليبري كاترينج تُعبأ في العلبة البيضاء الرسمية المعتمدة مع إمكانية تعديل المشروب (حذف العصير دون بديل -5ج أو استبداله بكانز +12ج) أو إضافة قطعة حلويات شرقية (+15ج أو +20ج).
+            وجبة ${escapeHtml(meal.code)} من سيليبري كاترينج تُعبأ في العلبة البيضاء الرسمية المعتمدة مع إمكانية تعديل المشروب (حذف العصير دون بديل -5ج أو استبداله بكانز +12ج) أو إضافة قطعة حلويات شرقية (+15ج أو +20ج).
           </p>
 
           <div style="display:flex;flex-wrap:wrap;gap:12px;">

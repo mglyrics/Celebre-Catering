@@ -3,7 +3,7 @@ import { Meal } from '../types';
 export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
   {
     code: 'Sale-01',
-    name: 'عرض Sale-01 - جاتوه وبيتي بان جبنة رومي كريمي وباتون ساليه',
+    name: 'Sale-01',
     category: 'standard',
     ingredients: 'جاتوه + بيتي بان جبنة رومي كريمي + باتون ساليه + عصير جهينة + شوكة ومنديل',
     distributorPrice: 45,
@@ -14,7 +14,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
   },
   {
     code: 'Sale-02',
-    name: 'عرض Sale-02 - جاتوه وبيتي بان جبنة رومي كريمي وميني بيتزا وباتون ساليه',
+    name: 'Sale-02',
     category: 'standard',
     ingredients: 'جاتوه + بيتي بان جبنة رومي كريمي + ميني بيتزا + باتون ساليه + عصير جهينة + شوكة ومنديل',
     distributorPrice: 46,
@@ -25,7 +25,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
   },
   {
     code: 'Sale-03',
-    name: 'عرض Sale-03 - جاتوه وبيتي بان جبنة رومي كريمي وفيتا/بسطرمة',
+    name: 'Sale-03',
     category: 'standard',
     ingredients: 'جاتوه + بيتي بان جبنة رومي كريمي + بيتي بان جبنة فيتا/بسطرمة + عصير جهينة + شوكة ومنديل',
     distributorPrice: 47,
@@ -36,7 +36,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
   },
   {
     code: 'Sale-04',
-    name: 'عرض Sale-04 - جاتوه وباتيه بالزبدة بأطعمة وجبنة رومي/زيتون/فيتا/بسطرمة',
+    name: 'Sale-04',
     category: 'standard',
     ingredients: 'جاتوه + باتيه بالزبدة بأطعمة + جبنة رومي كريمي/زيتون/فيتا/بسطرمة + عصير جهينة + شوكة ومنديل',
     distributorPrice: 49,
@@ -47,7 +47,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
   },
   {
     code: 'Sale-05',
-    name: 'عرض Sale-05 - جاتوه وفرنساوي لانشون كوردن بيف/بسطرمة',
+    name: 'Sale-05',
     category: 'standard',
     ingredients: 'جاتوه + فرنساوي لانشون كوردن بيف/بسطرمة + عصير جهينة + شوكة ومنديل',
     distributorPrice: 51,
@@ -58,7 +58,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
   },
   {
     code: 'Sale-06',
-    name: 'عرض Sale-06 - جاتوه وبيتي بان جبنة رومي ولانشون كوردن بيف',
+    name: 'Sale-06',
     category: 'standard',
     ingredients: 'جاتوه + بيتي بان جبنة رومي + بيتي بان لانشون كوردن بيف + عصير جهينة + شوكة ومنديل',
     distributorPrice: 52,
@@ -69,7 +69,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
   },
   {
     code: 'Sale-07',
-    name: 'عرض Sale-07 - جاتوه وفرنساوي جبنة رومي',
+    name: 'Sale-07',
     category: 'standard',
     ingredients: 'جاتوه + فرنساوي جبنة رومي + عصير جهينة + شوكة ومنديل',
     distributorPrice: 52,
@@ -80,7 +80,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
   },
   {
     code: 'Sale-08',
-    name: 'عرض Sale-08 - جاتوه وفرنساوي تركي مدخن',
+    name: 'Sale-08',
     category: 'standard',
     ingredients: 'جاتوه + فرنساوي تركي مدخن + عصير جهينة + شوكة ومنديل',
     distributorPrice: 53,
@@ -91,7 +91,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
   },
   {
     code: 'Sale-09',
-    name: 'عرض Sale-09 - جاتوه وبيتي بان جبنة رومي وتركي مدخن',
+    name: 'Sale-09',
     category: 'standard',
     ingredients: 'جاتوه + بيتي بان جبنة رومي + بيتي بان تركي مدخن + عصير جهينة + شوكة ومنديل',
     distributorPrice: 55,
@@ -102,7 +102,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
   },
   {
     code: 'Sale-10',
-    name: 'عرض Sale-10 - جاتوه وفرنساوي كفتة مشوية',
+    name: 'Sale-10',
     category: 'standard',
     ingredients: 'جاتوه + فرنساوي كفتة مشوية + عصير جهينة + شوكة ومنديل',
     distributorPrice: 57,
@@ -113,7 +113,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
   },
   {
     code: 'Sale-11',
-    name: 'عرض Sale-11 - جاتوه وفرنساوي بانيه',
+    name: 'Sale-11',
     category: 'standard',
     ingredients: 'جاتوه + فرنساوي بانيه + عصير جهينة + شوكة ومنديل',
     distributorPrice: 57,
@@ -124,7 +124,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
   },
   {
     code: 'Sale-12',
-    name: 'عرض Sale-12 - جاتوه وفرنساوي جبنة رومي ولانشون بسطرمة',
+    name: 'Sale-12',
     category: 'standard',
     ingredients: 'جاتوه + فرنساوي جبنة رومي + فرنساوي لانشون بسطرمة + عصير جهينة + شوكة ومنديل',
     distributorPrice: 59,
@@ -135,7 +135,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
   },
   {
     code: 'Sale-13',
-    name: 'عرض Sale-13 - جاتوه وبيتي بان بانيه بلدي وجبنة رومي',
+    name: 'Sale-13',
     category: 'standard',
     ingredients: 'جاتوه + بيتي بان بانيه بلدي + بيتي بان جبنة رومي + عصير جهينة + شوكة ومنديل',
     distributorPrice: 60,
@@ -146,7 +146,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
   },
   {
     code: 'Sale-14',
-    name: 'عرض Sale-14 - جاتوه وبيتي بان كفتة مشوية وجبنة رومي',
+    name: 'Sale-14',
     category: 'standard',
     ingredients: 'جاتوه + بيتي بان كفتة مشوية + بيتي بان جبنة رومي + عصير جهينة + شوكة ومنديل',
     distributorPrice: 60,
@@ -157,7 +157,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
   },
   {
     code: 'Sale-15',
-    name: 'عرض Sale-15 - جاتوه وفرنساوي جبنة رومي وتركي مدخن',
+    name: 'Sale-15',
     category: 'standard',
     ingredients: 'جاتوه + فرنساوي جبنة رومي + فرنساوي تركي مدخن + عصير جهينة + شوكة ومنديل',
     distributorPrice: 61,
@@ -168,7 +168,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
   },
   {
     code: 'Sale-16',
-    name: 'عرض Sale-16 - جاتوه وبيتي بان بانيه بلدي وكفتة مشوية',
+    name: 'Sale-16',
     category: 'standard',
     ingredients: 'جاتوه + بيتي بان بانيه بلدي + بيتي بان كفتة مشوية + عصير جهينة + شوكة ومنديل',
     distributorPrice: 64,
@@ -179,7 +179,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
   },
   {
     code: 'Sale-17',
-    name: 'عرض Sale-17 - جاتوه وفرنساوي بانيه وجبنة رومي',
+    name: 'Sale-17',
     category: 'standard',
     ingredients: 'جاتوه + فرنساوي بانيه + فرنساوي جبنة رومي + عصير جهينة + شوكة ومنديل',
     distributorPrice: 73,
@@ -190,7 +190,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
   },
   {
     code: 'Sale-18',
-    name: 'عرض Sale-18 - جاتوه وفرنساوي كفتة مشوية وجبنة رومي',
+    name: 'Sale-18',
     category: 'standard',
     ingredients: 'جاتوه + فرنساوي كفتة مشوية + فرنساوي جبنة رومي + عصير جهينة + شوكة ومنديل',
     distributorPrice: 73,
@@ -201,7 +201,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
   },
   {
     code: 'Sale-19',
-    name: 'عرض Sale-19 - جاتوه وفرنساوي كفتة مشوية وبانيه',
+    name: 'Sale-19',
     category: 'standard',
     ingredients: 'جاتوه + فرنساوي كفتة مشوية + فرنساوي بانيه + عصير جهينة + شوكة ومنديل',
     distributorPrice: 80,

@@ -139,11 +139,15 @@ export function getOrganizationJsonLd(): Record<string, unknown> {
   };
 }
 
+function formatMealDisplay(m: { code: string; name: string }): string {
+  return !m.name || m.name === m.code ? m.code : `${m.name} (${m.code})`;
+}
+
 export function getMenuJsonLd(catalog: PublicMealCatalogEntry[] = PUBLIC_MEAL_CATALOG): Record<string, unknown> {
   const toMenuItem = (m: PublicMealCatalogEntry) => ({
     '@type': 'MenuItem',
     '@id': `${m.canonicalUrl}#menuitem`,
-    name: `${m.name} (${m.code})`,
+    name: formatMealDisplay(m),
     description: `${m.ingredients} — معبأة في العلبة البيضاء الرسمية المعتمدة لسيليبري كاترينج.`,
     image: m.absoluteImage,
     url: m.canonicalUrl,
@@ -174,9 +178,10 @@ export function getMenuJsonLd(catalog: PublicMealCatalogEntry[] = PUBLIC_MEAL_CA
 }
 
 export function getMealSeoMetadata(entry: PublicMealCatalogEntry): SeoMetadata {
-  const title = `${entry.name} (${entry.code}) | سيليبري كاترينج`;
-  const description = `اطلب ${entry.name} (${entry.code}) بسعر ${entry.distributorPrice} جنيه مصري من سيليبري كاترينج. المكونات: ${entry.ingredients}. تجهيز وجبات المناسبات والأفراح والمؤتمرات في مصر.`;
-  const ogImageAlt = `${entry.name} - ${entry.code} - بوكس وجبات سيليبري كاترينج بالعلبة البيضاء الرسمية`;
+  const label = formatMealDisplay(entry);
+  const title = `${label} | سيليبري كاترينج`;
+  const description = `اطلب ${label} بسعر ${entry.distributorPrice} جنيه مصري من سيليبري كاترينج. المكونات: ${entry.ingredients}. تجهيز وجبات المناسبات والأفراح والمؤتمرات في مصر.`;
+  const ogImageAlt = `${label} - بوكس وجبات سيليبري كاترينج بالعلبة البيضاء الرسمية`;
 
   const breadcrumbJsonLd = {
     '@context': 'https://schema.org',
@@ -197,7 +202,7 @@ export function getMealSeoMetadata(entry: PublicMealCatalogEntry): SeoMetadata {
       {
         '@type': 'ListItem',
         position: 3,
-        name: `${entry.name} (${entry.code})`,
+        name: label,
         item: entry.canonicalUrl,
       },
     ],
@@ -207,7 +212,7 @@ export function getMealSeoMetadata(entry: PublicMealCatalogEntry): SeoMetadata {
     '@context': 'https://schema.org',
     '@type': 'MenuItem',
     '@id': `${entry.canonicalUrl}#menuitem`,
-    name: `${entry.name} (${entry.code})`,
+    name: label,
     description: `${entry.ingredients}. تعبئة في العلبة البيضاء الرسمية المعتمدة لـ CÉLÈBRE Catering لخدمات كاترينج المناسبات والحفلات والمؤتمرات.`,
     image: entry.absoluteImage,
     url: entry.canonicalUrl,

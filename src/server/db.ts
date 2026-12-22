@@ -4931,8 +4931,9 @@ export function buildFactoryWhatsAppMessage(factoryOrder: FactoryOrder, booking:
     }
 
     const itemHeader = factoryOrder.items.length > 1 ? `*طلب (${idx + 1}):* ` : '';
+    const mealDisplay = !it.mealName || it.mealName === it.mealCode ? it.mealCode : `${it.mealName} (${it.mealCode})`;
     const row = [
-      `• ${itemHeader}*الوجبة:* ${it.mealName} (${it.mealCode})`,
+      `• ${itemHeader}*الوجبة:* ${mealDisplay}`,
       `  - *خيار المشروب:* ${drinkText}`,
     ];
     if (sweetText) {

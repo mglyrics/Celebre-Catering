@@ -75,7 +75,7 @@ export const MealDetailView: React.FC<MealDetailViewProps> = ({
               <div className="relative rounded-2xl overflow-hidden bg-slate-100 border border-[#E8DCC0] aspect-3/4">
                 <img
                   src={meal.image || catalogEntry.image}
-                  alt={`${meal.name} - كود ${meal.code} - بوكس وجبات سيليبري كاترينج`}
+                  alt={`وجبة ${meal.code} - بوكس وجبات سيليبري كاترينج`}
                   width={900}
                   height={1200}
                   decoding="async"
@@ -100,8 +100,8 @@ export const MealDetailView: React.FC<MealDetailViewProps> = ({
                 <span className="inline-block text-xs font-bold text-[#9A7718] bg-[#C59B27]/15 px-3 py-1 rounded-full border border-[#C59B27]/30">
                   {catalogEntry.categoryLabel} • وجبة معتمدة
                 </span>
-                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#560820] leading-snug">
-                  {meal.name}
+                <h1 className="font-mono text-2xl sm:text-3xl lg:text-4xl font-black text-[#560820] leading-snug">
+                  {meal.code}
                 </h1>
               </div>
 
@@ -150,7 +150,7 @@ export const MealDetailView: React.FC<MealDetailViewProps> = ({
                   تفاصيل التجهيز وخيارات التعديل للمناسبات
                 </h2>
                 <p className="text-sm text-slate-600 leading-relaxed">
-                  تُعد وجبة <strong>{meal.name} ({meal.code})</strong> خياراً عملياً وأنيقاً في خدمات كاترينج المناسبات، وجبات حفلات الزفاف، وكاترينج المؤتمرات والفعاليات في مصر. تتضمن التعبئة العلبة البيضاء الرسمية مع شوكة ومنديل وعصير جهينة.
+                  تُعد وجبة <strong>{meal.code}</strong> خياراً عملياً وأنيقاً في خدمات كاترينج المناسبات، وجبات حفلات الزفاف، وكاترينج المؤتمرات والفعاليات في مصر. تتضمن التعبئة العلبة البيضاء الرسمية مع شوكة ومنديل وعصير جهينة.
                 </p>
                 <div className="flex items-start gap-2 text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200">
                   <Coffee className="w-4 h-4 text-[#C59B27] shrink-0 mt-0.5" />
@@ -228,10 +228,7 @@ export const MealDetailView: React.FC<MealDetailViewProps> = ({
                       <span className="font-mono text-xs font-black text-[#7A0C2E] bg-[#FAF8F5] px-2 py-0.5 rounded border border-[#EBDDC3]">
                         {rel.code}
                       </span>
-                      <h3 className="font-bold text-sm text-[#560820] mt-2 line-clamp-2">
-                        {rel.name}
-                      </h3>
-                      <p className="text-xs text-slate-500 mt-1 line-clamp-2">
+                      <p className="text-xs text-slate-600 mt-2 line-clamp-3 leading-relaxed">
                         {rel.ingredients}
                       </p>
                     </div>
