@@ -222,6 +222,7 @@ apiRouter.get('/menu/pdf', async (req, res) => {
     const html = generateMenuPdfHtml(meals, print === 'true');
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     if (download === 'true') {
       res.setHeader('Content-Disposition', 'attachment; filename="Celebre-Catering-Official-Menu.html"');
     }
@@ -258,6 +259,7 @@ apiRouter.get('/meals', async (req, res) => {
     const sorted = [...meals]
       .filter((m) => m.isActive !== false)
       .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.json(sorted);
   } catch (err: any) {
     res.status(500).json({ error: err.message || 'خطأ في جلب قائمة الوجبات' });

@@ -10,26 +10,26 @@ import { generateBookingPdfHtml } from '../src/server/bookingPdfGenerator';
 import { buildBookingWhatsAppMessage } from '../src/server/metaService';
 
 const EXPECTED_TABLE = [
-  { code: 'Sale-01', factory: 30, distributor: 45, mustInclude: ['جاتوه', 'بيتي بان جبنة رومي كريمي', 'باتون ساليه', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-02', factory: 31, distributor: 46, mustInclude: ['جاتوه', 'بيتي بان جبنة رومي كريمي', 'ميني بيتزا', 'باتون ساليه', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-03', factory: 32, distributor: 47, mustInclude: ['جاتوه', 'بيتي بان جبنة رومي كريمي', 'فيتا/بسطرمة', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-04', factory: 34, distributor: 49, mustInclude: ['جاتوه', 'باتيه بالزبدة بأطعمة', 'جبنة رومي كريمي/زيتون/فيتا/بسطرمة', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-05', factory: 36, distributor: 51, mustInclude: ['جاتوه', 'فرنساوي لانشون كوردن بيف/بسطرمة', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-06', factory: 37, distributor: 52, mustInclude: ['جاتوه', 'بيتي بان جبنة رومي', 'بيتي بان لانشون كوردن بيف', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-07', factory: 37, distributor: 52, mustInclude: ['جاتوه', 'فرنساوي جبنة رومي', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-08', factory: 38, distributor: 53, mustInclude: ['جاتوه', 'فرنساوي تركي مدخن', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-09', factory: 40, distributor: 55, mustInclude: ['جاتوه', 'بيتي بان جبنة رومي', 'بيتي بان تركي مدخن', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-10', factory: 42, distributor: 57, mustInclude: ['جاتوه', 'فرنساوي كفتة مشوية', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-11', factory: 42, distributor: 57, mustInclude: ['جاتوه', 'فرنساوي بانيه', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-12', factory: 44, distributor: 59, mustInclude: ['جاتوه', 'فرنساوي جبنة رومي', 'فرنساوي لانشون بسطرمة', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-13', factory: 45, distributor: 60, mustInclude: ['جاتوه', 'بيتي بان بانيه بلدي', 'بيتي بان جبنة رومي', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-14', factory: 45, distributor: 60, mustInclude: ['جاتوه', 'بيتي بان كفتة مشوية', 'بيتي بان جبنة رومي', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-15', factory: 45, distributor: 60, mustInclude: ['بتي بان كفتة مشوية', 'بتي بان تركي مدخن/لانشون', 'بتي بان جبنة رومي', 'عصير بخيرة', 'شوكة ومنديل'] },
-  { code: 'Sale-16', factory: 46, distributor: 61, mustInclude: ['جاتوه', 'فرنساوي جبنة رومي', 'فرنساوي تركي مدخن', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-17', factory: 49, distributor: 64, mustInclude: ['جاتوه', 'بيتي بان بانيه بلدي', 'بيتي بان كفتة مشوية', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-18', factory: 53, distributor: 73, mustInclude: ['جاتوه', 'فرنساوي بانيه', 'فرنساوي جبنة رومي', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-19', factory: 53, distributor: 73, mustInclude: ['جاتوه', 'فرنساوي كفتة مشوية', 'فرنساوي جبنة رومي', 'عصير جهينة', 'شوكة ومنديل'] },
-  { code: 'Sale-20', factory: 60, distributor: 85, mustInclude: ['جاتوه', 'فرنساوي كفتة مشوية', 'فرنساوي بانيه', 'عصير جهينة', 'شوكة ومنديل'] },
+  { code: 'Sale-01', factory: 30, distributor: 45, ingredients: 'قطعة جاتوه مغلفة + بيتي بان جبنة رومي كريمي + باتون ساليه + عصير جهينة + شوكة ومنديل' },
+  { code: 'Sale-02', factory: 31, distributor: 46, ingredients: 'قطعة جاتوه مغلفة + بيتي بان جبنة رومي كريمي + ميني بيتزا + باتون ساليه + عصير جهينة + شوكة ومنديل' },
+  { code: 'Sale-03', factory: 32, distributor: 47, ingredients: 'قطعة جاتوه مغلفة + بيتي بان جبنة رومي كريمي + بيتي بان جبنة فيتا/بسطرمة + عصير جهينة + شوكة ومنديل' },
+  { code: 'Sale-04', factory: 34, distributor: 49, ingredients: 'قطعة جاتوه مغلفة + باتيه بالزبدة بأطعمة + جبنة رومي كريمي/زيتون/فيتا/بسطرمة + عصير جهينة + شوكة ومنديل' },
+  { code: 'Sale-05', factory: 36, distributor: 51, ingredients: 'قطعة جاتوه مغلفة + فرنساوي لانشون كوردن بيف/بسطرمة + عصير جهينة + شوكة ومنديل' },
+  { code: 'Sale-06', factory: 37, distributor: 52, ingredients: 'قطعة جاتوه مغلفة + بيتي بان جبنة رومي + بيتي بان لانشون كوردن بيف + عصير جهينة + شوكة ومنديل' },
+  { code: 'Sale-07', factory: 37, distributor: 52, ingredients: 'قطعة جاتوه مغلفة + فرنساوي جبنة رومي + عصير جهينة + شوكة ومنديل' },
+  { code: 'Sale-08', factory: 38, distributor: 53, ingredients: 'قطعة جاتوه مغلفة + فرنساوي تركي مدخن + عصير جهينة + شوكة ومنديل' },
+  { code: 'Sale-09', factory: 40, distributor: 55, ingredients: 'قطعة جاتوه مغلفة + بيتي بان جبنة رومي + بيتي بان تركي مدخن + عصير جهينة + شوكة ومنديل' },
+  { code: 'Sale-10', factory: 42, distributor: 57, ingredients: 'قطعة جاتوه مغلفة + فرنساوي كفتة مشوية + عصير جهينة + شوكة ومنديل' },
+  { code: 'Sale-11', factory: 42, distributor: 57, ingredients: 'قطعة جاتوه مغلفة + فرنساوي بانيه + عصير جهينة + شوكة ومنديل' },
+  { code: 'Sale-12', factory: 44, distributor: 59, ingredients: 'قطعة جاتوه مغلفة + فرنساوي جبنة رومي + فرنساوي لانشون بسطرمة + عصير جهينة + شوكة ومنديل' },
+  { code: 'Sale-13', factory: 45, distributor: 60, ingredients: 'قطعة جاتوه مغلفة + بيتي بان بانيه بلدي + بيتي بان جبنة رومي + عصير جهينة + شوكة ومنديل' },
+  { code: 'Sale-14', factory: 45, distributor: 60, ingredients: 'قطعة جاتوه مغلفة + بيتي بان كفتة مشوية + بيتي بان جبنة رومي + عصير جهينة + شوكة ومنديل' },
+  { code: 'Sale-15', factory: 45, distributor: 60, ingredients: 'بيتي بان كفتة مشوية + بيتي بان جبنة رومي + بيتي بان لانشون/بسطرمة/تركي مدخن + عصير بخيرة + شوكة ومنديل' },
+  { code: 'Sale-16', factory: 46, distributor: 61, ingredients: 'قطعة جاتوه مغلفة + فرنساوي جبنة رومي + فرنساوي تركي مدخن + عصير جهينة + شوكة ومنديل' },
+  { code: 'Sale-17', factory: 49, distributor: 64, ingredients: 'قطعة جاتوه مغلفة + بيتي بان بانيه بلدي + بيتي بان كفتة مشوية + عصير جهينة + شوكة ومنديل' },
+  { code: 'Sale-18', factory: 53, distributor: 73, ingredients: 'قطعة جاتوه مغلفة + فرنساوي بانيه + فرنساوي جبنة رومي + عصير جهينة + شوكة ومنديل' },
+  { code: 'Sale-19', factory: 53, distributor: 73, ingredients: 'قطعة جاتوه مغلفة + فرنساوي كفتة مشوية + فرنساوي جبنة رومي + عصير جهينة + شوكة ومنديل' },
+  { code: 'Sale-20', factory: 60, distributor: 85, ingredients: 'قطعة جاتوه مغلفة + فرنساوي كفتة مشوية + فرنساوي بانيه + عصير جهينة + شوكة ومنديل' },
 ];
 
 async function run() {
@@ -54,11 +54,9 @@ async function run() {
     assert.equal(m.name, exp.code, `Meal ${exp.code} must not have a descriptive subtitle`);
     assert.equal(m.factoryPrice, exp.factory, `Factory price mismatch for ${exp.code}`);
     assert.equal(m.distributorPrice, exp.distributor, `Distributor price mismatch for ${exp.code}`);
+    assert.equal(m.ingredients, exp.ingredients, `Exact verbatim ingredients mismatch for ${exp.code}`);
     assert.equal(m.isActive, true, `${exp.code} must be active`);
     assert.equal(m.hasJuice, true, `${exp.code} must have juice`);
-    for (const part of exp.mustInclude) {
-      assert.ok(m.ingredients.includes(part), `${exp.code} missing ingredient: ${part}`);
-    }
     if (i > 0) {
       assert.ok(
         (m.factoryPrice ?? 0) >= (INITIAL_MEALS[i - 1].factoryPrice ?? 0),
@@ -83,6 +81,7 @@ async function run() {
   for (const pm of publicMeals) {
     if (pm.code === 'Sale-15') {
       assert.ok(pm.ingredients.includes('عصير بخيرة'), 'Sale-15 must keep exact approved ingredient عصير بخيرة');
+      assert.ok(!pm.ingredients.includes('جاتوه') && !pm.ingredients.includes('جاتوة'), 'Sale-15 must not contain جاتوه');
     } else {
       assert.ok(!pm.ingredients.includes('عصير بخيرة'), `${pm.code} must not contain عصير بخيرة`);
     }

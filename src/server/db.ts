@@ -617,21 +617,23 @@ export const db = {
           return dbMeals
             .filter((m: any) => includeSecret || m.isActive !== false)
             .map((m: any) => {
-              const meal: Meal = {
+              const baseMeal: Meal = {
                 id: m.id,
                 code: m.code,
                 name: m.name,
                 category: m.category,
                 ingredients: m.ingredients,
                 distributorPrice: m.distributorPrice,
-                factoryPrice: includeSecret ? m.factoryPrice : undefined,
                 hasJuice: m.hasJuice,
                 isActive: m.isActive,
                 image: m.image || undefined,
                 version: m.version,
                 updatedAt: m.updatedAt.toISOString(),
               };
-              return meal;
+              if (includeSecret) {
+                baseMeal.factoryPrice = m.factoryPrice;
+              }
+              return baseMeal;
             });
         }
       } catch (err) {
