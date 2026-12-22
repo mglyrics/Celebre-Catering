@@ -619,11 +619,12 @@ export function generateMenuPdfHtml(meals: Meal[], autoPrint: boolean = false): 
     </section>
 
     <section class="policy-box">
-      <h3>إرشادات الطلب وتعديل المشروبات</h3>
+      <h3>إرشادات الطلب والإشتراطات</h3>
       <ul>
         <li><strong>الأسعار المعلنة:</strong> جميع الأسعار الظاهرة هي <strong>أسعار الموزع الرسمية بالجنيه المصري</strong>.</li>
         <li><strong>تعديل المشروبات:</strong> حذف العصير دون بديل يخصم <strong>5 جنيه مصري</strong> من سعر الوجبة، واستبدال العصير بكانز يضيف <strong>12 جنيه مصري</strong> صافي لكل وجبة.</li>
         <li><strong>التعبئة والجودة:</strong> تُعبأ الوجبات في العلبة البيضاء الرسمية المعتمدة من CÉLÈBRE مع الالتزام الحرفي بالمكونات المذكورة لكل كود.</li>
+        <li><strong style="color: #7A0C2E;">سياسة الإرجاع:</strong> <strong style="color: #7A0C2E;">لا إرجاع للمنتجات.</strong></li>
       </ul>
     </section>
 

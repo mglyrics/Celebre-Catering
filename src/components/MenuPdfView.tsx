@@ -197,7 +197,7 @@ export const MenuPdfView: React.FC<MenuPdfViewProps> = ({ isOpen, onClose, meals
             {/* Policy Notes */}
             <div className="mt-6 p-4 bg-[#FAF8F5] rounded-2xl border border-[#C59B27] space-y-1.5 text-xs">
               <h4 className="font-extrabold text-sm text-[#7A0C2E]">
-                إرشادات الطلب وتعديل المشروبات:
+                إرشادات الطلب والإشتراطات:
               </h4>
               <ul className="space-y-1 text-slate-700 leading-relaxed list-disc list-inside">
                 <li>
@@ -208,6 +208,9 @@ export const MenuPdfView: React.FC<MenuPdfViewProps> = ({ isOpen, onClose, meals
                 </li>
                 <li>
                   <strong>المكونات المعتمدة:</strong> تجهيز محتويات كل وجبة حرفيًا طبقًا لكود العرض.
+                </li>
+                <li className="text-[#7A0C2E] font-bold">
+                  <strong>سياسة الإرجاع:</strong> لا إرجاع للمنتجات.
                 </li>
               </ul>
             </div>
