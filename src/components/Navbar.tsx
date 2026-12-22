@@ -45,14 +45,15 @@ export const Navbar: React.FC<NavbarProps> = ({
             }}
             className="flex items-center gap-3 group"
           >
-            <div className="relative w-14 h-14 sm:w-16 sm:h-16 flex-shrink-0">
+            <div className="relative w-14 h-14 sm:w-16 sm:h-16 flex-shrink-0 rounded-full overflow-hidden bg-[#FAF8F5] ring-1 ring-[#E5D7B7] shadow-xs">
               <img
                 src={CELEBRE_CONFIG.logoUrl}
-                alt="شعار سيليبري كاترينج"
+                alt="شعار CÉLÈBRE على الطبق الصيني الأبيض المعتمد"
                 width={64}
                 height={64}
                 decoding="async"
-                className="w-full h-full object-contain filter drop-shadow-sm transition-transform duration-300 group-hover:scale-105"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"
               />
             </div>
             <div className="flex flex-col">

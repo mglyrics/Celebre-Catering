@@ -20,10 +20,24 @@ export const Hero: React.FC<HeroProps> = ({ onOpenBooking, onOpenPdfMenu }) => {
           {/* Right column (Text & CTAs in RTL) */}
           <div className="lg:col-span-7 space-y-6 text-center lg:text-right">
             
-            {/* Tag badge */}
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#7A0C2E]/10 text-[#7A0C2E] text-sm font-bold border border-[#7A0C2E]/20 shadow-xs">
-              <Sparkles className="w-4 h-4 text-[#C59B27]" />
-              <span>الريادة في كاترينج الأفراح والمؤتمرات الكبرى بمصر</span>
+            {/* Approved Brand Plate Emblem & Tag Badge */}
+            <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4">
+              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden bg-[#FAF8F5] ring-2 ring-[#DFC066]/70 shadow-md flex-shrink-0">
+                <img
+                  src={CELEBRE_CONFIG.logoUrl}
+                  alt="الطبق الصيني الأبيض المعتمد بشعار CÉLÈBRE"
+                  width={112}
+                  height={112}
+                  fetchPriority="high"
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#7A0C2E]/10 text-[#7A0C2E] text-sm font-bold border border-[#7A0C2E]/20 shadow-xs">
+                <Sparkles className="w-4 h-4 text-[#C59B27]" />
+                <span>الريادة في كاترينج الأفراح والمؤتمرات الكبرى بمصر</span>
+              </div>
             </div>
 
             {/* Tagline & Main heading */}

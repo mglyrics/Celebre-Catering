@@ -1868,8 +1868,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <Menu className="w-5 h-5 text-[#DFC066]" />
               </button>
             )}
-            <div className="w-8 h-8 rounded-lg bg-white p-0.5 shadow-xs shrink-0">
-              <img src={CELEBRE_CONFIG.logoUrl} alt="Celebre" className="w-full h-full object-contain" />
+            <div className="w-9 h-9 rounded-full bg-[#FAF8F5] overflow-hidden ring-1 ring-[#DFC066]/60 shadow-xs shrink-0">
+              <img src={CELEBRE_CONFIG.logoUrl} alt="CÉLÈBRE" referrerPolicy="no-referrer" className="w-full h-full object-contain" />
             </div>
             <div className="min-w-0">
               <h3 className="font-extrabold text-xs sm:text-base lg:text-lg flex items-center gap-1.5 sm:gap-2 truncate">
@@ -3919,15 +3919,42 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <span className="font-bold text-slate-700 block text-[11px]">
                           تفاصيل الطلب ({fo.items.length} {fo.items.length > 1 ? 'أصناف' : 'صنف'}):
                         </span>
-                        {fo.items.map((it, idx) => (
-                          <div key={idx} className="border-b border-slate-200/60 pb-1.5 last:border-none">
-                            <div className="flex justify-between font-bold text-slate-900">
-                              <span>• {!it.mealName || it.mealName === it.mealCode ? it.mealCode : `${it.mealName} (${it.mealCode})`} - {it.quantity} وجبة</span>
-                              <span className="text-[#7A0C2E]">{it.specialInstructions}</span>
+                        {fo.items.map((it, idx) => {
+                          const norm = (s?: string) => (s || '').replace(/\s+/g, ' ').trim();
+                          const matchedMeal = meals.find(m => m.code === it.mealCode);
+                          const isExactMatch = matchedMeal && (!it.ingredients || norm(it.ingredients) === norm(matchedMeal.ingredients));
+                          const imgSrc = isExactMatch && matchedMeal?.image?.trim() ? matchedMeal.image : '';
+                          return (
+                            <div key={idx} className="border-b border-slate-200/60 pb-2 last:border-none flex items-start gap-2.5">
+                              <div className="w-16 sm:w-20 aspect-4/3 rounded-lg overflow-hidden bg-white border border-[#E5D7B7] shrink-0">
+                                {imgSrc ? (
+                                  <img
+                                    src={imgSrc}
+                                    alt={`وجبة ${it.mealCode}`}
+                                    loading="lazy"
+                                    decoding="async"
+                                    referrerPolicy="no-referrer"
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="w-full h-full flex flex-col items-center justify-center p-1 text-center bg-amber-50 text-amber-900">
+                                    <span className="font-mono font-black text-[9px] text-[#7A0C2E]">{it.mealCode}</span>
+                                    <span className="text-[8px] font-bold leading-tight mt-0.5">
+                                      {matchedMeal && !isExactMatch ? 'عرض تاريخي' : 'بدون صورة'}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap justify-between gap-1 font-bold text-slate-900">
+                                  <span>• {!it.mealName || it.mealName === it.mealCode ? it.mealCode : `${it.mealName} (${it.mealCode})`} - {it.quantity} وجبة</span>
+                                  <span className="text-[#7A0C2E]">{it.specialInstructions}</span>
+                                </div>
+                                <p className="text-[11px] text-slate-600 mt-0.5">{it.ingredients}</p>
+                              </div>
                             </div>
-                            <p className="text-[11px] text-slate-600 mt-0.5">{it.ingredients}</p>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
 
                       {customOrderNote && (
@@ -4058,7 +4085,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div className="flex items-center justify-between">
                   <div>
                     <h4 className="font-bold text-slate-800 text-sm">
-                      القائمة المركزية للوجبات الـ18 (Central Meals Catalog)
+                      القائمة المركزية للوجبات الـ{meals.length} (Central Meals Catalog)
                     </h4>
                     <p className="text-xs text-slate-500">
                       تحديث أسعار الموزع وسعر المصنع السري وحالة التفعيل. لا تتأثر الحجوزات السابقة بالتحديث وتظل محتفظة بالأسعار التاريخية وقت إنشائها.
@@ -4066,9 +4093,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
+                {meals.some((m) => m.isActive && (!m.image || !m.image.trim())) && (
+                  <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold">
+                    تنبيه للإدارة: توجد وجبات مفعلة ينقصها ربط صورة معتمدة ({meals.filter((m) => m.isActive && (!m.image || !m.image.trim())).map((m) => m.code).join('، ')}). لن يتم استبدالها بصور غير مطابقة في الموقع أو ملف PDF.
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {meals.map(m => (
                     <div key={m.id} className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs space-y-3">
+                      <div className="aspect-4/3 w-full rounded-xl overflow-hidden bg-[#FAF8F5] border border-[#E5D7B7]">
+                        {m.image && m.image.trim() ? (
+                          <img
+                            src={m.image}
+                            alt={`صورة ${m.code}`}
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center bg-amber-50 text-amber-900">
+                            <span className="font-mono font-black text-xs text-[#7A0C2E]">{m.code}</span>
+                            <span className="text-[11px] font-bold mt-1">تنبيه: ينقص هذا العرض صورة</span>
+                          </div>
+                        )}
+                      </div>
+
                       <div className="flex items-center justify-between border-b pb-2">
                         <span className="font-mono font-bold text-sm text-[#7A0C2E] bg-[#FAF8F5] px-2 py-0.5 rounded border border-[#EBDDC3]">
                           {m.code}
@@ -5916,15 +5966,41 @@ APP_URL="https://celebre-eg.com"`}
                   <span className="font-bold text-slate-800">تفاصيل الطلب ({printingFactoryOrder.items.length} {printingFactoryOrder.items.length > 1 ? 'أصناف' : 'صنف'}):</span>
                   <span className="font-bold text-[#7A0C2E]">الإجمالي: {totalBoxes} بوكس</span>
                 </div>
-                {printingFactoryOrder.items.map((it, idx) => (
-                  <div key={idx} className="p-2.5 bg-slate-50 rounded-lg border">
-                    <div className="flex justify-between font-bold">
-                      <span>• {!it.mealName || it.mealName === it.mealCode ? it.mealCode : `${it.mealName} (${it.mealCode})`} — {it.quantity} بوكس</span>
-                      <span className="text-[#7A0C2E]">{it.specialInstructions}</span>
+                {printingFactoryOrder.items.map((it, idx) => {
+                  const norm = (s?: string) => (s || '').replace(/\s+/g, ' ').trim();
+                  const matchedMeal = meals.find(m => m.code === it.mealCode);
+                  const isExactMatch = matchedMeal && (!it.ingredients || norm(it.ingredients) === norm(matchedMeal.ingredients));
+                  const imgSrc = isExactMatch && matchedMeal?.image?.trim() ? matchedMeal.image : '';
+                  return (
+                    <div key={idx} className="p-2.5 bg-slate-50 rounded-lg border flex items-start gap-2.5">
+                      <div className="w-20 aspect-4/3 rounded-lg overflow-hidden bg-white border border-[#E5D7B7] shrink-0">
+                        {imgSrc ? (
+                          <img
+                            src={imgSrc}
+                            alt={`وجبة ${it.mealCode}`}
+                            decoding="async"
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex flex-col items-center justify-center p-1 text-center bg-amber-50 text-amber-900">
+                            <span className="font-mono font-black text-[9px] text-[#7A0C2E]">{it.mealCode}</span>
+                            <span className="text-[8px] font-bold leading-tight mt-0.5">
+                              {matchedMeal && !isExactMatch ? 'عرض تاريخي' : 'بدون صورة'}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap justify-between gap-1 font-bold">
+                          <span>• {!it.mealName || it.mealName === it.mealCode ? it.mealCode : `${it.mealName} (${it.mealCode})`} — {it.quantity} بوكس</span>
+                          <span className="text-[#7A0C2E]">{it.specialInstructions}</span>
+                        </div>
+                        <p className="text-[11px] text-slate-700 mt-1">{it.ingredients}</p>
+                      </div>
                     </div>
-                    <p className="text-[11px] text-slate-700 mt-1">{it.ingredients}</p>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {customOrderNote && (
@@ -6078,13 +6154,38 @@ APP_URL="https://celebre-eg.com"`}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {factoryPreviewData.items.map((it: any, idx: number) => (
+                      {factoryPreviewData.items.map((it: any, idx: number) => {
+                        const norm = (s?: string) => (s || '').replace(/\s+/g, ' ').trim();
+                        const matchedMeal = meals.find(m => m.code === it.mealCode);
+                        const isExactMatch = matchedMeal && (!it.ingredients || norm(it.ingredients) === norm(matchedMeal.ingredients));
+                        const imgSrc = isExactMatch && matchedMeal?.image?.trim() ? matchedMeal.image : '';
+                        return (
                         <tr key={idx} className="hover:bg-slate-50">
                           <td className="p-2.5">
-                            <span className="font-mono font-bold text-[#7A0C2E]">{it.mealCode}</span>
-                            {it.mealName && it.mealName !== it.mealCode && (
-                              <span className="block text-[11px] text-slate-500">{it.mealName}</span>
-                            )}
+                            <div className="flex items-center gap-2">
+                              <div className="w-14 aspect-4/3 rounded-lg overflow-hidden bg-[#F4EFE4] border border-[#E5D7B7] shrink-0">
+                                {imgSrc ? (
+                                  <img
+                                    src={imgSrc}
+                                    alt={`وجبة ${it.mealCode}`}
+                                    loading="lazy"
+                                    decoding="async"
+                                    referrerPolicy="no-referrer"
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="w-full h-full flex items-center justify-center bg-amber-50 text-[8px] font-bold text-[#7A0C2E] text-center p-0.5">
+                                    {matchedMeal && !isExactMatch ? 'تاريخي' : it.mealCode}
+                                  </div>
+                                )}
+                              </div>
+                              <div>
+                                <span className="font-mono font-bold text-[#7A0C2E]">{it.mealCode}</span>
+                                {it.mealName && it.mealName !== it.mealCode && (
+                                  <span className="block text-[11px] text-slate-500">{it.mealName}</span>
+                                )}
+                              </div>
+                            </div>
                           </td>
                           <td className="p-2.5">
                             <strong className="text-slate-800">{it.quantity} بوكس</strong>
@@ -6097,7 +6198,8 @@ APP_URL="https://celebre-eg.com"`}
                             {it.totalFactoryPrice} ج
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -7282,7 +7384,27 @@ APP_URL="https://celebre-eg.com"`}
                   return (
                     <div key={idx} className="p-3 bg-[#FAF8F5] rounded-xl border border-slate-200 space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+                        <div className="flex items-center gap-2 flex-1 min-w-[220px]">
+                          {(() => {
+                            const selectedMealObj = meals.find(m => m.code === it.mealCode);
+                            return (
+                              <div className="w-14 aspect-4/3 rounded-lg overflow-hidden bg-white border border-[#E5D7B7] shrink-0">
+                                {selectedMealObj?.image?.trim() ? (
+                                  <img
+                                    src={selectedMealObj.image}
+                                    alt={`وجبة ${it.mealCode}`}
+                                    loading="lazy"
+                                    referrerPolicy="no-referrer"
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="w-full h-full flex items-center justify-center bg-amber-50 text-[9px] font-bold text-[#7A0C2E]">
+                                    {it.mealCode}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
                           <select
                             value={it.mealCode}
                             onChange={(e) => {

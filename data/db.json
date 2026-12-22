@@ -38,9 +38,9 @@
       "factoryPrice": 32,
       "hasJuice": true,
       "isActive": true,
-      "image": "",
-      "version": 2,
-      "updatedAt": "2026-12-22T16:10:43.200Z"
+      "image": "/assets/meals/sale-03.jpg",
+      "version": 3,
+      "updatedAt": "2026-12-22T16:20:16.918Z"
     },
     {
       "id": "meal-2026-Sale-04",
@@ -66,9 +66,9 @@
       "factoryPrice": 36,
       "hasJuice": true,
       "isActive": true,
-      "image": "",
-      "version": 2,
-      "updatedAt": "2026-12-22T16:10:43.200Z"
+      "image": "/assets/meals/sale-05.jpg",
+      "version": 3,
+      "updatedAt": "2026-12-22T16:20:16.918Z"
     },
     {
       "id": "meal-2026-Sale-06",
@@ -80,9 +80,9 @@
       "factoryPrice": 37,
       "hasJuice": true,
       "isActive": true,
-      "image": "",
-      "version": 2,
-      "updatedAt": "2026-12-22T16:10:43.200Z"
+      "image": "/assets/meals/sale-06.jpg",
+      "version": 3,
+      "updatedAt": "2026-12-22T16:20:16.918Z"
     },
     {
       "id": "meal-2026-Sale-07",
@@ -94,9 +94,9 @@
       "factoryPrice": 37,
       "hasJuice": true,
       "isActive": true,
-      "image": "",
-      "version": 2,
-      "updatedAt": "2026-12-22T16:10:43.200Z"
+      "image": "/assets/meals/sale-07.jpg",
+      "version": 3,
+      "updatedAt": "2026-12-22T16:20:16.918Z"
     },
     {
       "id": "meal-2026-Sale-08",
@@ -122,9 +122,9 @@
       "factoryPrice": 40,
       "hasJuice": true,
       "isActive": true,
-      "image": "",
-      "version": 2,
-      "updatedAt": "2026-12-22T16:10:43.200Z"
+      "image": "/assets/meals/sale-09.jpg",
+      "version": 3,
+      "updatedAt": "2026-12-22T16:20:16.918Z"
     },
     {
       "id": "meal-2026-Sale-10",
@@ -136,9 +136,9 @@
       "factoryPrice": 42,
       "hasJuice": true,
       "isActive": true,
-      "image": "",
-      "version": 2,
-      "updatedAt": "2026-12-22T16:10:43.200Z"
+      "image": "/assets/meals/sale-10.jpg",
+      "version": 3,
+      "updatedAt": "2026-12-22T16:20:16.918Z"
     },
     {
       "id": "meal-2026-Sale-11",
@@ -150,9 +150,9 @@
       "factoryPrice": 42,
       "hasJuice": true,
       "isActive": true,
-      "image": "",
-      "version": 2,
-      "updatedAt": "2026-12-22T16:10:43.200Z"
+      "image": "/assets/meals/sale-11.jpg",
+      "version": 3,
+      "updatedAt": "2026-12-22T16:37:03.555Z"
     },
     {
       "id": "meal-2026-Sale-12",
@@ -164,9 +164,9 @@
       "factoryPrice": 44,
       "hasJuice": true,
       "isActive": true,
-      "image": "",
-      "version": 2,
-      "updatedAt": "2026-12-22T16:10:43.200Z"
+      "image": "/assets/meals/sale-12.jpg",
+      "version": 3,
+      "updatedAt": "2026-12-22T16:44:18.880Z"
     },
     {
       "id": "meal-2026-Sale-13",
@@ -178,9 +178,9 @@
       "factoryPrice": 45,
       "hasJuice": true,
       "isActive": true,
-      "image": "",
-      "version": 2,
-      "updatedAt": "2026-12-22T16:10:43.200Z"
+      "image": "/assets/meals/sale-13.jpg",
+      "version": 3,
+      "updatedAt": "2026-12-22T16:37:03.555Z"
     },
     {
       "id": "meal-2026-Sale-14",
@@ -192,9 +192,9 @@
       "factoryPrice": 45,
       "hasJuice": true,
       "isActive": true,
-      "image": "",
-      "version": 2,
-      "updatedAt": "2026-12-22T16:10:43.200Z"
+      "image": "/assets/meals/sale-14.jpg",
+      "version": 3,
+      "updatedAt": "2026-12-22T16:37:03.555Z"
     },
     {
       "id": "meal-2026-Sale-15",
@@ -220,9 +220,9 @@
       "factoryPrice": 46,
       "hasJuice": true,
       "isActive": true,
-      "image": "",
-      "version": 2,
-      "updatedAt": "2026-12-22T16:10:43.200Z"
+      "image": "/assets/meals/sale-16.jpg",
+      "version": 3,
+      "updatedAt": "2026-12-22T16:37:03.555Z"
     },
     {
       "id": "meal-2026-Sale-17",
@@ -234,9 +234,9 @@
       "factoryPrice": 49,
       "hasJuice": true,
       "isActive": true,
-      "image": "",
-      "version": 2,
-      "updatedAt": "2026-12-22T16:10:43.200Z"
+      "image": "/assets/meals/sale-17.jpg",
+      "version": 3,
+      "updatedAt": "2026-12-22T16:37:03.555Z"
     },
     {
       "id": "meal-2026-Sale-18",
@@ -248,9 +248,9 @@
       "factoryPrice": 53,
       "hasJuice": true,
       "isActive": true,
-      "image": "",
-      "version": 2,
-      "updatedAt": "2026-12-22T16:10:43.200Z"
+      "image": "/assets/meals/sale-18.jpg",
+      "version": 3,
+      "updatedAt": "2026-12-22T16:44:18.880Z"
     },
     {
       "id": "meal-2026-Sale-19",
@@ -262,9 +262,9 @@
       "factoryPrice": 53,
       "hasJuice": true,
       "isActive": true,
-      "image": "",
-      "version": 2,
-      "updatedAt": "2026-12-22T16:10:43.200Z"
+      "image": "/assets/meals/sale-19.jpg",
+      "version": 3,
+      "updatedAt": "2026-12-22T16:44:18.880Z"
     },
     {
       "id": "meal-2026-Sale-20",

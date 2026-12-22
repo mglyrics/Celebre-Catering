@@ -470,26 +470,44 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
                     className="p-4 bg-[#FAF8F5] rounded-2xl border border-[#E8DCC0] space-y-3"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-black text-xs text-[#7A0C2E] bg-white px-2 py-0.5 rounded border border-[#EBDDC3]">
-                            {item.meal.code}
-                          </span>
-                          {item.meal.name && item.meal.name !== item.meal.code && (
-                            <span className="font-bold text-sm text-slate-800">
-                              {item.meal.name}
-                            </span>
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
+                        <div className="w-24 sm:w-28 aspect-4/3 rounded-xl overflow-hidden bg-[#F4EFE4] border border-[#E5D7B7] shrink-0">
+                          {item.meal.image && item.meal.image.trim() ? (
+                            <img
+                              src={item.meal.image}
+                              alt={`وجبة ${item.meal.code}`}
+                              loading="lazy"
+                              decoding="async"
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center p-1 text-center bg-amber-50 text-amber-900">
+                              <span className="font-mono font-black text-[10px] text-[#7A0C2E]">{item.meal.code}</span>
+                            </div>
                           )}
                         </div>
-                        <p className="text-xs text-slate-600 mt-1">
-                          {item.meal.ingredients}
-                        </p>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-black text-xs text-[#7A0C2E] bg-white px-2 py-0.5 rounded border border-[#EBDDC3]">
+                              {item.meal.code}
+                            </span>
+                            {item.meal.name && item.meal.name !== item.meal.code && (
+                              <span className="font-bold text-sm text-slate-800">
+                                {item.meal.name}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                            {item.meal.ingredients}
+                          </p>
+                        </div>
                       </div>
 
                       {cartItems.length > 1 && (
                         <button
                           onClick={() => handleRemoveItem(idx)}
-                          className="text-slate-400 hover:text-red-600 p-1 rounded-md"
+                          className="text-slate-400 hover:text-red-600 p-1 rounded-md shrink-0"
                           title="حذف هذه الوجبة"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -827,10 +845,30 @@ export const BookingWizard: React.FC<BookingWizardProps> = ({
                   <tbody className="divide-y divide-slate-100">
                     {calculations.breakdown.map((item, idx) => (
                       <tr key={idx} className="hover:bg-slate-50">
-                        <td className="p-2.5 font-mono font-bold text-[#7A0C2E]">
-                          {item.meal.code}
+                        <td className="p-2.5">
+                          <div className="flex items-center gap-2">
+                            <div className="w-14 aspect-4/3 rounded-lg overflow-hidden bg-[#F4EFE4] border border-[#E5D7B7] shrink-0">
+                              {item.meal.image && item.meal.image.trim() ? (
+                                <img
+                                  src={item.meal.image}
+                                  alt={`وجبة ${item.meal.code}`}
+                                  loading="lazy"
+                                  decoding="async"
+                                  referrerPolicy="no-referrer"
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center bg-amber-50 text-[9px] font-bold text-[#7A0C2E]">
+                                  {item.meal.code}
+                                </div>
+                              )}
+                            </div>
+                            <span className="font-mono font-bold text-[#7A0C2E] whitespace-nowrap">
+                              {item.meal.code}
+                            </span>
+                          </div>
                         </td>
-                        <td className="p-2.5 font-bold">
+                        <td className="p-2.5 font-bold whitespace-nowrap">
                           {item.quantity} بوكس
                         </td>
                         <td className="p-2.5 text-slate-600">

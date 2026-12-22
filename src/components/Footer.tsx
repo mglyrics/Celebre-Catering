@@ -27,14 +27,15 @@ export const Footer: React.FC<FooterProps> = ({
           {/* Brand & Tagline */}
           <div className="md:col-span-2 space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 bg-white rounded-xl p-1 shadow-xs">
+              <div className="w-14 h-14 bg-[#FAF8F5] rounded-full overflow-hidden ring-1 ring-[#DFC066]/60 shadow-xs shrink-0">
                 <img
                   src={CELEBRE_CONFIG.logoUrl}
-                  alt="شعار سيليبري كاترينج"
-                  width={48}
-                  height={48}
+                  alt="شعار CÉLÈBRE على الطبق الصيني الأبيض المعتمد"
+                  width={56}
+                  height={56}
                   loading="lazy"
                   decoding="async"
+                  referrerPolicy="no-referrer"
                   className="w-full h-full object-contain"
                 />
               </div>

@@ -406,7 +406,7 @@ export function generateBookingPdfHtml(booking: Booking, autoPrint: boolean = fa
     <!-- Header -->
     <div class="header">
       <div style="display: flex; align-items: center; gap: 10px;">
-        <img src="${CELEBRE_CONFIG.logoUrl}" alt="Celebre Catering Logo" style="height: 46px; width: auto; object-fit: contain;" />
+        <img src="${CELEBRE_CONFIG.logoUrl}" alt="CÉLÈBRE Catering Logo" style="height: 54px; width: 54px; object-fit: contain; border-radius: 9999px; background: #FAF8F5; border: 1px solid #E5D7B7;" />
         <div>
           <div class="brand-title">CÉLÈBRE CATERING</div>
           <div class="brand-sub">كل مناسبة.. أحلى مع سيليبري | كاترينج المناسبات والأفراح</div>

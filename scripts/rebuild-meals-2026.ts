@@ -99,11 +99,18 @@ async function main() {
         throw new Error(`Post-rebuild meal count verification failed: count=${count}, inserted=${inserted.count}`);
       }
 
-      // 4. Record audit log entry
-      await tx.auditLog.create({
-        data: {
+      // 4. Record audit log entry with shared idempotency marker ID
+      await tx.auditLog.upsert({
+        where: { id: 'sys-catalog-rebuild-2026-v2' },
+        update: {
+          action: 'CATALOG_REBUILD_2026_V2_APPLIED',
+          performedBy: 'rebuild-meals-2026',
+          details: `Deleted ${deleted.count} old meal records and inserted ${inserted.count} official 2026 meals (Sale-01 to Sale-20) in a single atomic transaction.`,
+        },
+        create: {
+          id: 'sys-catalog-rebuild-2026-v2',
           bookingCode: 'SYSTEM',
-          action: 'إعادة بناء قاعدة بيانات الوجبات بالكامل – 2026',
+          action: 'CATALOG_REBUILD_2026_V2_APPLIED',
           performedBy: 'rebuild-meals-2026',
           details: `Deleted ${deleted.count} old meal records and inserted ${inserted.count} official 2026 meals (Sale-01 to Sale-20) in a single atomic transaction.`,
         },

@@ -31,7 +31,7 @@ function renderSharedHeaderHtml(): string {
       </div>
       <div style="max-width:1200px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
         <a href="/" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:#7A0C2E;font-weight:900;font-size:20px;">
-          <img src="${CELEBRE_CONFIG.logoUrl}" alt="شعار سيليبري كاترينج" width="48" height="48" style="object-fit:contain;" />
+          <img src="${CELEBRE_CONFIG.logoUrl}" alt="شعار CÉLÈBRE على الطبق الصيني الأبيض المعتمد" width="52" height="52" style="object-fit:contain;border-radius:9999px;background:#FAF8F5;border:1px solid #E5D7B7;" />
           <span>CÉLÈBRE CATERING</span>
         </a>
         <nav aria-label="التنقل الرئيسي" style="display:flex;flex-wrap:wrap;gap:16px;font-size:14px;font-weight:700;">

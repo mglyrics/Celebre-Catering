@@ -233,6 +233,9 @@ function isSchemaMismatchError(err: any): boolean {
 
 let isPrismaConnected = false;
 const databaseUrl = process.env.DATABASE_URL;
+const CATALOG_2026_MARKER_ID = 'sys-catalog-rebuild-2026-v2';
+let catalog2026Migrated = false;
+let catalog2026Promise: Promise<void> | null = null;
 
 // Lazy connection check helper (never blocks module evaluation during cold-start)
 export async function ensurePrismaConnected(): Promise<boolean> {
@@ -606,9 +609,86 @@ export const db = {
     return isPrismaConnected || !!databaseUrl;
   },
 
+  async ensureCatalog2026Migrated(): Promise<void> {
+    if (!databaseUrl || catalog2026Migrated) return;
+    if (catalog2026Promise) {
+      await catalog2026Promise;
+      return;
+    }
+
+    catalog2026Promise = (async () => {
+      try {
+        const existingMarker = await prisma.auditLog.findUnique({
+          where: { id: CATALOG_2026_MARKER_ID },
+          select: { id: true },
+        });
+        if (existingMarker) {
+          catalog2026Migrated = true;
+          return;
+        }
+
+        const result = await prisma.$transaction(async (tx) => {
+          // Insert idempotency marker first so concurrent serverless instances race safely via PK uniqueness
+          await tx.auditLog.create({
+            data: {
+              id: CATALOG_2026_MARKER_ID,
+              bookingCode: 'SYSTEM',
+              action: 'CATALOG_REBUILD_2026_V2_APPLIED',
+              performedBy: 'auto-migration',
+              details: `Atomic rebuild of meals table to ${INITIAL_MEALS.length} official 2026 offers (Sale-01 to Sale-20) with unique porcelain-plate images.`,
+            },
+          });
+
+          const deleted = await tx.meal.deleteMany({});
+          const inserted = await tx.meal.createMany({
+            data: INITIAL_MEALS.map((m) => ({
+              id: `meal-2026-${m.code}`,
+              code: m.code,
+              name: m.name,
+              category: m.category,
+              ingredients: m.ingredients,
+              distributorPrice: m.distributorPrice,
+              factoryPrice: m.factoryPrice ?? 0,
+              hasJuice: m.hasJuice,
+              isActive: true,
+              image: m.image ?? null,
+              version: 1,
+            })),
+          });
+
+          const finalCount = await tx.meal.count();
+          if (finalCount !== INITIAL_MEALS.length || inserted.count !== INITIAL_MEALS.length) {
+            throw new Error(
+              `Auto-migration meal count mismatch: finalCount=${finalCount}, inserted=${inserted.count}`
+            );
+          }
+
+          return { deletedCount: deleted.count, insertedCount: inserted.count };
+        });
+
+        catalog2026Migrated = true;
+        console.log(
+          `[DB] Auto-migrated PostgreSQL meals catalog: deleted ${result.deletedCount} legacy meals, inserted ${result.insertedCount} official 2026 offers.`
+        );
+      } catch (err: any) {
+        if (err?.code === 'P2002') {
+          // Another serverless instance already won the race and applied the migration
+          catalog2026Migrated = true;
+          return;
+        }
+        logServerError(err, 'DB.EnsureCatalog2026Migrated');
+        console.warn('[DB] Auto-migration deferred (will retry):', err?.message || err);
+        catalog2026Promise = null;
+      }
+    })();
+
+    await catalog2026Promise;
+  },
+
   async getMeals(includeSecret = false): Promise<Meal[]> {
     if (databaseUrl) {
       try {
+        await this.ensureCatalog2026Migrated();
         const dbMeals = await prisma.meal.findMany({
           orderBy: { code: 'asc' },
         });

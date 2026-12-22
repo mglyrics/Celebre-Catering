@@ -32,7 +32,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 32,
     hasJuice: true,
     isActive: true,
-    image: '',
+    image: '/assets/meals/sale-03.jpg',
   },
   {
     code: 'Sale-04',
@@ -54,7 +54,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 36,
     hasJuice: true,
     isActive: true,
-    image: '',
+    image: '/assets/meals/sale-05.jpg',
   },
   {
     code: 'Sale-06',
@@ -65,7 +65,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 37,
     hasJuice: true,
     isActive: true,
-    image: '',
+    image: '/assets/meals/sale-06.jpg',
   },
   {
     code: 'Sale-07',
@@ -76,7 +76,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 37,
     hasJuice: true,
     isActive: true,
-    image: '',
+    image: '/assets/meals/sale-07.jpg',
   },
   {
     code: 'Sale-08',
@@ -98,7 +98,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 40,
     hasJuice: true,
     isActive: true,
-    image: '',
+    image: '/assets/meals/sale-09.jpg',
   },
   {
     code: 'Sale-10',
@@ -109,7 +109,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 42,
     hasJuice: true,
     isActive: true,
-    image: '',
+    image: '/assets/meals/sale-10.jpg',
   },
   {
     code: 'Sale-11',
@@ -120,7 +120,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 42,
     hasJuice: true,
     isActive: true,
-    image: '',
+    image: '/assets/meals/sale-11.jpg',
   },
   {
     code: 'Sale-12',
@@ -131,7 +131,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 44,
     hasJuice: true,
     isActive: true,
-    image: '',
+    image: '/assets/meals/sale-12.jpg',
   },
   {
     code: 'Sale-13',
@@ -142,7 +142,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 45,
     hasJuice: true,
     isActive: true,
-    image: '',
+    image: '/assets/meals/sale-13.jpg',
   },
   {
     code: 'Sale-14',
@@ -153,7 +153,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 45,
     hasJuice: true,
     isActive: true,
-    image: '',
+    image: '/assets/meals/sale-14.jpg',
   },
   {
     code: 'Sale-15',
@@ -175,7 +175,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 46,
     hasJuice: true,
     isActive: true,
-    image: '',
+    image: '/assets/meals/sale-16.jpg',
   },
   {
     code: 'Sale-17',
@@ -186,7 +186,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 49,
     hasJuice: true,
     isActive: true,
-    image: '',
+    image: '/assets/meals/sale-17.jpg',
   },
   {
     code: 'Sale-18',
@@ -197,7 +197,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 53,
     hasJuice: true,
     isActive: true,
-    image: '',
+    image: '/assets/meals/sale-18.jpg',
   },
   {
     code: 'Sale-19',
@@ -208,7 +208,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 53,
     hasJuice: true,
     isActive: true,
-    image: '',
+    image: '/assets/meals/sale-19.jpg',
   },
   {
     code: 'Sale-20',
@@ -247,7 +247,7 @@ export const CELEBRE_CONFIG = {
   phoneFormatted: '0128 448 4868',
   whatsappNumber: '201284484868',
   domain: 'https://celebre-eg.com',
-  logoUrl: '/assets/aistudio/file_00000000d54881f4a6381c9836766eb2_a5413292.png',
+  logoUrl: '/assets/brand/celebre-plate-logo.jpg',
   boxImage: '/assets/aistudio/________________69afd9d6.jpg',
   socials: {
     facebook: 'https://www.facebook.com/celebre.catering',
