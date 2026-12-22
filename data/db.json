@@ -201,14 +201,14 @@
       "code": "Sale-15",
       "name": "Sale-15",
       "category": "standard",
-      "ingredients": "سندوتش بتي بان كفتة مشوية ع الفحم + سندوتش بتي بان فراخ بانية + عصير بخيرة + شوكة ومنديل",
+      "ingredients": "بتي بان كفتة مشوية + بتي بان تركي مدخن/لانشون + بتي بان جبنة رومي + عصير بخيرة + شوكة ومنديل",
       "distributorPrice": 60,
       "factoryPrice": 45,
       "hasJuice": true,
       "isActive": true,
       "image": "/assets/aistudio/________________7b046020.jpg",
       "version": 1,
-      "updatedAt": "2026-12-22T13:30:55.156Z"
+      "updatedAt": "2026-12-22T14:21:02.773Z"
     },
     {
       "id": "meal-v2-Sale-16",

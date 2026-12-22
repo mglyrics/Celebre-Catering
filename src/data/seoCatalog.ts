@@ -21,7 +21,7 @@ export const MEAL_SLUGS: Record<string, string> = {
   'Sale-12': 'sale-12-gateau-french-roumi-pastrami',
   'Sale-13': 'sale-13-gateau-pane-baladi-roumi-petit-pain',
   'Sale-14': 'sale-14-gateau-kofta-roumi-petit-pain',
-  'Sale-15': 'sale-15-petit-pain-charcoal-kofta-chicken-pane',
+  'Sale-15': 'sale-15-petit-pain-kofta-turkey-luncheon-roumi',
   'Sale-16': 'sale-16-gateau-french-roumi-smoked-turkey',
   'Sale-17': 'sale-17-gateau-pane-baladi-kofta-petit-pain',
   'Sale-18': 'sale-18-gateau-french-pane-roumi',

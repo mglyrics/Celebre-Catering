@@ -159,7 +159,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     code: 'Sale-15',
     name: 'Sale-15',
     category: 'standard',
-    ingredients: 'سندوتش بتي بان كفتة مشوية ع الفحم + سندوتش بتي بان فراخ بانية + عصير بخيرة + شوكة ومنديل',
+    ingredients: 'بتي بان كفتة مشوية + بتي بان تركي مدخن/لانشون + بتي بان جبنة رومي + عصير بخيرة + شوكة ومنديل',
     distributorPrice: 60,
     factoryPrice: 45,
     hasJuice: true,
