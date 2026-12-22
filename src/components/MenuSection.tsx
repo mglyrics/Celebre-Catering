@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Meal, DrinkModification } from '../types';
+import { CELEBRE_CONFIG } from '../data/defaultMeals';
 import { getMealUrlPath } from '../data/seoCatalog';
 import { Plus, Check, Sparkles, Coffee, Search, ShoppingBag } from 'lucide-react';
 
@@ -117,8 +118,50 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
                 className="bg-white rounded-2xl border border-[#E8DCC0] hover:border-[#C59B27] shadow-sm hover:shadow-md transition-all duration-300 flex flex-col justify-between overflow-hidden group"
               >
                 <div>
+                  {/* Meal Plate Photo */}
+                  <a
+                    href={getMealUrlPath(meal.code)}
+                    onClick={(e) => {
+                      if (onNavigate) {
+                        e.preventDefault();
+                        onNavigate(getMealUrlPath(meal.code));
+                      }
+                    }}
+                    className="block relative aspect-4/3 bg-[#F6F1E7] overflow-hidden border-b border-[#F0E6D2]"
+                    aria-label={`عرض تفاصيل وجبة ${meal.code}`}
+                  >
+                    {meal.image ? (
+                      <img
+                        src={meal.image}
+                        alt={`وجبة ${meal.code} على طبق صيني أبيض بشعار Celebre`}
+                        loading="lazy"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-[#FCFBF8] to-[#F3ECDF]">
+                        <img
+                          src={CELEBRE_CONFIG.logoUrl}
+                          alt="شعار Celebrè"
+                          referrerPolicy="no-referrer"
+                          className="w-24 h-24 object-contain opacity-90 mb-2"
+                        />
+                        <span className="font-mono text-sm font-black text-[#7A0C2E]">
+                          {meal.code}
+                        </span>
+                        <span className="text-[11px] font-semibold text-[#9A7718] mt-1">
+                          صورة الطبق الخاصة بالعرض قيد التجهيز
+                        </span>
+                      </div>
+                    )}
+                    <span className="font-mono font-black text-xs text-[#7A0C2E] bg-white/95 backdrop-blur-xs px-2.5 py-1 rounded-lg border border-[#EBDDC3] shadow-2xs absolute top-3 right-3">
+                      {meal.code}
+                    </span>
+                  </a>
+
                   {/* Card Header with Code */}
-                  <div className="bg-[#FAF8F5] px-5 py-3 border-b border-[#F0E6D2] flex items-center justify-between">
+                  <div className="bg-[#FAF8F5] px-5 py-2.5 border-b border-[#F0E6D2] flex items-center justify-between">
                     <a
                       href={getMealUrlPath(meal.code)}
                       onClick={(e) => {
@@ -127,7 +170,7 @@ export const MenuSection: React.FC<MenuSectionProps> = ({
                           onNavigate(getMealUrlPath(meal.code));
                         }
                       }}
-                      className="font-mono font-black text-sm text-[#7A0C2E] bg-white px-2.5 py-1 rounded-lg border border-[#EBDDC3] shadow-2xs hover:underline"
+                      className="font-mono font-black text-sm text-[#7A0C2E] hover:underline"
                     >
                       {meal.code}
                     </a>

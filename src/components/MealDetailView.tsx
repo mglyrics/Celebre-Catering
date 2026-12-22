@@ -72,15 +72,33 @@ export const MealDetailView: React.FC<MealDetailViewProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Meal Image */}
             <div className="lg:col-span-5 space-y-4">
-              <div className="relative rounded-2xl overflow-hidden bg-slate-100 border border-[#E8DCC0] aspect-3/4">
-                <img
-                  src={meal.image || catalogEntry.image}
-                  alt={`وجبة ${meal.code} - بوكس وجبات سيليبري كاترينج`}
-                  width={900}
-                  height={1200}
-                  decoding="async"
-                  className="w-full h-full object-cover"
-                />
+              <div className="relative rounded-2xl overflow-hidden bg-[#F6F1E7] border border-[#E8DCC0] aspect-4/3">
+                {meal.image ? (
+                  <img
+                    src={meal.image}
+                    alt={`وجبة ${meal.code} على طبق صيني أبيض بشعار Celebre`}
+                    width={1200}
+                    height={900}
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center bg-gradient-to-b from-[#FCFBF8] to-[#F3ECDF]">
+                    <img
+                      src={CELEBRE_CONFIG.logoUrl}
+                      alt="شعار Celebrè"
+                      referrerPolicy="no-referrer"
+                      className="w-32 h-32 object-contain opacity-90 mb-3"
+                    />
+                    <span className="font-mono text-base font-black text-[#7A0C2E]">
+                      {meal.code}
+                    </span>
+                    <span className="text-xs font-semibold text-[#9A7718] mt-1">
+                      صورة الطبق الخاصة بهذا العرض قيد التجهيز
+                    </span>
+                  </div>
+                )}
                 <div className="absolute top-3 right-3 flex items-center gap-2">
                   <span className="font-mono font-black text-xs sm:text-sm text-[#7A0C2E] bg-white/95 px-3 py-1 rounded-lg border border-[#EBDDC3] shadow-xs">
                     {meal.code}

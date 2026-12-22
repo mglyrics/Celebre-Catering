@@ -10,7 +10,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 30,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________7b046020.jpg',
+    image: '/assets/meals/sale-01.jpg',
   },
   {
     code: 'Sale-02',
@@ -21,7 +21,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 31,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________47cab4f5.jpg',
+    image: '/assets/meals/sale-02.jpg',
   },
   {
     code: 'Sale-03',
@@ -32,7 +32,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 32,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________7b046020.jpg',
+    image: '',
   },
   {
     code: 'Sale-04',
@@ -43,7 +43,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 34,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________47cab4f5.jpg',
+    image: '/assets/meals/sale-04.jpg',
   },
   {
     code: 'Sale-05',
@@ -54,7 +54,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 36,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________7b046020.jpg',
+    image: '',
   },
   {
     code: 'Sale-06',
@@ -65,7 +65,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 37,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________47cab4f5.jpg',
+    image: '',
   },
   {
     code: 'Sale-07',
@@ -76,7 +76,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 37,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________7b046020.jpg',
+    image: '',
   },
   {
     code: 'Sale-08',
@@ -87,7 +87,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 38,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________47cab4f5.jpg',
+    image: '/assets/meals/sale-08.jpg',
   },
   {
     code: 'Sale-09',
@@ -98,7 +98,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 40,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________7b046020.jpg',
+    image: '',
   },
   {
     code: 'Sale-10',
@@ -109,7 +109,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 42,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________47cab4f5.jpg',
+    image: '',
   },
   {
     code: 'Sale-11',
@@ -120,7 +120,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 42,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________7b046020.jpg',
+    image: '',
   },
   {
     code: 'Sale-12',
@@ -131,7 +131,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 44,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________47cab4f5.jpg',
+    image: '',
   },
   {
     code: 'Sale-13',
@@ -142,7 +142,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 45,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________7b046020.jpg',
+    image: '',
   },
   {
     code: 'Sale-14',
@@ -153,7 +153,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 45,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________47cab4f5.jpg',
+    image: '',
   },
   {
     code: 'Sale-15',
@@ -164,7 +164,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 45,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________7b046020.jpg',
+    image: '/assets/meals/sale-15.jpg',
   },
   {
     code: 'Sale-16',
@@ -175,7 +175,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 46,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________47cab4f5.jpg',
+    image: '',
   },
   {
     code: 'Sale-17',
@@ -186,7 +186,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 49,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________7b046020.jpg',
+    image: '',
   },
   {
     code: 'Sale-18',
@@ -197,7 +197,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 53,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________47cab4f5.jpg',
+    image: '',
   },
   {
     code: 'Sale-19',
@@ -208,7 +208,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 53,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________7b046020.jpg',
+    image: '',
   },
   {
     code: 'Sale-20',
@@ -219,7 +219,7 @@ export const INITIAL_MEALS: Omit<Meal, 'id' | 'updatedAt' | 'version'>[] = [
     factoryPrice: 60,
     hasJuice: true,
     isActive: true,
-    image: '/assets/aistudio/________________47cab4f5.jpg',
+    image: '/assets/meals/sale-20.jpg',
   },
 ];
 
